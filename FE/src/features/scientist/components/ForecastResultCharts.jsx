@@ -10,7 +10,7 @@ function HorizonTooltip({ active, payload }) {
   const point = payload[0].payload
   return <div className="sci-experiment-chart-tooltip">
     <strong>+{point.horizon} phút · {formatAthensRecordingDateTime(point.timestamp)}</strong>
-    <span>Số xe dự báo: <b>{formatTrafficFlow(point.predicted)} xe/phút</b></span>
+    <span>Lưu lượng dự báo: <b>{formatTrafficFlow(point.predicted)} xe/phút</b></span>
   </div>
 }
 
@@ -20,7 +20,7 @@ export default function ForecastResultCharts({ chart }) {
       .filter((point) => point.timestamp && point.traffic_flow != null && Number.isFinite(Number(point.traffic_flow)))
       .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))
     const forecast = [...(chart?.forecast || [])]
-      .filter((point) => point.timestamp && point.predicted_vehicle_count != null && Number.isFinite(Number(point.predicted_vehicle_count)))
+      .filter((point) => point.timestamp && point.predicted_traffic_flow != null && Number.isFinite(Number(point.predicted_traffic_flow)))
       .sort((a, b) => Number(a.horizon) - Number(b.horizon))
     const observed = historical.map((point, index) => ({
       offset: index - historical.length + 1,
@@ -34,7 +34,7 @@ export default function ForecastResultCharts({ chart }) {
       horizon: Number(point.horizon),
       timestamp: point.timestamp,
       label: formatRecordingTime(point.timestamp),
-      predicted: Number(point.predicted_vehicle_count),
+      predicted: Number(point.predicted_traffic_flow),
     }))
     return {
       timeline: [...observed, ...predicted],
@@ -53,7 +53,7 @@ export default function ForecastResultCharts({ chart }) {
         <h3>Dự báo theo mốc +1, +3, +5 phút</h3>
         <p>So sánh các giá trị dự báo với lưu lượng quan sát tại thời gian gốc.</p>
       </div></div>
-      <div className="sci-experiment-chart-canvas" role="img" aria-label="Biểu đồ cột số xe dự báo theo mốc">
+      <div className="sci-experiment-chart-canvas" role="img" aria-label="Biểu đồ lưu lượng dự báo theo mốc (xe/phút)">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={horizonData} margin={{ top: 24, right: 16, bottom: 8, left: 0 }}>
             <CartesianGrid stroke="#dce8f6" strokeDasharray="4 4" vertical={false} />
@@ -61,7 +61,7 @@ export default function ForecastResultCharts({ chart }) {
             <YAxis width={48} tick={{ fontSize: 11 }} tickFormatter={formatTrafficFlow} allowDecimals={false} domain={[0, (dataMax) => Math.ceil(Math.max(dataMax, lastObserved ?? 0) * 1.15)]} />
             <Tooltip content={<HorizonTooltip />} />
             {lastObserved != null && <ReferenceLine y={lastObserved} stroke="#2563eb" strokeDasharray="5 4" label={{ value: `Quan sát: ${formatTrafficFlow(lastObserved)}`, fill: '#2563eb', fontSize: 11, position: 'insideTopRight' }} />}
-            <Bar dataKey="predicted" name="Số xe dự báo" fill="#f59e0b" radius={[6, 6, 0, 0]} maxBarSize={68} isAnimationActive={false}>
+            <Bar dataKey="predicted" name="Lưu lượng dự báo" fill="#f59e0b" radius={[6, 6, 0, 0]} maxBarSize={68} isAnimationActive={false}>
               <LabelList dataKey="predicted" position="top" formatter={formatTrafficFlow} fill="#7c4a03" fontSize={11} />
             </Bar>
           </BarChart>

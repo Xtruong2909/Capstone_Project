@@ -13,11 +13,11 @@ export default function ForecastResultsPanel({ forecast, charts, chartErrors, ch
     </div>
     {forecast.results_by_session.map((session) => <div className="sci-prediction-result-session" key={session.session_id}>
       <h3>{session.original_filename || `Session ${shortId(session.session_id)}`}</h3>
-      <div className="sci-table-wrap"><table className="sci-table"><thead><tr><th>Mốc dự báo</th><th>Thời điểm cần dự báo (Athens)</th><th>Số xe dự báo (xe/phút)</th></tr></thead><tbody>
+      <div className="sci-table-wrap"><table className="sci-table"><thead><tr><th>Mốc dự báo</th><th>Thời điểm cần dự báo (Athens)</th><th>Lưu lượng dự báo (xe/phút)</th></tr></thead><tbody>
         {session.predictions.map((point) => <tr key={point.horizon}>
           <td><span className={`sci-horizon-badge sci-horizon-badge--h${point.horizon}`}>+{point.horizon} phút</span></td>
           <td>{formatAthensRecordingDateTime(point.forecast_timestamp)}</td>
-          <td><strong>{formatTrafficFlow(point.predicted_vehicle_count)}</strong></td>
+          <td><strong>{formatTrafficFlow(point.predicted_traffic_flow)}</strong></td>
         </tr>)}
       </tbody></table></div>
       {charts[session.session_id]

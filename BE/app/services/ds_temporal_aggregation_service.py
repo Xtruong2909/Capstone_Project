@@ -903,6 +903,8 @@ def get_temporal_aggregation_results(
     }
     return DatasetFileAggregationResults(
         aggregation_id=job.id,
+        measurement=(job.job_metadata or {}).get("measurement", "area_vehicle_count"),
+        counting_line=(job.job_metadata or {}).get("counting_line"),
         group_id=(job.job_metadata or {}).get("group_id"),
         dataset_id=job.dataset_id,
         dataset_file_id=job.dataset_file_id,

@@ -424,7 +424,7 @@ export function useSciencePrediction(fileId, preferredExperimentId) {
   const [selectedExperimentId, setSelectedExperimentId] = useState(preferredExperimentId || '')
   const [sessions, setSessions] = useState([])
   const [sessionsLoading, setSessionsLoading] = useState(false)
-  const [compatibleSessionIds, setCompatibleSessionIds] = useState(null)
+  const [compatibility, setCompatibility] = useState({ key: '', sessions: null })
   const [compatibilityLoading, setCompatibilityLoading] = useState(false)
   const [sessionIds, setSessionIds] = useState([])
   const [forecast, setForecast] = useState(null)
@@ -432,12 +432,19 @@ export function useSciencePrediction(fileId, preferredExperimentId) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const availableExperiments = experiments.filter((item) =>
-    !fileId || !Array.isArray(item.dataset_file_ids) || item.dataset_file_ids.includes(fileId))
+    item.measurement === 'line_crossings_per_minute' && item.dataset_file_ids?.includes(fileId))
   const experimentId = availableExperiments.some((item) => item.experiment_id === selectedExperimentId)
     ? selectedExperimentId : ''
+  const compatibilityKey = `${fileId}:${experimentId}`
+  const compatibleSessions = compatibility.key === compatibilityKey ? compatibility.sessions : null
+  const compatibleSessionIds = compatibleSessions?.map((row) => row.session_id) ?? null
+  const compatibleById = new Map((compatibleSessions || []).map((row) => [row.session_id, row]))
+  // The preview and the forecast must use the same saved aggregation and A–B line.
+  const displayedSessions = experimentId && !compatibleSessions ? []
+    : sessions.map((row) => compatibleById.get(row.session_id) || row)
   const selectExperiment = (id) => {
     setSelectedExperimentId(id)
-    setCompatibleSessionIds(null)
+    setCompatibility({ key: '', sessions: null })
     setCompatibilityLoading(Boolean(id))
     setForecast(null)
     setError('')
@@ -468,24 +475,25 @@ export function useSciencePrediction(fileId, preferredExperimentId) {
     let cancelled = false
     setSessionIds([])
     setSessions([])
+    setForecast(null)
     setSessionsLoading(true)
     loadAllPredictionSessions({ fileId })
-      .then((rows) => { if (!cancelled) setSessions(rows) })
+      .then((rows) => { if (!cancelled) setSessions(rows.filter((row) => row.measurement === 'line_crossings_per_minute')) })
       .catch((err) => { if (!cancelled) setError(extractErrorMessage(err, 'Không tải được phiên dự báo.')) })
       .finally(() => { if (!cancelled) setSessionsLoading(false) })
     return () => { cancelled = true }
   }, [fileId])
   useEffect(() => {
-    if (!experimentId || !fileId) { setCompatibleSessionIds(null); setCompatibilityLoading(false); return }
+    if (!experimentId || !fileId) { setCompatibility({ key: '', sessions: null }); setCompatibilityLoading(false); return }
     let cancelled = false
-    setCompatibleSessionIds(null)
+    setCompatibility({ key: '', sessions: null })
     setCompatibilityLoading(true)
     loadAllPredictionSessions({ experimentId, fileId })
-      .then((rows) => { if (!cancelled) setCompatibleSessionIds(rows.map((row) => row.session_id)) })
+      .then((rows) => { if (!cancelled) setCompatibility({ key: compatibilityKey, sessions: rows.filter((row) => row.measurement === 'line_crossings_per_minute') }) })
       .catch((err) => { if (!cancelled) setError(extractErrorMessage(err, 'Không kiểm tra được session của thí nghiệm.')) })
       .finally(() => { if (!cancelled) setCompatibilityLoading(false) })
     return () => { cancelled = true }
-  }, [experimentId, fileId])
+  }, [experimentId, fileId, compatibilityKey])
   const predict = async () => {
     setBusy(true); setError('')
     try {
@@ -499,7 +507,7 @@ export function useSciencePrediction(fileId, preferredExperimentId) {
     } catch (err) { setError(extractErrorMessage(err, 'Dự báo không thành công.')) }
     finally { setBusy(false) }
   }
-  return { experiments: availableExperiments, experimentId, setExperimentId: selectExperiment, sessions, sessionsLoading, compatibleSessionIds, compatibilityLoading, sessionIds, setSessionIds, forecast, history, busy, error, predict }
+  return { experiments: availableExperiments, experimentId, setExperimentId: selectExperiment, sessions: displayedSessions, sessionsLoading: sessionsLoading || compatibilityLoading, compatibleSessionIds, compatibilityLoading, sessionIds, setSessionIds, forecast, history, busy, error, predict }
 }
 
 export function useScienceExperiments(experimentId) {

@@ -38,7 +38,7 @@ from app.schemas.prediction import (
     PredictionSession,
     PredictionSessionsResponse,
 )
-from app.services.batch_traffic_flow_service import training_measurement
+from app.services.batch_traffic_flow_service import FLOW_MEASUREMENT, training_measurement
 from app.services.dataset_access_service import check_dataset_access
 from app.services.ds_temporal_aggregation_service import (
     get_accessible_temporal_jobs,
@@ -99,6 +99,14 @@ def _experiment_scope(
             or tuple((experiment.configuration or {}).get("forecast_horizons", [])) != HORIZONS):
         raise _error("MODEL_INCOMPATIBLE", "Cấu hình xử lý của thí nghiệm không tương thích với 5 giá trị lag")
     jobs = get_accessible_temporal_jobs(db, user, generation.aggregation_id)
+    if not jobs or any(
+        (job.job_metadata or {}).get("measurement") != FLOW_MEASUREMENT for job in jobs
+    ):
+        raise _error(
+            "TRAFFIC_FLOW_MODEL_REQUIRED",
+            "Hãy huấn luyện lại bằng Traffic Flow qua đường đếm A–B. "
+            "Mô hình Vehicle Count không dùng để dự báo lưu lượng.",
+        )
     if any(job.status != "COMPLETED" or job.aggregation_interval != 60 for job in jobs):
         raise _error("MODEL_INCOMPATIBLE", "Dữ liệu tổng hợp 60 giây của thí nghiệm chưa hoàn thành")
     return experiment, jobs
@@ -178,6 +186,8 @@ def _visible_candidates(
     for result, job, session, dataset_file in rows:
         if (job.job_metadata or {}).get("workflow") != "ds_temporal_v1":
             continue
+        if (job.job_metadata or {}).get("measurement") != FLOW_MEASUREMENT:
+            continue
         if not temporal_job_visible(db, user, job):
             continue
         if job.dataset_id not in allowed_datasets | denied_datasets:
@@ -196,6 +206,8 @@ def _visible_candidates(
 def _observations(
     db: Session, job: TrafficAggregationJob, session: RecordingSession,
 ) -> tuple[list[TrafficTimeSeries], list[VehicleObservation]]:
+    if (job.job_metadata or {}).get("measurement") != FLOW_MEASUREMENT:
+        raise _error("TRAFFIC_FLOW_REQUIRED", "Cần dữ liệu Traffic Flow qua đường đếm A–B")
     bins = repo.session_bins(db, job.id, session.id)
     observations = [VehicleObservation(
         dataset_id=job.dataset_id, session_id=session.id,
@@ -391,6 +403,10 @@ def create_forecast(db: Session, user: User, payload: ForecastRequest) -> Foreca
             "forecast_origin_time": origin.isoformat(),
             "lag_features": lag_features, "historical": historical,
             "source": "AGGREGATED_OBSERVATIONS",
+            "measurement": FLOW_MEASUREMENT,
+            "unit": "vehicles/minute",
+            "aggregation_id": str(job.id),
+            "counting_line": (job.job_metadata or {}).get("counting_line"),
             "independent_evaluation": False,
         })
         results.extend(session_results)
@@ -541,5 +557,6 @@ def forecast_chart(
             for point in snapshot["historical"]
         ],
         forecast=[{"timestamp": _display_time(row.forecast_timestamp), "horizon": row.horizon,
-                   "predicted_vehicle_count": row.predicted_vehicle_count} for row in rows],
+                   "predicted_vehicle_count": row.predicted_vehicle_count,
+                   "predicted_traffic_flow": row.predicted_vehicle_count} for row in rows],
     )

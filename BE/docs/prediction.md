@@ -1,6 +1,8 @@
 # Manual Traffic Flow Prediction
 
-The Data Scientist selects a completed experiment and one or more recording sessions. The backend reads the latest five consecutive 60-second `vehicle_count` bins from each session, calls the shared `latest_lags` function, loads the three saved Random Forest estimators from that experiment, and persists the forecasts. It never fits a model during prediction.
+The Data Scientist selects a completed Traffic Flow experiment and recording session. The backend reads the latest five consecutive, eligible 60-second `traffic_flow` bins from the experiment's saved aggregation, calls the shared `latest_lags` function, loads its three saved Random Forest estimators, and persists the forecasts. Values count passages across the saved A–B line in both directions, in vehicles/minute. Vehicle Count aggregations and models are rejected, even if submitted directly to the API. Prediction never fits a model.
+
+The session preview follows the selected experiment's aggregation and counting line, which can differ from the latest aggregation for that session. Responses identify `measurement = line_crossings_per_minute` and `unit = vehicles/minute`. Forecasts expose `predicted_traffic_flow` and `actual_traffic_flow`; the legacy `predicted_vehicle_count` and `actual_vehicle_count` fields remain as compatibility aliases for these same flow values. Session snapshots retain the aggregation ID and counting line. After removing old Vehicle Count experiments, a new Traffic Flow experiment must finish before prediction is available.
 
 ## API
 

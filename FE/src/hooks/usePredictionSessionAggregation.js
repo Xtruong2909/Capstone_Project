@@ -23,6 +23,9 @@ export function usePredictionSessionAggregation(aggregationId, sessionId) {
     let cancelled = false
     dataScienceService.getAggregation(aggregationId, page, PAGE_SIZE, sessionId)
       .then((value) => {
+        if (value.measurement !== 'line_crossings_per_minute') {
+          throw new Error('Session này chưa có Traffic Flow qua đường đếm A–B. Hãy tính và lưu Traffic Flow trước.')
+        }
         if (!cancelled) setResponse({ key: requestKey, result: value, error: '' })
       })
       .catch((error) => {

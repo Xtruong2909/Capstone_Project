@@ -43,6 +43,7 @@ def session_candidates(
     ).join(DatasetFile, DatasetFile.id == TrafficAggregationJob.dataset_file_id).where(
         TrafficAggregationJob.status == "COMPLETED",
         TrafficAggregationJob.aggregation_interval == 60,
+        TrafficAggregationJob.job_metadata["measurement"].as_string() == "line_crossings_per_minute",
         TrafficAggregationSessionResult.status == "COMPLETED",
         DatasetFile.approval_status == "APPROVED",
         RecordingSession.dataset_id == TrafficAggregationJob.dataset_id,
@@ -56,6 +57,8 @@ def session_bins(db: Session, aggregation_id: UUID, session_id: UUID) -> list[Tr
     return list(db.scalars(select(TrafficTimeSeries).where(
         TrafficTimeSeries.aggregation_id == aggregation_id,
         TrafficTimeSeries.recording_session_id == str(session_id),
+        TrafficTimeSeries.eligible_for_training.is_(True),
+        TrafficTimeSeries.traffic_flow.is_not(None),
     ).order_by(TrafficTimeSeries.time_bucket)))
 
 

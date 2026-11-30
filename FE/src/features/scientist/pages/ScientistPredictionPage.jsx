@@ -83,10 +83,10 @@ export default function ScientistPredictionPage() {
 
       {dataset && <div className="sci-prediction-sessions">
         <div className="sci-prediction-sessions__heading">
-          <div><h3><Database size={17} /> {groupId ? '2' : '1'}. Chọn Recording Session cần dự báo</h3><p>Chọn một session để xem dữ liệu tổng hợp phương tiện theo thời gian.</p></div>
+          <div><h3><Database size={17} /> {groupId ? '2' : '1'}. Chọn Recording Session cần dự báo</h3><p>Dùng lưu lượng qua đường đếm A–B mỗi phút, tính cả hai chiều.</p></div>
         </div>
         {sessionsLoading ? <div className="sci-prediction-empty"><LoaderCircle className="sci-training-spin" size={20} /> Đang tải session…</div>
-          : sessions.length === 0 ? <div className="sci-prediction-empty">Không có session phù hợp cho dataset này.</div>
+          : sessions.length === 0 ? <div className="sci-prediction-empty">Dataset chưa có session Traffic Flow đủ 5 phút liên tiếp. Hãy tính và lưu Traffic Flow trong phần huấn luyện.</div>
             : <>
               <label className="sci-prediction-session-select">
                 <span>Recording Session</span>
@@ -111,8 +111,9 @@ export default function ScientistPredictionPage() {
             <option value="">Chọn thí nghiệm</option>
             {experiments.map((item) => <option key={item.experiment_id} value={item.experiment_id}>{item.experiment_name}</option>)}
           </select>
-          {dataset && experiments.length === 0 && <small>Dataset này chưa có thí nghiệm đủ điều kiện dự báo.</small>}
+          {dataset && !busy && experiments.length === 0 && <small>Chưa có mô hình Traffic Flow hoàn thành. Cần huấn luyện lại từ dữ liệu qua đường đếm A–B.</small>}
         </label>
+        {dataset && !busy && experiments.length === 0 && activeGroupId && <Link className="btn-secondary" to={`/scientist/datasets/groups/${activeGroupId}/train`}>Đi đến huấn luyện Traffic Flow</Link>}
       </div>
       {selectedExperiment && <PredictionExperimentConfiguration experiment={selectedExperiment} />}
       {experimentId && compatibilityLoading && <p className="sci-prediction-compatibility" role="status">Đang kiểm tra session phù hợp với thí nghiệm…</p>}
