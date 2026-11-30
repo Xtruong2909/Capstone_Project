@@ -59,6 +59,14 @@ def test_empty_output_has_stable_schema(tmp_path: Path) -> None:
     assert pq.read_schema(path).field("speed").type == pa.float64()
 
 
+def test_extra_token_cannot_silently_shift_coordinates_and_time(tmp_path: Path) -> None:
+    # A damaged real-world row inserted a vehicle label into the first point.
+    row = ["23", "Car", "218.46", "17.4", "37.98", "23.73", "7.9",
+           "0.1", "1479", "Bicycle.0064", "0", "37.98", "23.73", "8", "0", "0", ".04"]
+    with pytest.raises(ValueError, match="Malformed pNEUMA track 23"):
+        write_pneuma_parquet([row], tmp_path / "damaged.parquet", {}, _parse_number)
+
+
 def test_service_preview_and_filename(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from app.services import dataset_normalization_service as service
 
