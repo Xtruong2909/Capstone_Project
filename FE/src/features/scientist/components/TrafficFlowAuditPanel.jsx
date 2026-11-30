@@ -8,7 +8,6 @@ export default function TrafficFlowAuditPanel({ result, groupId }) {
   const { audit } = view
   return <section className="flow-preview-table-card flow-audit-panel" id="flow-count-audit">
     <div className="flow-preview-section-title"><div><h2>Đối chiếu phép đếm từ quỹ đạo</h2></div><span className={audit?.reference_matches ? 'flow-complete' : 'flow-partial'}>{audit ? audit.reference_matches ? 'Khớp đối chiếu hình học' : 'Cần kiểm tra chênh lệch' : 'Đang kiểm tra'}</span></div>
-    <p className="flow-audit-explanation">Dùng track_id, tọa độ và thời gian trong file để kiểm tra từng lượt xe cắt đoạn A–B. Hai cách tính đối chiếu mã xe, thời điểm, chiều và tổng lượt trong phút. Có thể phát lại quỹ đạo để rà soát trực tiếp các điểm dữ liệu.</p>
     <label className="flow-audit-minute">Phút cần kiểm chứng<select value={view.minute} onChange={(event) => view.setMinute(event.target.value)}>
       {result.minutes.map((row) => <option key={row.timestamp} value={row.timestamp}>{clock(row.timestamp)}{row.complete ? '' : ' · Chưa đủ phút'}</option>)}
     </select></label>

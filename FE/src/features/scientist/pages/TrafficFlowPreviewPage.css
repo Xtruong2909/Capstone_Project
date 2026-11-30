@@ -51,7 +51,6 @@
 .flow-preview-selected { background: #f0f6ff; }
 .flow-audit-jump { display: inline-block; margin: 20px 0 0; font-size: 14px; color: #245fe0; font-weight: 700; }
 .flow-audit-panel { margin-top: 24px; scroll-margin-top: 20px; }
-.flow-audit-explanation { font-size: 14px; color: #536e85; line-height: 1.75; margin: 12px 0 20px; }
 .flow-audit-minute { max-width: 340px; margin-bottom: 20px; }
 .flow-audit-map { margin: 16px 0; }
 .flow-audit-vehicle { cursor: pointer; }
