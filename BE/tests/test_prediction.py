@@ -10,18 +10,69 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
-from sqlalchemy import Column, MetaData, Table, create_engine, delete, select
+from sqlalchemy import JSON, Column, MetaData, Table, create_engine, delete, select
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user
 from app.database.database import SessionLocal, get_db
 from app.main import app
+from app.models.lag_feature import LagFeatureSplit
+from app.models.model_training import ModelTrainingExperiment
 from app.models.prediction import PredictionRun
 from app.models.traffic import TrafficTimeSeries
 from app.models.user import User
 from app.schemas.prediction import ForecastRequest
 from app.services import prediction_service as service
 from app.services.lag_window_service import VehicleObservation, latest_lags
+
+
+def test_prediction_lists_only_completed_manual_train_test_experiments() -> None:
+    engine = create_engine("sqlite://")
+    metadata = MetaData()
+    for model in [LagFeatureSplit, ModelTrainingExperiment]:
+        Table(model.__tablename__, metadata, *[
+            Column(column.name, JSON() if isinstance(column.type, JSONB) else column.type,
+                   primary_key=column.primary_key)
+            for column in model.__table__.columns
+        ])
+    metadata.create_all(engine)
+    split_ids = {purpose: uuid4() for purpose in ["STANDARD", "VALIDATION", "FINAL_TEST"]}
+    expected_id = uuid4()
+    with Session(engine) as db:
+        db.execute(metadata.tables['lag_feature_splits'].insert(), [
+            {"id": split_id, "purpose": purpose} for purpose, split_id in split_ids.items()
+        ])
+        # Separate workflows can share Ex-01; only the manual experiment may appear.
+        db.execute(metadata.tables['model_training_experiments'].insert(), [
+            {"id": expected_id if purpose == 'STANDARD' else uuid4(), "name": "Ex-01",
+             "status": "COMPLETED", "lag_feature_split_id": split_id}
+            for purpose, split_id in split_ids.items()
+        ] + [{"id": uuid4(), "name": "Ex-02", "status": "RUNNING",
+              "lag_feature_split_id": split_ids['STANDARD']}])
+        db.commit()
+        assert [row.id for row in service.repo.completed_experiments(db)] == [expected_id]
+
+
+@pytest.mark.parametrize("purpose", ["VALIDATION", "FINAL_TEST"])
+def test_prediction_rejects_direct_requests_using_validation_workflow_models(
+    monkeypatch: pytest.MonkeyPatch, purpose: str,
+) -> None:
+    user = SimpleNamespace(id=uuid4(), role_id="data_scientist")
+    experiment = SimpleNamespace(
+        id=uuid4(), created_by=user.id, status="COMPLETED",
+        lag_feature_split_id=uuid4(), evaluation={"evaluation_subset": "TEST"},
+    )
+    monkeypatch.setattr(service.repo, "experiment", lambda *_: experiment)
+    monkeypatch.setattr(service, "get_accessible_split", lambda *_: (
+        SimpleNamespace(purpose=purpose), None,
+    ))
+    with pytest.raises(HTTPException) as caught:
+        service.create_forecast(SimpleNamespace(), user, ForecastRequest(
+            experiment_id=experiment.id, session_ids=[uuid4()],
+        ))
+    assert caught.value.status_code == 409
+    assert caught.value.detail["code"] == "TRAIN_TEST_MODEL_REQUIRED"
 
 
 @pytest.mark.parametrize("measurement", [None, "area_vehicle_count", "line_crossings_per_minute"])
@@ -34,7 +85,7 @@ def test_prediction_model_scope_requires_line_flow(
         id=uuid4(), created_by=user.id, status="COMPLETED", evaluation={},
         lag_feature_split_id=uuid4(), configuration={"forecast_horizons": [1, 3, 5]},
     )
-    split = SimpleNamespace(feature_generation_id=generation_id, forecast_horizons=[1, 3, 5])
+    split = SimpleNamespace(feature_generation_id=generation_id, forecast_horizons=[1, 3, 5], purpose="STANDARD")
     generation = SimpleNamespace(id=generation_id, aggregation_id=uuid4(), configuration={
         "lag_count": 5, "method": "sliding_window", "forecast_horizons": [1, 3, 5],
     })

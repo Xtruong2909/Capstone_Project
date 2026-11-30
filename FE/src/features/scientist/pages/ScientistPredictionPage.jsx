@@ -106,12 +106,12 @@ export default function ScientistPredictionPage() {
       </div>}
 
       <div className="sci-prediction-fields sci-prediction-fields--experiment">
-        <label className={!dataset || (!sessionIds.length && !experimentId) ? 'is-disabled' : ''}><span><b>{groupId ? 3 : 2}</b> Thí nghiệm đã hoàn thành</span>
+        <label className={!dataset || (!sessionIds.length && !experimentId) ? 'is-disabled' : ''}><span><b>{groupId ? 3 : 2}</b> Thí nghiệm Train/Test đã hoàn thành</span>
           <select value={experimentId} disabled={!dataset || (!sessionIds.length && !experimentId)} onChange={(event) => setExperimentId(event.target.value)}>
-            <option value="">Chọn thí nghiệm</option>
+            <option value="">Chọn thí nghiệm Train/Test</option>
             {experiments.map((item) => <option key={item.experiment_id} value={item.experiment_id}>{item.experiment_name}</option>)}
           </select>
-          {dataset && !busy && experiments.length === 0 && <small>Chưa có mô hình Traffic Flow hoàn thành. Cần huấn luyện lại từ dữ liệu qua đường đếm A–B.</small>}
+          {dataset && !busy && experiments.length === 0 && <small>Chưa có mô hình Train/Test Traffic Flow hoàn thành. Hãy chạy Train/Test từ dữ liệu qua đường đếm A–B.</small>}
         </label>
         {dataset && !busy && experiments.length === 0 && activeGroupId && <Link className="btn-secondary" to={`/scientist/datasets/groups/${activeGroupId}/train`}>Đi đến huấn luyện Traffic Flow</Link>}
       </div>

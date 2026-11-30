@@ -1,5 +1,7 @@
 # Manual Traffic Flow Prediction
 
+Only completed experiments from the manual Train/Test workflow (`STANDARD` split purpose) are available for prediction. Validation candidates and the refitted final Test models from validation studies remain in their study history and are excluded from prediction selection. Direct forecast requests using either validation workflow model are also rejected.
+
 The Data Scientist selects a completed Traffic Flow experiment and recording session. The backend reads the latest five consecutive, eligible 60-second `traffic_flow` bins from the experiment's saved aggregation, calls the shared `latest_lags` function, loads its three saved Random Forest estimators, and persists the forecasts. Values count passages across the saved A–B line in both directions, in vehicles/minute. Vehicle Count aggregations and models are rejected, even if submitted directly to the API. Prediction never fits a model.
 
 The session preview follows the selected experiment's aggregation and counting line, which can differ from the latest aggregation for that session. Responses identify `measurement = line_crossings_per_minute` and `unit = vehicles/minute`. Forecasts expose `predicted_traffic_flow` and `actual_traffic_flow`; the legacy `predicted_vehicle_count` and `actual_vehicle_count` fields remain as compatibility aliases for these same flow values. Session snapshots retain the aggregation ID and counting line. After removing old Vehicle Count experiments, a new Traffic Flow experiment must finish before prediction is available.

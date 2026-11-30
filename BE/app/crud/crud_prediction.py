@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.dataset import DatasetFile, RecordingSession
+from app.models.lag_feature import LagFeatureSplit
 from app.models.model_training import ExperimentTrainedModel, ModelTrainingExperiment
 from app.models.prediction import PredictionResult, PredictionRun
 from app.models.traffic import (
@@ -17,9 +18,11 @@ from app.models.traffic import (
 
 
 def completed_experiments(db: Session) -> list[ModelTrainingExperiment]:
-    return list(db.scalars(select(ModelTrainingExperiment).where(
+    return list(db.scalars(select(ModelTrainingExperiment).join(
+        LagFeatureSplit, LagFeatureSplit.id == ModelTrainingExperiment.lag_feature_split_id,
+    ).where(
         ModelTrainingExperiment.status == "COMPLETED",
-        ModelTrainingExperiment.lag_feature_split_id.is_not(None),
+        LagFeatureSplit.purpose == "STANDARD",
     ).order_by(ModelTrainingExperiment.created_at.desc(), ModelTrainingExperiment.id)))
 
 
