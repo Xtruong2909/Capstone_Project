@@ -1,13 +1,14 @@
 const number = (value) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(value)
 const STATUS_LABELS = { pending: 'Chờ xử lý', processing: 'Đang tính…', cancelled: 'Đã dừng', error: 'Lỗi' }
 
-export default function TrafficFlowSessionResults({ entries, progress, selectedId, onSelect, onStop }) {
+export default function TrafficFlowSessionResults({ entries, progress, selectedId, onSelect, onStop, onRetry }) {
   if (!entries.length) return null
   const successful = entries.filter((entry) => entry.status === 'complete').length
   const failed = entries.filter((entry) => entry.status === 'error').length
   return <section className="flow-preview-table-card flow-preview-batch">
     <div className="flow-preview-section-title"><div><span>02 / TOÀN BỘ PHIÊN · BATCH 01</span><h2>Một đường đếm chung cho các phiên</h2></div>
       {progress.running && <button type="button" className="flow-preview-outline" onClick={onStop}>Dừng tính</button>}
+      {!progress.running && failed > 0 && <button type="button" className="flow-preview-outline" onClick={onRetry}>Thử lại {failed} phiên lỗi</button>}
     </div>
     <div className="flow-preview-batch-progress" role="status">
       <strong>{progress.completed}/{progress.total} phiên đã xử lý</strong>

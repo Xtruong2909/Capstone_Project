@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { calculateTrafficFlowPreview, getTrafficFlowPreview } from '../services/trafficFlowPreviewService'
 import { crossingSpeed, summarizeCrossingSpeed } from '../services/trafficFlowSpeedMath.js'
+import { trafficFlowErrorMessage as message } from '../services/trafficFlowRequest'
+import { prepareFlowBatch } from './trafficFlowBatch'
 
-const message = (error) => error.response?.data?.detail || 'Không tải được bản thử. Hãy kiểm tra Docker local.'
 const crossingCount = (row, direction) => direction === 'both' ? row.crossings : direction === 'forward' ? row.a_to_b : row.b_to_a
 
 export function useTrafficFlowPreview(groupId, initialLine = null) {
@@ -119,20 +120,21 @@ export function useTrafficFlowPreview(groupId, initialLine = null) {
       if (revision.current === current) setCalculating(false)
     }
   }
-  const calculateAll = async () => {
+  const calculateAll = async (retryFailed = false) => {
     if (!source || !line || isLoading || isCalculating || isDrawing || batchProgress.running) return
     const current = ++revision.current
     const controller = new AbortController()
     batchController.current = controller
     // Snapshot once; sequential requests keep Parquet memory use bounded.
     const fixedLine = structuredClone(line)
-    const entries = source.sessions.map((session) => ({ session, status: 'pending' }))
-    savedResults.current.clear()
+    const entries = prepareFlowBatch(source.sessions, batchResults, retryFailed)
+    if (!retryFailed) savedResults.current.clear()
     setError(''); setBatchResults(entries)
-    setBatchProgress({ running: true, completed: 0, total: entries.length })
-    let completed = 0
+    let completed = entries.filter((entry) => ['complete', 'error'].includes(entry.status)).length
+    setBatchProgress({ running: true, completed, total: entries.length })
     for (const entry of entries) {
       if (controller.signal.aborted || current !== revision.current) break
+      if (entry.status !== 'pending') continue
       entry.status = 'processing'
       setBatchResults(entries.map((item) => ({ ...item })))
       try {
@@ -188,6 +190,6 @@ export function useTrafficFlowPreview(groupId, initialLine = null) {
   const pendingSession = source?.sessions.find((item) => item.id === sessionId)
   return { source, line, result, rows, total, direction, sessionId, setSessionId,
     error, isLoading, isCalculating, isSwitching, pendingSession, isDrawing, anchor, startDrawing, selectPoint,
-    changeLine, calculate, calculateAll, sessionResults, batchProgress, selectedSpeed,
+    changeLine, calculate, calculateAll: () => calculateAll(), retryFailed: () => calculateAll(true), sessionResults, batchProgress, selectedSpeed,
     stopBatch: () => batchController.current?.abort() }
 }

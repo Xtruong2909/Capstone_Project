@@ -1,18 +1,19 @@
 import apiClient from './apiClient'
+import { requestTrafficFlow } from './trafficFlowRequest'
 
 const flowPath = (groupId) => groupId ? `/ds/traffic-flow/groups/${groupId}` : '/local/traffic-flow'
 
 export async function getTrafficFlowPreview(sessionId, signal, groupId) {
-  const { data } = await apiClient.get(flowPath(groupId), {
+  const { data } = await requestTrafficFlow(() => apiClient.get(flowPath(groupId), {
     params: sessionId ? { session_id: sessionId } : {}, signal, timeout: 120000,
-  })
+  }), signal)
   return data
 }
 
 export async function calculateTrafficFlowPreview(sessionId, line, signal, groupId) {
-  const { data } = await apiClient.post(`${flowPath(groupId)}/calculate`, {
+  const { data } = await requestTrafficFlow(() => apiClient.post(`${flowPath(groupId)}/calculate`, {
     session_id: sessionId, line,
-  }, { signal, timeout: 120000 })
+  }, { signal, timeout: 120000 }), signal)
   return data
 }
 
