@@ -61,6 +61,33 @@ def test_origin_rejects_wrong_target_and_error() -> None:
     assert not service._valid_origin(sample, rows, bins, job, 60)
 
 
+def test_flow_origin_uses_passages_for_both_history_and_targets() -> None:
+    sample, rows, bins, job = _window()
+    job.job_metadata = {"measurement": "line_crossings_per_minute"}
+    for observed in bins.values():
+        observed.traffic_flow = observed.vehicle_count
+        observed.vehicle_count += 1000
+        observed.bin_status = "COMPLETE"
+        observed.eligible_for_training = True
+    assert service._valid_origin(sample, rows, bins, job, 60)
+    target = bins[sample.session_id, sample.timestamp + timedelta(minutes=3)]
+    target.traffic_flow += 1
+    assert not service._valid_origin(sample, rows, bins, job, 60)
+    target.traffic_flow -= 1
+    target.eligible_for_training = False
+    assert not service._valid_origin(sample, rows, bins, job, 60)
+
+
+def test_flow_origin_rejects_missing_history_flow_instead_of_falling_back_to_count() -> None:
+    sample, rows, bins, job = _window()
+    job.job_metadata = {"measurement": "line_crossings_per_minute"}
+    for observed in bins.values():
+        observed.traffic_flow = None
+        observed.bin_status = "COMPLETE"
+        observed.eligible_for_training = True
+    assert not service._valid_origin(sample, rows, bins, job, 60)
+
+
 def test_aggregate_metrics_use_all_complete_origins() -> None:
     _, rows, _, _ = _window()
     metrics = service._metrics([rows, rows])
@@ -70,8 +97,16 @@ def test_aggregate_metrics_use_all_complete_origins() -> None:
     assert [metric.rmse for metric in metrics] == [1, 3, 5]
 
 
-def test_analysis_uses_completed_aggregation_sessions_without_file_link(monkeypatch) -> None:
+@pytest.mark.parametrize("traffic_flow", [False, True])
+def test_analysis_uses_completed_aggregation_sessions_without_file_link(monkeypatch, traffic_flow) -> None:
     sample, rows, bins, job = _window()
+    if traffic_flow:
+        job.job_metadata = {"measurement": "line_crossings_per_minute"}
+        for observed in bins.values():
+            observed.traffic_flow = observed.vehicle_count
+            observed.vehicle_count += 1000
+            observed.bin_status = "COMPLETE"
+            observed.eligible_for_training = True
     experiment_id, split_id, generation_id, root_id = (uuid4() for _ in range(4))
     sample.generation_id = generation_id
     sample.aggregation_id = root_id

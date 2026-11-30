@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.crud import crud_dataset
 from app.crud import crud_traffic_aggregation as repo
+from app.crud.crud_traffic_flow_preview import SessionSource
 from app.models.dataset import DataCleaningHistory, DatasetFile, RecordingSession
 from app.models.traffic import (
     TrafficAggregationJob,
@@ -37,6 +38,12 @@ from app.schemas.traffic_aggregation import (
     GroupDatasetTemporalAggregationRequest,
     GroupTemporalAggregationRequest,
     TemporalAggregationDataPoint,
+)
+from app.schemas.traffic_flow_preview import CountingLine
+from app.services.batch_traffic_flow_service import (
+    FLOW_MEASUREMENT,
+    flow_training_rows,
+    validate_counting_line,
 )
 from app.services.dataset_access_service import check_dataset_access
 from app.services.dataset_normalization_service import _csv_delimiter
@@ -189,6 +196,10 @@ def create_group_temporal_aggregation(
     )
     if not datasets:
         raise HTTPException(404, "No Dataset found in this group")
+    if payload.counting_line is not None:
+        validate_counting_line(payload.counting_line)
+        if payload.aggregation_interval != 60:
+            raise HTTPException(422, "Traffic Flow yêu cầu khoảng thời gian 60 giây")
     jobs: list[TrafficAggregationJob] = []
     results: list[TrafficAggregationSessionResult] = []
     for dataset in datasets:
@@ -200,6 +211,19 @@ def create_group_temporal_aggregation(
         job, child_results = create_temporal_aggregation(
             db, user, child_payload, persist=False,
         )
+        if payload.counting_line is not None:
+            from app.services.traffic_flow_preview_service import FLOW_ALGORITHM_VERSION
+
+            job.roi_identifier = "COUNTING_LINE_BOTH_DIRECTIONS"
+            job.job_metadata = {
+                **job.job_metadata,
+                "measurement": FLOW_MEASUREMENT,
+                "counting_line": payload.counting_line.model_dump(mode="json"),
+                "algorithm_version": FLOW_ALGORITHM_VERSION,
+                "direction": "both",
+                "speed_unit": "km/h",
+                "timezone": "Europe/Athens",
+            }
         jobs.append(job)
         results.extend(child_results)
     root_id = jobs[0].id
@@ -223,6 +247,8 @@ def serialize_group_aggregation_run(
     file_ids = {job.id: job.dataset_file_id for job in jobs}
     return DatasetFileAggregationStarted(
         aggregation_id=root.id,
+        measurement=root.job_metadata.get("measurement", "area_vehicle_count"),
+        counting_line=root.job_metadata.get("counting_line"),
         group_id=UUID(root.job_metadata["group_id"]),
         dataset_id=root.dataset_id if len(jobs) == 1 else None,
         dataset_file_id=root.dataset_file_id if len(jobs) == 1 else None,
@@ -241,6 +267,7 @@ def serialize_group_aggregation_run(
 
 def get_latest_group_temporal_aggregation(
     db: Session, user: User, group_id: UUID,
+    *, measurement: str | None = None,
 ) -> DatasetFileAggregationStarted | None:
     """Restore the most recent completed batch run, or the latest run if none completed."""
     if user.role_id not in ("admin", "data_scientist"):
@@ -254,15 +281,20 @@ def get_latest_group_temporal_aggregation(
         raise HTTPException(404, "No accessible Dataset found in this group")
     roots = repo.list_group_temporal_roots(db, group_id, [dataset.id for dataset in datasets])
     roots = [root for root in roots if temporal_job_visible(db, user, root)]
+    if measurement is not None:
+        roots = [root for root in roots if (root.job_metadata or {}).get("measurement") == measurement]
     if not roots:
         return None
     selected_root = roots[0]
-    for root in roots:
-        ids = [UUID(value) for value in (root.job_metadata or {}).get("group_job_ids") or []]
-        jobs = repo.list_group_temporal_jobs(db, ids)
-        if ids and len(jobs) == len(ids) and _group_status(jobs) == "COMPLETED":
-            selected_root = root
-            break
+    # A newer flow run must supersede its previous line immediately, including
+    # while processing or failed; never silently restore an older successful line.
+    if measurement is None:
+        for root in roots:
+            ids = [UUID(value) for value in (root.job_metadata or {}).get("group_job_ids") or []]
+            jobs = repo.list_group_temporal_jobs(db, ids)
+            if ids and len(jobs) == len(ids) and _group_status(jobs) == "COMPLETED":
+                selected_root = root
+                break
     jobs = _accessible_group_jobs(db, user, selected_root)
     return serialize_group_aggregation_run(jobs, _group_session_results(db, jobs))
 
@@ -539,6 +571,9 @@ def run_temporal_aggregation(*, db_session_factory: Any, aggregation_id: UUID) -
         job.completed_sessions = sum(result.status == "COMPLETED" for result in results_by_id.values())
         job.failed_sessions = sum(result.status == "FAILED" for result in results_by_id.values())
         job.records_created = sum(result.time_bins for result in results_by_id.values() if result.status == "COMPLETED")
+        if (job.job_metadata or {}).get("measurement") == FLOW_MEASUREMENT:
+            _run_flow_sessions(db, job, selected_sessions, results_by_id, history, dataset_file)
+            return
         path = _normalized_path(dataset_file)
         with pq.ParquetFile(path) as parquet_file:
             counts = _session_row_counts(
@@ -626,6 +661,49 @@ def run_temporal_aggregation(*, db_session_factory: Any, aggregation_id: UUID) -
             _update_progress(db, job)
     finally:
         db.close()
+
+
+def _run_flow_sessions(
+    db: Session, job: TrafficAggregationJob, sessions: list[RecordingSession],
+    results: dict[UUID, TrafficAggregationSessionResult], history: DataCleaningHistory,
+    dataset_file: DatasetFile,
+) -> None:
+    from app.services.traffic_flow_preview_service import calculate_preview
+
+    path = _normalized_path(dataset_file)
+    with pq.ParquetFile(path) as file:
+        counts = _session_row_counts(db, history, sessions, file.metadata.num_rows)
+    line = CountingLine.model_validate(job.job_metadata["counting_line"])
+    offset = 0
+    for session, count in zip(sessions, counts, strict=True):
+        source = SessionSource(session.id, "", session.original_filename, str(path), offset, count)
+        offset += count
+        result = results[session.id]
+        if result.status in ("COMPLETED", "FAILED"):
+            continue
+        result.status = "RUNNING"
+        db.commit()
+        try:
+            preview = calculate_preview(db, session.id, line, source=source)
+            rows = flow_training_rows(preview, job_id=job.id, file_id=job.dataset_file_id)
+            result.status = "COMPLETED"
+            result.time_bins, result.records_read = len(rows), count
+            result.error_message = None
+            repo.save_temporal_session_result(db, result, rows)
+            job.completed_sessions += 1
+            job.records_created += len(rows)
+        except Exception as exc:
+            db.rollback()
+            logger.exception("Traffic Flow session failed: %s", session.id)
+            result = repo.get_temporal_session_result(db, job.id, session.id)
+            result.status, result.error_message = "FAILED", str(exc)[:2000]
+            result.completed_at = datetime.now(UTC)
+            job.failed_sessions += 1
+        _update_progress(db, job)
+    job.status = ("COMPLETED" if job.completed_sessions == job.total_sessions
+                  else "PARTIAL_SUCCESS" if job.completed_sessions else "FAILED")
+    job.completed_at = datetime.now(UTC)
+    _update_progress(db, job)
 
 
 def temporal_job_visible(db: Session, user: User, job: TrafficAggregationJob) -> bool:
@@ -724,6 +802,8 @@ def _group_results(
     job_by_id = {job.id: job for job in jobs}
     return DatasetFileAggregationResults(
         aggregation_id=root.id,
+        measurement=root.job_metadata.get("measurement", "area_vehicle_count"),
+        counting_line=root.job_metadata.get("counting_line"),
         group_id=UUID(root.job_metadata["group_id"]),
         dataset_id=jobs[0].dataset_id if len(jobs) == 1 else None,
         dataset_file_id=jobs[0].dataset_file_id if len(jobs) == 1 else None,

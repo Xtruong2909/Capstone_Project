@@ -30,6 +30,7 @@ from app.schemas.lag_feature import (
     VehiclePredictionRequest,
     VehiclePredictionResponse,
 )
+from app.services.batch_traffic_flow_service import training_measurement
 from app.services.ds_temporal_aggregation_service import get_accessible_temporal_jobs
 from app.services.lag_feature_service import accessible_generation
 from app.services.lag_window_service import VehicleObservation, latest_lags
@@ -303,7 +304,7 @@ def predict_vehicle_count(
             dataset_id=job.dataset_id,
             session_id=payload.session_id,
             timestamp=row.time_bucket,
-            vehicle_count=row.vehicle_count,
+            vehicle_count=training_measurement(row, job),
         )
         for row, job in saved
     ]

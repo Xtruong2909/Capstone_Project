@@ -17,6 +17,7 @@ if not POSTGRES_PASSWORD:
     raise RuntimeError("Missing POSTGRES_PASSWORD in .env")
 
 PROJECT_NAME = "Urban Traffic Analytics Platform"
+LOCAL_FLOW_PREVIEW_ENABLED = os.getenv("LOCAL_FLOW_PREVIEW_ENABLED", "false").lower() == "true"
 VERSION = "0.1.0"
 API_V1_STR = "/api/v1"
 CORS_ALLOWED_ORIGINS = [

@@ -41,12 +41,14 @@ import ScientistBestOverallPage from './features/scientist/pages/ScientistBestOv
 import ScientistExperimentSetupPage from './features/scientist/pages/ScientistExperimentSetupPage'
 import ScientistSharesPage from './features/scientist/pages/ScientistSharesPage'
 import BusinessSharedResultsPage from './features/business/pages/BusinessSharedResultsPage'
+import TrafficFlowPreviewPage from './features/scientist/pages/TrafficFlowPreviewPage'
 
 // Other role workspaces
 
 export default function App() {
   return (
     <Routes>
+      {import.meta.env.DEV && <Route path="/local/traffic-flow" element={<TrafficFlowPreviewPage />} />}
       {/* Public Pages */}
       <Route element={<MainLayout />}>
         <Route path="/" element={<HomePage />} />
@@ -85,6 +87,7 @@ export default function App() {
           <Route path="datasets" element={<ScientistApprovedDatasetsPage />} />
           <Route path="datasets/groups/:groupId" element={<ScientistApprovedDatasetsPage />} />
           <Route path="datasets/groups/:groupId/train" element={<ScientistTrainingPage />} />
+          <Route path="datasets/groups/:groupId/train/traffic-flow" element={<TrafficFlowPreviewPage />} />
           <Route path="validation-studies/:studyId/candidates/:candidateIndex" element={<ScientistValidationCandidatePage />} />
           <Route path="datasets/groups/:groupId/train/validation" element={<ScientistTrainingPage trainingMode="validation" />} />
           <Route path="datasets/groups/:groupId/train/reference" element={<ScientistTrainingPage trainingMode="reference" />} />

@@ -6,8 +6,6 @@ import { experimentConfiguration, resolveExperimentPreset } from '../features/sc
 
 export function useScienceTraining(groupId) {
   const storageKey = scientistWorkflowKey(groupId)
-  const storedWorkflow = readScientistWorkflow(storageKey)
-  const hasStoredWorkflow = Boolean(storedWorkflow.aggregation)
   const [workflow, setWorkflow] = useState({})
   const [loadedGroupId, setLoadedGroupId] = useState(null)
   const [workflowRefreshKey, setWorkflowRefreshKey] = useState(0)
@@ -17,9 +15,7 @@ export function useScienceTraining(groupId) {
   const aggregationPending = useRef(false)
   const [error, setError] = useState('')
   const [loadError, setLoadError] = useState('')
-  const visibleWorkflow = loadedGroupId === groupId || !hasStoredWorkflow
-    ? workflow
-    : storedWorkflow
+  const visibleWorkflow = loadedGroupId === groupId ? workflow : {}
   const aggregationId = visibleWorkflow.aggregation?.aggregation_id
   const aggregationProgressHidden = !startingAggregation && Boolean(aggregationId) && dismissedAggregationId === aggregationId
   const dismissAggregationProgress = () => {
@@ -31,15 +27,10 @@ export function useScienceTraining(groupId) {
     if (!groupId || !storageKey) return
     let cancelled = false
     setLoadError('')
-    const cached = readScientistWorkflow(storageKey)
-    const hasCachedWorkflow = Boolean(cached.aggregation)
-    if (hasCachedWorkflow) {
-      setWorkflow(cached)
-      setLoadedGroupId(groupId)
-    } else {
-      setWorkflow({})
-      setLoadedGroupId(null)
-    }
+    const saved = readScientistWorkflow(storageKey)
+    const cached = saved.aggregation?.measurement === 'line_crossings_per_minute' ? saved : {}
+    setWorkflow({})
+    setLoadedGroupId(null)
     async function restoreWorkflow() {
       const aggregation = await dataScienceService.getLatestAggregation(groupId)
       const features = aggregation?.status === 'COMPLETED'
@@ -110,7 +101,7 @@ export function useScienceTraining(groupId) {
   })
   return {
     workflow: visibleWorkflow, busy, startingAggregation, aggregationProgressHidden, dismissAggregationProgress, error, loadError,
-    isLoadingWorkflow: Boolean(groupId) && loadedGroupId !== groupId && !hasStoredWorkflow,
+    isLoadingWorkflow: Boolean(groupId) && loadedGroupId !== groupId,
     reloadWorkflow: () => setWorkflowRefreshKey((value) => value + 1),
     startAggregation, refreshAggregation, generateFeatures, refreshFeatures, createSplit,
   }

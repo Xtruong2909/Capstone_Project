@@ -812,7 +812,7 @@ export function useAiAssistant(defaultFileId, defaultGroupId, defaultAggregation
       timestamp: new Date().toISOString(),
       result: {
         message:
-          'Xin chào! Tôi là Trợ lý AI phân tích dữ liệu và dự báo giao thông đô thị (UAV / pNEUMA). Bạn có thể hỏi kiến thức về Lag Features, chia Train/Test, Random Forest, MAE/RMSE hoặc chọn các tác vụ Phân tích / Đề xuất / So sánh thí nghiệm bên dưới.',
+          'Xin chào! Tôi hỗ trợ dữ liệu batch, Traffic Flow, vận tốc, Validation và kết quả dự báo. Tôi dùng dữ liệu đã lưu của batch được chọn để phân tích thí nghiệm và giải thích MAE/RMSE.',
       },
     },
   ])
@@ -822,20 +822,28 @@ export function useAiAssistant(defaultFileId, defaultGroupId, defaultAggregation
   }, [messages])
   const [isSending, setIsSending] = useState(false)
   const [assistantError, setAssistantError] = useState(null)
+  const sendingRef = useRef(false)
 
   const sendRequest = useCallback(
-    async ({
-      action = 'CHAT',
-      message,
-      experimentIds,
-      predictionId,
-      forecastId,
-      modelId,
-      datasetFileId,
-      groupId,
-      aggregationId,
-      userDisplayLabel,
-    } = {}) => {
+    async (options = {}) => {
+      if (sendingRef.current) return null
+      const failedMessage = options.retryMessageId
+        ? messagesRef.current.find((item) => item.id === options.retryMessageId && item.isError)
+        : null
+      if (options.retryMessageId && !failedMessage?.request) return null
+      const {
+        action = 'CHAT',
+        message,
+        experimentIds,
+        predictionId,
+        forecastId,
+        modelId,
+        datasetFileId,
+        groupId,
+        aggregationId,
+        userDisplayLabel,
+      } = failedMessage?.request ?? options
+      sendingRef.current = true
       const userText =
         userDisplayLabel ||
         message ||
@@ -864,24 +872,21 @@ export function useAiAssistant(defaultFileId, defaultGroupId, defaultAggregation
             : item.result?.message || item.result?.summary || item.result?.explanation || '').slice(0, 1000),
         }))
         .filter((item) => item.content.trim())
-      setMessages((prev) => [...prev, userMsg])
+      const request = failedMessage?.request ?? {
+        action, message, conversation, experimentIds, predictionId, forecastId, modelId,
+        datasetFileId: datasetFileId ?? defaultFileId,
+        groupId: groupId ?? defaultGroupId ??
+          ((datasetFileId ?? defaultFileId) ? undefined : lastGroupIdRef.current),
+        aggregationId: aggregationId ?? defaultAggregationId,
+      }
+      setMessages((prev) => failedMessage
+        ? prev.filter((item) => item.id !== failedMessage.id)
+        : [...prev, userMsg])
       setIsSending(true)
       setAssistantError(null)
 
       try {
-        const res = await trafficForecastService.askAiAssistant({
-          action,
-          message,
-            conversation,
-          experimentIds,
-          predictionId,
-          forecastId,
-          modelId,
-          datasetFileId: datasetFileId ?? defaultFileId,
-          groupId: groupId ?? defaultGroupId ??
-            ((datasetFileId ?? defaultFileId) ? undefined : lastGroupIdRef.current),
-          aggregationId: aggregationId ?? defaultAggregationId,
-        })
+        const res = await trafficForecastService.askAiAssistant(request)
         const aiMsg = {
           id: `ai-${Date.now()}`,
           role: 'assistant',
@@ -904,12 +909,14 @@ export function useAiAssistant(defaultFileId, defaultGroupId, defaultAggregation
             role: 'assistant',
             action,
             isError: true,
+            request,
             timestamp: new Date().toISOString(),
             result: { message: errText },
           },
         ])
         return null
       } finally {
+        sendingRef.current = false
         setIsSending(false)
       }
     },
@@ -917,6 +924,7 @@ export function useAiAssistant(defaultFileId, defaultGroupId, defaultAggregation
   )
 
   const clearMessages = useCallback(() => {
+    if (sendingRef.current) return
     lastGroupIdRef.current = null
     messagesRef.current = []
     setAssistantError(null)
@@ -934,11 +942,17 @@ export function useAiAssistant(defaultFileId, defaultGroupId, defaultAggregation
     ])
   }, [])
 
+  const retryRequest = useCallback(
+    (messageId) => sendRequest({ retryMessageId: messageId }),
+    [sendRequest],
+  )
+
   return {
     messages,
     isSending,
     assistantError,
     sendRequest,
+    retryRequest,
     clearMessages,
   }
 }

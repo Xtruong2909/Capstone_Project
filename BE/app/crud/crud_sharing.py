@@ -7,7 +7,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import delete, func, select, text
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, load_only, selectinload
 
 from app.models.dataset import (
     Dataset,
@@ -297,7 +297,18 @@ def list_resource_candidates(db: Session, resource_type: str) -> list[Any]:
         "EXPERIMENT": ModelTrainingExperiment,
         "PREDICTION": PredictionRun,
     }[resource_type]
-    return list(db.scalars(select(model).order_by(model.created_at.desc(), model.id)).all())
+    statement = select(model).order_by(model.created_at.desc(), model.id)
+    # Catalogs need identities and access metadata, never prediction payloads or logs.
+    if resource_type == "EXPERIMENT":
+        statement = statement.options(load_only(
+            model.id, model.name, model.status, model.created_by, model.dataset_id,
+            model.split_id, model.lag_feature_split_id, model.created_at,
+        )).where(model.status == "COMPLETED")
+    elif resource_type == "PREDICTION":
+        statement = statement.options(load_only(
+            model.id, model.experiment_id, model.status, model.created_by, model.created_at,
+        )).where(model.status == "COMPLETED")
+    return list(db.scalars(statement).all())
 
 
 def active_share_ids(

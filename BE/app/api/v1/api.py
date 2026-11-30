@@ -4,6 +4,7 @@ from app.api.v1.endpoints import (
     admin,
     admin_portal,
     auth,
+    batch_traffic_flow,
     browser_session,
     dataset_access,
     dataset_batches,
@@ -11,9 +12,12 @@ from app.api.v1.endpoints import (
     datasets,
     direct_upload,
     ds_temporal_aggregation,
+    traffic_flow_preview,
 )
 
 api_router = APIRouter()
+api_router.include_router(batch_traffic_flow.router, prefix="/ds/traffic-flow", tags=["Batch Traffic Flow"])
+api_router.include_router(traffic_flow_preview.router, prefix="/local/traffic-flow", tags=["Local Preview"])
 api_router.include_router(browser_session.router, prefix="/auth/session", tags=["Browser Session"])
 api_router.include_router(dataset_batches.router, prefix='/datasets', tags=['Dataset Batch Management'])
 api_router.include_router(direct_upload.router, prefix='/datasets/direct-upload', tags=['Direct S3 Upload'])

@@ -26,6 +26,7 @@ from app.services.ai_intent_service import (
 
 def test_group_context_accepts_real_uploaded_dataset_schema(monkeypatch):
     from datetime import date
+
     from app.schemas.dataset import GroupDatasetListResponse, UploadedDatasetSummary
 
     group_id, dataset_id, file_id, session_id = (uuid4() for _ in range(4))
@@ -412,6 +413,8 @@ def test_group_chat_works_before_aggregation(monkeypatch):
     monkeypatch.setattr(service.repo, "get_latest_group_aggregation", lambda db, key: None)
     monkeypatch.setattr(service, "generate_analysis", lambda *args:
                         pytest.fail("Session listing should use saved data directly"))
+    monkeypatch.setattr(service, "retrieve_knowledge", lambda *args:
+                        pytest.fail("Session listing must work without knowledge files"))
 
     result = service.run_assistant(None, AssistantRequest(
         message="Batch này có dataset và session nào?", group_id=group_id,
@@ -461,6 +464,129 @@ def test_follow_up_lists_sessions_in_current_batch(monkeypatch):
     assert response.action == AssistantAction.CHAT
     assert "20181024_d1_0830_0900.csv" in response.result.message
     assert "20181024_d1_0900_0930.csv" in response.result.message
+
+
+def test_optional_missing_knowledge_does_not_hide_available_documents(monkeypatch, tmp_path, caplog):
+    from app.services import ai_scope_service as scope
+
+    (tmp_path / "available.md").write_text(
+        "# Traffic Flow\n\nTraffic flow counts crossings per minute.", encoding="utf-8",
+    )
+    monkeypatch.setattr(scope, "_DOCUMENT_ROOT", tmp_path)
+    monkeypatch.setattr(scope, "_KNOWLEDGE_FILES", ("missing.md", "available.md"))
+    scope._load_knowledge_chunks.cache_clear()
+    try:
+        knowledge = scope.retrieve_knowledge("Traffic flow")
+        assert [item["source"] for item in knowledge] == ["available.md"]
+        assert "missing.md" in caplog.text
+    finally:
+        scope._load_knowledge_chunks.cache_clear()
+
+
+@pytest.mark.parametrize("question", [
+    "Vận tốc trung bình qua đường đếm được tính thế nào?",
+    "Vehicle Count khác Traffic Flow thế nào?",
+    "Quỹ đạo vượt mặt cắt A–B được đếm thế nào?",
+    "traffic low",
+    "traffic low là gì",
+    "traffice low",
+    "Traffice Flow là gì?",
+])
+def test_flow_questions_are_in_project_scope(question):
+    from app.services.ai_scope_service import classify_question
+
+    assert classify_question(question) == "in_scope"
+
+
+@pytest.mark.parametrize("question", ["traffic low", "traffic low là gì"])
+def test_traffic_flow_typo_reaches_chat_with_flow_knowledge(monkeypatch, question):
+    user = SimpleNamespace(id=uuid4(), role_id="data_scientist")
+    captured = {}
+
+    def analyze(action, context, message):
+        captured.update(context)
+        assert action == AssistantAction.CHAT
+        assert message == question
+        return AssistantResult(message="Traffic Flow là lượt xe qua đường đếm trong một phút.")
+
+    monkeypatch.setattr(service, "generate_analysis", analyze)
+    response = service.run_assistant(None, AssistantRequest(message=question), user)
+
+    assert response.result.message != service.OUT_OF_SCOPE_MESSAGE
+    assert any(item["source"] == "ai_traffic_flow_knowledge.md"
+               for item in captured["knowledge_base"])
+
+
+def test_flow_typo_aliases_do_not_accept_unrelated_words():
+    from app.services.ai_scope_service import classify_question, retrieve_knowledge
+
+    assert classify_question("traffic lowercase") == "out_of_scope"
+    assert classify_question("trafficker low") == "out_of_scope"
+    assert retrieve_knowledge("traffic low") == retrieve_knowledge("traffic flow")
+
+
+def test_flow_context_contains_actual_validation_and_measurement(monkeypatch):
+    aggregation_id, study_id = uuid4(), uuid4()
+    user = SimpleNamespace(id=uuid4(), role_id="data_scientist")
+    line = {"a": {"lat": 37.9, "lng": 23.7}, "b": {"lat": 37.91, "lng": 23.71}}
+    job = SimpleNamespace(
+        job_metadata={"measurement": "line_crossings_per_minute", "counting_line": line},
+        total_sessions=20, records_created=280,
+    )
+    candidates = [{"index": i, "status": "COMPLETED"} for i in range(25)]
+    study = SimpleNamespace(
+        id=study_id, status="COMPLETED", candidates=candidates,
+        protocol={"train_ratio": 0.5, "validation_ratio": 0.25,
+                  "selection_metric": "RMSE, MAE, candidate order",
+                  "partitions": {"train": {"session_count": 10, "sessions": ["large"]}}},
+        result={"selected_candidate_index": 3},
+    )
+    monkeypatch.setattr(service, "get_accessible_temporal_jobs", lambda *args: [job])
+    monkeypatch.setattr(service.repo, "list_recent_aggregation_experiments", lambda *args: [])
+
+    def get_study(db, key, owner):
+        assert key == aggregation_id and owner == user.id
+        return study
+
+    monkeypatch.setattr(service.repo, "get_latest_validation_study", get_study)
+    captured = {}
+
+    def analyze(action, context, message):
+        captured.update(context)
+        return AssistantResult(message="Traffic Flow tính bằng xe/phút.")
+
+    monkeypatch.setattr(service, "generate_analysis", analyze)
+    service.run_assistant(object(), AssistantRequest(
+        message="Giải thích Traffic Flow và validation", aggregation_id=aggregation_id,
+    ), user)
+    assert captured["measurement"] == "line_crossings_per_minute"
+    assert captured["counting_line"] == line
+    assert captured["available_charts"][0]["unit"] == "xe/phút"
+    validation = captured["validation_study"]
+    assert validation["result"]["selected_candidate_index"] == 3
+    assert validation["candidate_count"] == 25 and validation["candidates_shown"] == 20
+    assert len(validation["candidates"]) == 20
+    assert "sessions" not in validation["partitions"]["train"]
+
+
+def test_validation_query_limits_studies_to_owner_and_aggregation():
+    from sqlalchemy.dialects import postgresql
+
+    aggregation_id, user_id = uuid4(), uuid4()
+    captured = {}
+
+    class FakeSession:
+        def scalars(self, statement):
+            captured["statement"] = statement
+            return SimpleNamespace(first=lambda: None)
+
+    assert service.repo.get_latest_validation_study(FakeSession(), aggregation_id, user_id) is None
+    sql = str(captured["statement"].compile(
+        dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True},
+    ))
+    assert f"validation_studies.created_by = '{user_id}'" in sql
+    assert f"lag_feature_generations.aggregation_id = '{aggregation_id}'" in sql
+    assert "LIMIT 1" in sql
 
 
 def test_comparison_question_selects_named_experiments(facts, monkeypatch):

@@ -38,6 +38,7 @@ services:
       - "8000:8000"
     volumes:
       - ./BE/app:/app/app
+      - ./BE/docs:/app/docs:ro
       - ./BE/tests:/app/tests
       - ./BE/migrations:/app/migrations:ro
       - dataset_uploads:/app/uploads/datasets

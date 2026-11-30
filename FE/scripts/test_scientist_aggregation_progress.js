@@ -46,10 +46,13 @@ test('reports failures separately and displays final completion', () => {
 
 function mount(startAggregation) {
   const slots = []
+  const effects = []
   let cursor = 0
   const context = vm.createContext({
     scientistWorkflowKey: (id) => id, readScientistWorkflow: () => ({}), writeScientistWorkflow: () => {},
-    dataScienceService: { startAggregation }, extractErrorMessage: (err) => err.message,
+    dataScienceService: { startAggregation, getLatestAggregation: async () => null },
+    extractErrorMessage: (err) => err.message,
+    setInterval: () => 0, clearInterval: () => {},
     useState(initial) {
       const index = cursor++
       if (!(index in slots)) slots[index] = initial
@@ -60,16 +63,33 @@ function mount(startAggregation) {
       if (!(index in slots)) slots[index] = { current: initial }
       return slots[index]
     },
-    useEffect: () => {}, useCallback: (callback) => callback,
+    useEffect(callback, deps) {
+      const index = cursor++, previous = slots[index]
+      if (!previous || deps.some((value, i) => value !== previous.deps[i])) {
+        effects.push(() => {
+          previous?.cleanup?.()
+          slots[index] = { deps, cleanup: callback() }
+        })
+      }
+    },
+    useCallback: (callback) => callback,
   })
   vm.runInContext(read('hooks/useScienceWorkflow.js').replace(/^import .*$/gm, '').replace(/^export /gm, ''), context)
-  return () => { cursor = 0; return context.useScienceTraining('batch') }
+  return () => {
+    cursor = 0
+    const hook = context.useScienceTraining('batch')
+    effects.splice(0).forEach((effect) => effect())
+    return hook
+  }
 }
 
 test('keeps the starting flag until API returns and prevents duplicate submissions', async () => {
   let finish
   let calls = 0
   const readHook = mount(() => { calls += 1; return new Promise((resolve) => { finish = resolve }) })
+  readHook()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(readHook().isLoadingWorkflow, false)
   const request = readHook().startAggregation()
   assert.equal(readHook().startingAggregation, true)
   await readHook().startAggregation()
@@ -83,6 +103,8 @@ test('keeps the starting flag until API returns and prevents duplicate submissio
 
 test('clears starting on API failure and shows the error so a retry is possible', async () => {
   const readHook = mount(async () => { throw new Error('S3 unavailable') })
+  readHook()
+  await new Promise((resolve) => setImmediate(resolve))
   await readHook().startAggregation()
   assert.equal(readHook().startingAggregation, false)
   assert.equal(readHook().busy, false)

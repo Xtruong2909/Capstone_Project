@@ -34,6 +34,17 @@ SYSTEM_PROMPT = (
     "phiên âm Latin không dấu. Giữ nguyên thuật ngữ kỹ thuật tiếng Anh khi phù hợp."
     " Dùng conversation chỉ để hiểu các câu hỏi tiếp nối như 'cái này' hoặc 'cái nào'; "
     "mọi nhận định về dữ liệu dự án vẫn phải dựa trên context đã truy xuất."
+    " Đại lượng dự báo phải theo measurement trong context hoặc từng thí nghiệm: "
+    "line_crossings_per_minute là lượt xe qua đoạn A–B trong một phút, đơn vị xe/phút; "
+    "Trong ngữ cảnh đồ án, 'traffic low', 'traffice low' và 'traffice flow' là cách gõ nhầm "
+    "'Traffic Flow'; giải thích lưu lượng giao thông, không từ chối vì lỗi gõ này. "
+    "area_vehicle_count là số track_id xuất hiện trong vùng theo phút, đơn vị xe. "
+    "Không gọi số xe trong vùng là lưu lượng qua mặt cắt. Vận tốc pNEUMA có đơn vị km/h; "
+    "vận tốc qua đường đếm là trung bình vận tốc nội suy của các lượt cắt hợp lệ. "
+    "Dùng validation_study để nêu cấu hình đã thử, điểm validation và cấu hình thắng thực tế. "
+    "Không hứa Random Forest luôn thắng Persistence hoặc Historical Average. "
+    "Phân biệt trung bình cộng MAE/RMSE của 10 batch (mỗi batch trọng số như nhau) "
+    "với chỉ số gộp tất cả dự đoán (trọng số theo số mẫu)."
 )
 
 ACTION_INSTRUCTIONS = {

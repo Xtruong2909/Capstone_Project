@@ -1,5 +1,6 @@
 """Deterministic topic gate and small document-backed knowledge retrieval."""
 
+import logging
 import re
 import unicodedata
 from functools import lru_cache
@@ -51,6 +52,13 @@ _PROJECT_TERMS = (
     "dự báo",
     "dự đoán",
     "traffic flow",
+    "vehicle count",
+    "line_crossings_per_minute",
+    "track_id",
+    "vận tốc",
+    "đường đếm",
+    "mặt cắt",
+    "quỹ đạo",
     "biểu đồ",
     "đồ thị",
     "tốc độ trung bình",
@@ -84,6 +92,7 @@ _FOLLOW_UP_PREFIXES = (
 )
 _DOCUMENT_ROOT = Path(__file__).resolve().parents[2] / "docs"
 _KNOWLEDGE_FILES = (
+    "ai_traffic_flow_knowledge.md",
     "ai_validation_knowledge.md",
     "ai_assistant_knowledge.md",
     "model_training.md",
@@ -96,6 +105,7 @@ _STOPWORDS = {
     "about", "and", "are", "cua", "cho", "gi", "how", "is", "la", "nao", "of",
     "the", "this", "toi", "trong", "ve", "what", "with",
 }
+logger = logging.getLogger(__name__)
 
 
 class KnowledgeChunk(BaseModel):
@@ -107,7 +117,9 @@ class KnowledgeChunk(BaseModel):
 def _normalize(text: str) -> str:
     decomposed = unicodedata.normalize("NFD", text.casefold()).replace("đ", "d")
     without_marks = "".join(char for char in decomposed if unicodedata.category(char) != "Mn")
-    return re.sub(r"[^a-z0-9]+", " ", without_marks).strip()
+    normalized = re.sub(r"[^a-z0-9]+", " ", without_marks).strip()
+    # Explicit project-term typos only; do not fuzzy-match arbitrary topics.
+    return re.sub(r"\btraffice? (?:f?low)\b", "traffic flow", normalized)
 
 
 def _contains_phrase(text: str, phrase: str) -> bool:
@@ -192,7 +204,13 @@ def _load_knowledge_chunks() -> tuple[KnowledgeChunk, ...]:
     chunks = []
     for filename in _KNOWLEDGE_FILES:
         path = _DOCUMENT_ROOT / filename
-        chunks.extend(_split_document(filename, path.read_text(encoding="utf-8")))
+        try:
+            content = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            # An optional reference must never break authorized database answers.
+            logger.warning("Assistant knowledge document unavailable: %s", filename)
+            continue
+        chunks.extend(_split_document(filename, content))
     return tuple(chunks)
 
 

@@ -38,6 +38,7 @@ from app.schemas.prediction import (
     PredictionSession,
     PredictionSessionsResponse,
 )
+from app.services.batch_traffic_flow_service import training_measurement
 from app.services.dataset_access_service import check_dataset_access
 from app.services.ds_temporal_aggregation_service import (
     get_accessible_temporal_jobs,
@@ -198,7 +199,7 @@ def _observations(
     bins = repo.session_bins(db, job.id, session.id)
     observations = [VehicleObservation(
         dataset_id=job.dataset_id, session_id=session.id,
-        timestamp=_utc(row.time_bucket), vehicle_count=row.vehicle_count,
+        timestamp=_utc(row.time_bucket), vehicle_count=training_measurement(row, job),
     ) for row in bins]
     return bins, observations
 

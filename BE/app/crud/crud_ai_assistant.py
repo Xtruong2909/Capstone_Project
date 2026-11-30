@@ -19,6 +19,19 @@ from app.models.model_training import (
 )
 from app.models.prediction import PredictionResult, PredictionRun
 from app.models.traffic import TrafficAggregationJob, TrafficTimeSeries
+from app.models.validation_study import ValidationStudy
+
+
+def get_latest_validation_study(
+    db: Session, aggregation_id: UUID, user_id: UUID,
+) -> ValidationStudy | None:
+    """Only the caller's study for the already-authorized aggregation."""
+    return db.scalars(select(ValidationStudy).join(
+        LagFeatureGeneration, LagFeatureGeneration.id == ValidationStudy.feature_generation_id,
+    ).where(
+        LagFeatureGeneration.aggregation_id == aggregation_id,
+        ValidationStudy.created_by == user_id,
+    ).order_by(ValidationStudy.created_at.desc(), ValidationStudy.id.desc()).limit(1)).first()
 
 
 def get_experiment(db: Session, experiment_id: UUID) -> ModelTrainingExperiment | None:

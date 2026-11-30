@@ -67,7 +67,22 @@ def validate_share_status(
         raise _error("INVALID_SHARE_STATUS", "Cần ít nhất một nội dung để công bố", 422)
 
 
-def _require_resource(db: Session, user: User, item: dict[str, Any]) -> None:
+def _check_split_access(
+    db: Session, user: User, split_id: UUID, checked_splits: set[UUID] | None,
+) -> None:
+    # This set exists only during one catalog read for one user. Mutations and
+    # recipient reads still revalidate independently on every request.
+    if checked_splits is not None and split_id in checked_splits:
+        return
+    get_accessible_split(db, user, split_id)
+    if checked_splits is not None:
+        checked_splits.add(split_id)
+
+
+def _require_resource(
+    db: Session, user: User, item: dict[str, Any], *,
+    checked_splits: set[UUID] | None = None,
+) -> None:
     kind: str = item["resource_type"]
     resource_id: UUID = item["resource_id"]
     if kind == "DATASET":
@@ -93,7 +108,7 @@ def _require_resource(db: Session, user: User, item: dict[str, Any]) -> None:
         if split.status != "COMPLETED":
             raise _error("RESOURCE_NOT_SHAREABLE", "Train/Test Split chưa hoàn thành", 422)
         try:
-            get_accessible_split(db, user, resource_id)
+            _check_split_access(db, user, resource_id, checked_splits)
         except HTTPException as exc:
             raise _error("SHARE_ACCESS_DENIED", "Không có quyền chia sẻ Train/Test Split", 403) from exc
     elif kind == "EXPERIMENT":
@@ -106,7 +121,7 @@ def _require_resource(db: Session, user: User, item: dict[str, Any]) -> None:
             raise _error("SHARE_ACCESS_DENIED", "Không sở hữu thí nghiệm", 403)
         if experiment.lag_feature_split_id is not None:
             try:
-                get_accessible_split(db, user, experiment.lag_feature_split_id)
+                _check_split_access(db, user, experiment.lag_feature_split_id, checked_splits)
             except HTTPException as exc:
                 raise _error("SHARE_ACCESS_DENIED", "Không còn quyền với thí nghiệm", 403) from exc
         elif experiment.dataset_id is not None:
@@ -130,7 +145,7 @@ def _require_resource(db: Session, user: User, item: dict[str, Any]) -> None:
         if experiment.lag_feature_split_id is None:
             raise _error("RESOURCE_NOT_SHAREABLE", "Dự báo không có Train/Test Split", 422)
         try:
-            get_accessible_split(db, user, experiment.lag_feature_split_id)
+            _check_split_access(db, user, experiment.lag_feature_split_id, checked_splits)
         except HTTPException as exc:
             raise _error("SHARE_ACCESS_DENIED", "Không còn quyền với dữ liệu dự báo", 403) from exc
     else:
@@ -264,7 +279,10 @@ def _shareable_group_datasets(db: Session, user: User, group_id: UUID) -> list[d
     return result
 
 
-def share_catalog(db: Session, user: User, recipient_ids: list[UUID] | None = None) -> list[dict[str, Any]]:
+def share_catalog(
+    db: Session, user: User, recipient_ids: list[UUID] | None = None, *,
+    include_session_counts: bool = True,
+) -> list[dict[str, Any]]:
     """Offer batches with all sessions and individually selectable results."""
     batches: dict[UUID, dict[str, Any]] = {}
     for group in repo.list_dataset_groups(db):
@@ -279,26 +297,31 @@ def share_catalog(db: Session, user: User, recipient_ids: list[UUID] | None = No
             "dataset_count": len(datasets),
             "session_count": sum(_dataset_session_page(
                 db, item["resource_id"], item["resource_file_id"], 1, 1,
-            )[0] for item in datasets),
+            )[0] for item in datasets) if include_session_counts else 0,
             "shared_dataset_count": len(active),
             "is_shared": len(active) == len(datasets),
             "experiments": [],
         }
 
     experiments: dict[UUID, dict[str, Any]] = {}
+    checked_splits: set[UUID] = set()
+    group_ids: dict[tuple[UUID | None, UUID | None, UUID | None], UUID | None] = {}
     for experiment in repo.list_resource_candidates(db, "EXPERIMENT"):
-        group_id = repo.experiment_group_id(db, experiment)
+        source = (experiment.dataset_id, experiment.split_id, experiment.lag_feature_split_id)
+        if source not in group_ids:
+            group_ids[source] = repo.experiment_group_id(db, experiment)
+        group_id = group_ids[source]
         if group_id not in batches:
             continue
         item = {"resource_type": "EXPERIMENT", "resource_id": experiment.id,
                 "visible_sections": sorted(VISIBLE_SECTIONS_BY_TYPE["EXPERIMENT"])}
         try:
-            _require_resource(db, user, item)
+            _require_resource(db, user, item, checked_splits=checked_splits)
         except HTTPException:
             continue
         option = {
             "resource_id": experiment.id, "name": experiment.name,
-            "is_shared": bool(repo.active_share_ids(db, [("EXPERIMENT", experiment.id)], recipient_ids=recipient_ids)),
+            "is_shared": False,
             "predictions": [],
         }
         batches[group_id]["experiments"].append(option)
@@ -311,14 +334,22 @@ def share_catalog(db: Session, user: User, recipient_ids: list[UUID] | None = No
         item = {"resource_type": "PREDICTION", "resource_id": prediction.id,
                 "visible_sections": sorted(VISIBLE_SECTIONS_BY_TYPE["PREDICTION"])}
         try:
-            _require_resource(db, user, item)
+            _require_resource(db, user, item, checked_splits=checked_splits)
         except HTTPException:
             continue
         option["predictions"].append({
             "resource_id": prediction.id,
             "name": resource_name("PREDICTION", prediction),
-            "is_shared": bool(repo.active_share_ids(db, [("PREDICTION", prediction.id)], recipient_ids=recipient_ids)),
+            "is_shared": False,
         })
+    keys = [("EXPERIMENT", key) for key in experiments]
+    keys.extend(("PREDICTION", prediction["resource_id"])
+                for experiment in experiments.values() for prediction in experiment["predictions"])
+    active = repo.active_share_ids(db, keys, recipient_ids=recipient_ids)
+    for key, experiment in experiments.items():
+        experiment["is_shared"] = ("EXPERIMENT", key) in active
+        for prediction in experiment["predictions"]:
+            prediction["is_shared"] = ("PREDICTION", prediction["resource_id"]) in active
     return list(batches.values())
 
 
@@ -404,7 +435,7 @@ def count_unshared_resources(db: Session, user: User) -> int:
             int(not experiment["is_shared"]) + sum(
                 not prediction["is_shared"] for prediction in experiment["predictions"]
             ) for experiment in batch["experiments"]
-        ) for batch in share_catalog(db, user)
+        ) for batch in share_catalog(db, user, include_session_counts=False)
     )
 
 

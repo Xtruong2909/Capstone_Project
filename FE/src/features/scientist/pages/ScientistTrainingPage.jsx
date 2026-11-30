@@ -60,7 +60,7 @@ export default function ScientistTrainingPage({ trainingMode = 'preparation' }) 
   const group = groups.find((item) => item.group_id === activeGroupId)
   const { datasets: groupDatasets } = useGroupDatasets(activeGroupId)
   const sessionsById = useGroupSessionMetadata(groupDatasets)
-  const { workflow, busy, startingAggregation, aggregationProgressHidden, dismissAggregationProgress, error, loadError, isLoadingWorkflow, reloadWorkflow, startAggregation, refreshAggregation, generateFeatures, refreshFeatures, createSplit } = useScienceTraining(group?.group_id)
+  const { workflow, busy, startingAggregation, aggregationProgressHidden, dismissAggregationProgress, error, loadError, isLoadingWorkflow, reloadWorkflow, refreshAggregation, generateFeatures, refreshFeatures, createSplit } = useScienceTraining(group?.group_id)
   const { aggregation, features, split, experiment } = workflow
   const incomingPreset = location.state?.validationPreset
   const validationPreset = incomingPreset?.groupId === activeGroupId
@@ -94,7 +94,7 @@ export default function ScientistTrainingPage({ trainingMode = 'preparation' }) 
       <div className="sci-training-hero__text">
         <span className="sci-training-hero__eyebrow">DATA SCIENCE WORKFLOW</span>
         <h1>{isPreparation ? 'Huấn luyện mô hình' : trainingMode === 'validation' ? 'Train / Validation / Test' : 'Test/train'}</h1>
-        <p>{group?.group_name || 'Batch'} · {isPreparation ? 'Tổng hợp dữ liệu và tạo đặc trưng trước khi chọn luồng đánh giá' : 'Sử dụng đặc trưng đã chuẩn bị để huấn luyện và đánh giá Random Forest'}</p>
+        <p>{group?.group_name || 'Batch'} · {isPreparation ? 'Tính Traffic Flow và tạo đặc trưng trước khi chọn luồng đánh giá' : 'Sử dụng đặc trưng đã chuẩn bị để huấn luyện và đánh giá Random Forest'}</p>
       </div>
       {group && <div className="sci-training-hero__progress"><strong>{isPreparation ? `${[aggregationState, featuresState].filter((state) => state === 'complete').length}/2` : trainingMode === 'validation' ? '3 tập' : `${completedSteps}/4`}</strong><span>{isPreparation ? 'bước chuẩn bị' : trainingMode === 'validation' ? 'Train · Validation · Test' : 'bước hoàn tất'}</span></div>}
     </header>
@@ -108,27 +108,27 @@ export default function ScientistTrainingPage({ trainingMode = 'preparation' }) 
     </div>}
     {!loading && !groupsError && (!groupId ? !datasetsError : true) && !group && <div role="alert" className="sci-state sci-state--error">Bạn không có quyền truy cập batch này.</div>}
     {error && <div role="alert" className="sci-training-alert">{error}</div>}
-    {group && isLoadingWorkflow && <div className="sci-state"><div className="sci-spinner" /> Đang tải lần tổng hợp đã lưu…</div>}
+    {group && isLoadingWorkflow && <div className="sci-state"><div className="sci-spinner" /> Đang tải Traffic Flow đã lưu…</div>}
     {group && loadError && <div role="alert" className="sci-state sci-state--error">{loadError} <button type="button" className="sci-training-button sci-training-button--secondary" onClick={reloadWorkflow}><RefreshCw size={15} /> Thử lại</button></div>}
 
     {group && !isLoadingWorkflow && !loadError && <div className="sci-training-content">
       {isPreparation && <div className="sci-training-flow">
-      <TrainingStep number={1} icon={Database} title="Tổng hợp dữ liệu theo phút" description={aggregationState === 'complete' ? null : `Gộp các dataset đã duyệt trong ${group.group_name} thành dữ liệu theo phút.`} state={aggregationState} compact headerActions={<div className="sci-training-step__actions">
-        {aggregationState !== 'processing' && <button type="button" className={`sci-training-button${aggregation ? ' sci-training-button--secondary' : ''}`} disabled={busy} onClick={startAggregation}><Database size={16} /> {aggregation ? 'Tổng hợp lại' : 'Bắt đầu tổng hợp'}</button>}
-        {aggregation && aggregationState !== 'complete' && <button type="button" className="sci-training-button sci-training-button--secondary" disabled={busy} onClick={refreshAggregation}><RefreshCw size={15} /> Cập nhật</button>}
+      <TrainingStep number={1} icon={Database} title="Traffic Flow" description={`Đếm lượt xe qua đường A–B cho các phiên trong ${group.group_name}, mặc định cả hai chiều.`} state={aggregationState} compact headerActions={<div className="sci-training-step__actions">
+        {aggregationState !== 'processing' && <Link className="sci-training-button" to={`/scientist/datasets/groups/${activeGroupId}/train/traffic-flow`} state={{ batchName: group.group_name }}>{aggregation ? 'Xem / đổi đường đếm' : 'Thiết lập Traffic Flow'} <ArrowRight size={16} /></Link>}
+        {aggregation && <button type="button" className="sci-training-button sci-training-button--secondary" disabled={busy} onClick={refreshAggregation}><RefreshCw size={15} /> Cập nhật</button>}
       </div>}>
         {!aggregationProgressHidden && <ScientistAggregationProgress aggregation={aggregation} starting={startingAggregation} sessionsById={sessionsById} onDismiss={dismissAggregationProgress} />}
         {['partial', 'failed'].includes(aggregationState) && <div className="sci-training-alert" role="alert">
           <strong>{(aggregation.sessions || []).filter((session) => session.status === 'COMPLETED').length}/{aggregation.total_sessions} phiên đã hoàn tất.</strong>
-          <p>Các phiên thành công vẫn có thể xem bên dưới. Cần xử lý phiên lỗi và tổng hợp đầy đủ trước khi tạo đặc trưng.</p>
+          <p>Cần xử lý phiên lỗi và tính Traffic Flow đầy đủ trước khi tạo đặc trưng.</p>
           <ul>{(aggregation.sessions || []).filter((session) => session.status === 'FAILED').map((session) => <li key={session.session_id}>
             <strong>{sessionsById[session.session_id]?.original_filename || session.session_id}</strong>: {session.error_message || 'Không xử lý được phiên ghi hình.'}
           </li>)}</ul>
         </div>}
-        {['complete', 'partial'].includes(aggregationState) && <AggregationTimeTable {...aggregationTable} setSessionId={selectAggregationSession} aggregationId={aggregation.aggregation_id} groupId={activeGroupId} sessions={(aggregation.sessions || []).filter((session) => session.status === 'COMPLETED')} sessionsById={sessionsById} />}
+        {['complete', 'partial'].includes(aggregationState) && <AggregationTimeTable trafficFlow {...aggregationTable} setSessionId={selectAggregationSession} aggregationId={aggregation.aggregation_id} groupId={activeGroupId} sessions={(aggregation.sessions || []).filter((session) => session.status === 'COMPLETED')} sessionsById={sessionsById} />}
       </TrainingStep>
 
-      <TrainingStep number={2} icon={Layers3} title="Tạo lag features" description={featuresState === 'complete' ? null : 'Tạo các đặc trưng từ dữ liệu đã tổng hợp để đưa vào mô hình.'} state={featuresState} compact headerActions={<div className="sci-training-step__actions">
+      <TrainingStep number={2} icon={Layers3} title="Tạo lag features" description={featuresState === 'complete' ? null : 'Tạo lag 1–5 từ Traffic Flow (xe/phút), dự báo tại +1, +3 và +5 phút.'} state={featuresState} compact headerActions={<div className="sci-training-step__actions">
         {features && <span className="sci-training-step__metric"><b>{features.sample_count ?? '—'}</b> mẫu</span>}
         {featuresState !== 'processing' && <button type="button" className={`sci-training-button${features ? ' sci-training-button--secondary' : ''}`} disabled={busy || aggregationState !== 'complete'} onClick={generateFeatures}><Sparkles size={16} /> {features ? 'Tạo lại đặc trưng' : 'Tạo đặc trưng'}</button>}
         {features && featuresState !== 'complete' && <button type="button" className="sci-training-button sci-training-button--secondary" disabled={busy} onClick={refreshFeatures}><RefreshCw size={15} /> Cập nhật</button>}

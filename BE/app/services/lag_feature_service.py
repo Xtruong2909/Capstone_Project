@@ -22,6 +22,7 @@ from app.schemas.lag_feature import (
     LagSessionResponse,
     LagSummaryResponse,
 )
+from app.services.batch_traffic_flow_service import FLOW_MEASUREMENT, training_measurement
 from app.services.ds_temporal_aggregation_service import get_accessible_temporal_jobs
 from app.services.lag_window_service import VehicleObservation, build_training_windows
 from app.services.recording_time_service import recording_start_from_filename, recording_timestamp
@@ -56,6 +57,12 @@ def generate_lag_features(
     ):
         raise HTTPException(409, "All Recording Sessions must be completed")
     configuration = payload.model_dump(mode="json", exclude={"aggregation_id"})
+    if any((job.job_metadata or {}).get("measurement") == FLOW_MEASUREMENT for job in jobs):
+        if any((job.job_metadata or {}).get("measurement") != FLOW_MEASUREMENT for job in jobs):
+            raise HTTPException(409, "Cannot mix area counts and Traffic Flow in one generation")
+        configuration.update(measurement=FLOW_MEASUREMENT, units="vehicles/minute",
+            counting_line=jobs[0].job_metadata["counting_line"],
+            algorithm_version=jobs[0].job_metadata["algorithm_version"])
     digest = hashlib.sha256(json.dumps(configuration, sort_keys=True).encode()).hexdigest()
     generation = repo.find_generation(db, payload.aggregation_id, digest)
     if generation is not None and generation.status != "FAILED":
@@ -82,7 +89,7 @@ def generate_lag_features(
         observations = [VehicleObservation(
             dataset_id=job.dataset_id,
             session_id=UUID(row.recording_session_id),
-            timestamp=row.time_bucket, vehicle_count=row.vehicle_count,
+            timestamp=row.time_bucket, vehicle_count=training_measurement(row, job),
         ) for row, job in repo.list_aggregation_bins(db, jobs)]
         windows = build_training_windows(observations)
         samples = [LagFeatureSample(

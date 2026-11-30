@@ -13,17 +13,17 @@ function formatRecordingDate(value) {
   return year && month && day ? `${day}/${month}/${year}` : String(value)
 }
 
-export function AggregationTimeTable({ aggregationId, groupId, result, sessions, sessionsById, sessionId, setSessionId, isLoading, error, reload }) {
+export function AggregationTimeTable({ aggregationId, groupId, result, sessions, sessionsById, sessionId, setSessionId, isLoading, error, reload, trafficFlow = false }) {
   const rows = result?.data || []
   const orderedSessions = sortRecordingSessions(sessions, sessionsById)
   const selectedIndex = orderedSessions.findIndex((session) => session.session_id === sessionId)
 
   return <div className="sci-training-table-block">
     <div className="sci-training-table-heading"><div className="sci-training-table-heading__title"><Table2 size={18} /><div>
-      <h3>Bảng dữ liệu theo mốc 1 phút</h3>
-      <p>Chọn session để xem số lượng phương tiện theo từng phút.</p>
+      <h3>{trafficFlow ? 'Traffic Flow đã lưu' : 'Bảng dữ liệu theo mốc 1 phút'}</h3>
+      <p>{trafficFlow ? 'Lượt xe qua đường A–B ở cả hai chiều, đơn vị xe/phút. Chỉ lưu phút đủ dữ liệu.' : 'Chọn session để xem số lượng phương tiện theo từng phút.'}</p>
     </div></div><div className="sci-training-table-heading__actions">
-      {sessionId && aggregationId && <Link className="sci-training-button sci-training-button--chart" to={`/scientist/datasets/groups/${groupId}/train/aggregation-charts?aggregationId=${encodeURIComponent(aggregationId)}&sessionId=${encodeURIComponent(sessionId)}&sessionName=${encodeURIComponent(sessionsById[sessionId]?.original_filename || '')}`}><BarChart3 size={15} /> Xem biểu đồ</Link>}
+      {!trafficFlow && sessionId && aggregationId && <Link className="sci-training-button sci-training-button--chart" to={`/scientist/datasets/groups/${groupId}/train/aggregation-charts?aggregationId=${encodeURIComponent(aggregationId)}&sessionId=${encodeURIComponent(sessionId)}&sessionName=${encodeURIComponent(sessionsById[sessionId]?.original_filename || '')}`}><BarChart3 size={15} /> Xem biểu đồ</Link>}
       <button type="button" className="sci-training-button sci-training-button--secondary" onClick={reload} disabled={isLoading || !sessionId}><RefreshCw size={14} /> Làm mới bảng</button>
     </div></div>
     <label className="sci-training-session-picker">Chọn session
@@ -41,11 +41,11 @@ export function AggregationTimeTable({ aggregationId, groupId, result, sessions,
     {!isLoading && !error && rows.length > 0 && <>
       <div className="sci-training-table-scroll"><table className="sci-training-table sci-training-table--aggregation"><thead><tr>
         <th scope="col"><span className="sci-training-column-title"><Clock3 size={16} /> Giờ</span></th>
-        <th scope="col"><span className="sci-training-column-title"><CarFront size={16} /> Số lượng phương tiện</span></th>
+        <th scope="col"><span className="sci-training-column-title"><CarFront size={16} /> {trafficFlow ? 'Lưu lượng (xe/phút)' : 'Số lượng phương tiện'}</span></th>
       </tr></thead>
         <tbody>{rows.map((row) => <tr key={`${row.session_id}:${row.timestamp}`}>
           <td>{formatRecordingTime(row.timestamp)}</td>
-          <td><strong>{formatNumber(row.vehicle_count)}</strong></td>
+          <td><strong>{formatNumber(trafficFlow ? row.traffic_flow : row.vehicle_count)}</strong></td>
         </tr>)}</tbody></table></div>
     </>}
     {selectedIndex >= 0 && <div className="sci-training-table-footer">

@@ -21,6 +21,10 @@ ENV/
 .coverage
 htmlcov/
 
+# Temporary reports and verification exports
+/tmp/
+/output/
+
 # Node / React
 node_modules/
 dist/
