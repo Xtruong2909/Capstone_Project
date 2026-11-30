@@ -438,10 +438,8 @@ export function useSciencePrediction(fileId, preferredExperimentId) {
   const compatibilityKey = `${fileId}:${experimentId}`
   const compatibleSessions = compatibility.key === compatibilityKey ? compatibility.sessions : null
   const compatibleSessionIds = compatibleSessions?.map((row) => row.session_id) ?? null
-  const compatibleById = new Map((compatibleSessions || []).map((row) => [row.session_id, row]))
   // The preview and the forecast must use the same saved aggregation and A–B line.
-  const displayedSessions = experimentId && !compatibleSessions ? []
-    : sessions.map((row) => compatibleById.get(row.session_id) || row)
+  const displayedSessions = experimentId ? compatibleSessions || [] : sessions
   const selectExperiment = (id) => {
     setSelectedExperimentId(id)
     setCompatibility({ key: '', sessions: null })

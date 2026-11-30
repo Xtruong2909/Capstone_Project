@@ -41,6 +41,7 @@ test('prediction rejects legacy models and previews the aggregation saved with t
   const measurement = 'line_crossings_per_minute'
   const latest = { session_id: 's1', dataset_file_id: 'f1', aggregation_id: 'latest-flow', measurement, lag_features: { lag_1: 50 } }
   const modelSession = { ...latest, aggregation_id: 'model-flow', lag_features: { lag_1: 12 } }
+  const modelOnlySession = { ...modelSession, session_id: 's2' }
   let releaseOtherModel
   const render = hookHarness(source.slice(start, end), {
     dataScienceService: {
@@ -52,7 +53,7 @@ test('prediction rejects legacy models and previews the aggregation saved with t
     },
     loadAllPredictionSessions: async ({ experimentId }) => experimentId === 'other-flow'
       ? new Promise(resolve => { releaseOtherModel = resolve })
-      : [experimentId ? modelSession : latest],
+      : experimentId ? [modelSession, modelOnlySession] : [latest],
   }, 'useSciencePrediction')
 
   render('f1'); await settle()
@@ -67,7 +68,8 @@ test('prediction rejects legacy models and previews the aggregation saved with t
   state = render('f1')
   assert.equal(state.sessions[0].aggregation_id, 'model-flow')
   assert.equal(state.sessions[0].lag_features.lag_1, 12)
-  assert.deepEqual(Array.from(state.compatibleSessionIds), ['s1'])
+  assert.deepEqual(Array.from(state.compatibleSessionIds), ['s1', 's2'])
+  assert.equal(state.sessions[1].session_id, 's2', 'Include valid model sessions even when absent from the latest aggregation')
 
   state.setExperimentId('other-flow')
   state = render('f1')
