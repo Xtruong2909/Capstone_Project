@@ -3,6 +3,9 @@
 .env.local
 *.env
 *.pem
+.aws/
+backups/
+*.dump
 
 # Python
 __pycache__/
@@ -17,6 +20,10 @@ ENV/
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Temporary reports and verification exports
+/tmp/
+/output/
 
 # Node / React
 node_modules/

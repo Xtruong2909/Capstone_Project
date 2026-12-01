@@ -1,0 +1,77 @@
+import { ChartColumn, RefreshCw, FilterX, Layers, FlaskConical, Files, SlidersHorizontal, ChevronDown } from 'lucide-react'
+import { useAdminExperimentStatistics } from '../../../hooks/useAdminExperimentStatistics'
+import { useLanguage } from '../../../hooks/useLanguage'
+import AdminPageSkeleton from '../components/AdminPageSkeleton'
+import ExperimentStatisticsTable from '../components/ExperimentStatisticsTable'
+import '../ExperimentStatistics.css'
+
+function Filter({ title, value, onChange, children }) {
+  return <label className="exp-stat-filter"><span>{title}</span>
+    <span className="exp-stat-select"><select value={value || ''} onChange={(event) => onChange(event.target.value)}>{children}</select><ChevronDown size={15} aria-hidden="true" /></span>
+  </label>
+}
+
+export default function AdminExperimentStatisticsPage() {
+  const state = useAdminExperimentStatistics()
+  const { resource, data, filters, updateFilter } = state
+  const { language } = useLanguage()
+  const label = (vi, en) => language === 'vi' ? vi : en
+  const format = (value) => new Intl.NumberFormat(language === 'vi' ? 'vi-VN' : 'en-US', {
+    minimumFractionDigits: 2, maximumFractionDigits: 2,
+  }).format(value)
+  const busy = resource.loading || resource.refreshing
+  if (resource.loading && !data) return <AdminPageSkeleton />
+  return <div className="adm-page exp-stat-page">
+    <section className="exp-stat-hero">
+      <div className="exp-stat-heading"><div className="adm-panel__icon adm-tone--blue"><ChartColumn size={24} /></div>
+        <div><p className="exp-stat-eyebrow">TRAFFIC FLOW · TRAIN / TEST</p><h2>{label('Thống kê thí nghiệm', 'Experiment statistics')}</h2>
+          <p>{label('MAE và RMSE của ba mô hình tại +1, +3 và +5 phút.', 'MAE and RMSE for three models at +1, +3 and +5 minutes.')}</p></div>
+      </div>
+      <button type="button" className="adm-btn adm-btn--primary" disabled={busy} onClick={resource.reload}><RefreshCw size={16} className={busy ? 'animate-spin' : ''} />{label('Làm mới', 'Refresh')}</button>
+    </section>
+    {resource.error && <div className="exp-stat-error" role="alert">{resource.error} <button type="button" className="adm-btn adm-btn--ghost" onClick={resource.reload}>{label('Thử lại', 'Retry')}</button></div>}
+    {busy && data && <p className="exp-stat-footnote" role="status">{label('Đang cập nhật kết quả theo bộ lọc…', 'Updating results for the selected filters…')}</p>}
+    <div className="exp-stat-cards">
+      {[{ icon: Layers, tone: 'blue', value: data?.batch_count ?? 0, title: label('Batch có kết quả', 'Batches with results') },
+        { icon: FlaskConical, tone: 'purple', value: data?.experiment_count ?? 0, title: label('Thí nghiệm được chọn', 'Selected experiments') },
+        { icon: Files, tone: 'green', value: data?.session_count ?? 0, title: label('Session trong tập Test', 'Test sessions') }].map(({ icon: Icon, tone, value, title }) =>
+        <div className={`adm-panel exp-stat-card exp-stat-card--${tone}`} key={title}><span className="exp-stat-card-icon"><Icon size={22} /></span><div><span>{title}</span><strong>{value}</strong></div><span className="exp-stat-card-tag">{tone === 'purple' ? 'TRAIN / TEST' : tone === 'green' ? 'TEST' : 'BATCH'}</span></div>)}
+    </div>
+    <section className="adm-panel exp-stat-filters" aria-label={label('Bộ lọc thống kê', 'Statistics filters')}>
+      <div className="exp-stat-filter-head"><h3><SlidersHorizontal size={16} />{label('Phạm vi thống kê', 'Statistics filters')}</h3>
+        <button type="button" className="exp-stat-reset" onClick={state.reset}><FilterX size={14} />{label('Đặt lại', 'Reset')}</button>
+      </div>
+      <div className="exp-stat-filter-grid">
+        <Filter title="Batch" value={filters.group_id} onChange={(value) => updateFilter('group_id', value)}>
+          <option value="">{label('Tất cả batch', 'All batches')}</option>{state.groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+        </Filter>
+        <Filter title={label('Thí nghiệm', 'Experiment')} value={filters.experiment_id} onChange={(value) => updateFilter('experiment_id', value)}>
+          <option value="">{label('Mới nhất mỗi batch', 'Latest per batch')}</option>{state.experiments.map((row) => <option key={row.experiment_id} value={row.experiment_id}>{row.group_name} · {row.experiment_name} · {new Date(row.created_at).toLocaleDateString(language === 'vi' ? 'vi-VN' : 'en-US')}</option>)}
+        </Filter>
+        <Filter title={label('Mô hình', 'Model')} value={filters.model_type} onChange={(value) => updateFilter('model_type', value)}>
+          <option value="">{label('Cả ba mô hình', 'All three models')}</option><option value="RANDOM_FOREST">Random Forest</option><option value="PERSISTENCE">Persistence</option><option value="HISTORICAL_AVERAGE">Historical Average</option>
+        </Filter>
+        <Filter title={label('Mốc dự báo', 'Horizon')} value={filters.horizon} onChange={(value) => updateFilter('horizon', value)}>
+          <option value="">{label('Tất cả mốc', 'All horizons')}</option>{[1, 3, 5].map((value) => <option key={value} value={value}>+{value} {label('phút', 'min')}</option>)}
+        </Filter>
+      </div>
+      <p className="exp-stat-filter-note"><span />{label('Kết quả Test của thí nghiệm Traffic Flow Train/Test đã hoàn thành.', 'Test results from completed manual Traffic Flow Train/Test experiments.')}</p>
+    </section>
+    {data && <>
+      <section className="adm-panel exp-stat-summary" aria-busy={busy}>
+        <header className="exp-stat-section-head"><div><h3>{label('Trung bình các batch', 'Average across batches')}</h3>
+          <p>{label('MAE/RMSE được tính riêng từng batch, sau đó lấy trung bình cộng giữa các batch đang chọn. Đơn vị: xe/phút.', 'MAE/RMSE are calculated within each batch, then averaged equally across selected batches. Unit: vehicles/minute.')}</p></div><span className="exp-stat-test">TEST</span></header>
+        {data.summary.length ? <div className="exp-stat-summary-grid">{[1, 3, 5].map((horizon) => {
+          const scores = data.summary.filter((row) => row.horizon === horizon)
+          return scores.length > 0 && <div className="exp-stat-summary-card" key={horizon}>
+            <div className="exp-stat-summary-card-head"><span className={`exp-stat-horizon exp-stat-horizon--${horizon}`}>+{horizon} {label('phút', 'min')}</span>
+              <span>{scores[0].batch_count} batch · {scores[0].session_count} session</span></div>
+            <ExperimentStatisticsTable rows={scores} scope="summary" compact label={label} format={format} />
+          </div>
+        })}</div>
+          : <p className="exp-stat-empty">{label('Chưa có kết quả phù hợp bộ lọc.', 'No results match these filters.')}</p>}
+      </section>
+      <p className="exp-stat-footnote">{label('MAE và RMSE càng thấp càng tốt. Màu xanh đánh dấu giá trị nhỏ nhất trong các mô hình đang hiển thị của cùng nhóm và mốc dự báo. Số mẫu tính riêng cho từng mô hình và mốc.', 'Lower MAE and RMSE are better. Green marks the lowest displayed score within the same group and horizon. Sample counts are per model and horizon.')}</p>
+    </>}
+  </div>
+}

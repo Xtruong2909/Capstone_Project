@@ -2,41 +2,46 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { getScientistSession, scientistWorkflowKey, readScientistWorkflow, writeScientistWorkflow } from '../services/scientistSession'
 import { dataScienceService } from '../services/dataScienceService'
 import { extractErrorMessage } from '../features/scientist/utils/formatters'
+import { experimentConfiguration, resolveExperimentPreset } from '../features/scientist/utils/experimentPreset'
 
 export function useScienceTraining(groupId) {
   const storageKey = scientistWorkflowKey(groupId)
-  const storedWorkflow = readScientistWorkflow(storageKey)
-  const hasStoredWorkflow = Boolean(storedWorkflow.aggregation)
   const [workflow, setWorkflow] = useState({})
   const [loadedGroupId, setLoadedGroupId] = useState(null)
   const [workflowRefreshKey, setWorkflowRefreshKey] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [startingAggregation, setStartingAggregation] = useState(false)
+  const [dismissedAggregationId, setDismissedAggregationId] = useState(null)
+  const aggregationPending = useRef(false)
   const [error, setError] = useState('')
   const [loadError, setLoadError] = useState('')
-  const visibleWorkflow = loadedGroupId === groupId || !hasStoredWorkflow
-    ? workflow
-    : storedWorkflow
+  const visibleWorkflow = loadedGroupId === groupId ? workflow : {}
   const aggregationId = visibleWorkflow.aggregation?.aggregation_id
+  const aggregationProgressHidden = !startingAggregation && Boolean(aggregationId) && dismissedAggregationId === aggregationId
+  const dismissAggregationProgress = () => {
+    if (!startingAggregation && ['COMPLETED', 'PARTIAL_SUCCESS', 'FAILED'].includes(visibleWorkflow.aggregation?.status)) {
+      setDismissedAggregationId(aggregationId)
+    }
+  }
   useEffect(() => {
     if (!groupId || !storageKey) return
     let cancelled = false
     setLoadError('')
-    const cached = readScientistWorkflow(storageKey)
-    const hasCachedWorkflow = Boolean(cached.aggregation)
-    if (hasCachedWorkflow) {
-      setWorkflow(cached)
-      setLoadedGroupId(groupId)
-    } else {
-      setWorkflow({})
-      setLoadedGroupId(null)
-    }
+    const saved = readScientistWorkflow(storageKey)
+    const cached = saved.aggregation?.measurement === 'line_crossings_per_minute' ? saved : {}
+    setWorkflow({})
+    setLoadedGroupId(null)
     async function restoreWorkflow() {
       const aggregation = await dataScienceService.getLatestAggregation(groupId)
       const features = aggregation?.status === 'COMPLETED'
         ? await dataScienceService.getLatestFeatures(aggregation.aggregation_id) : null
-      const split = features?.status === 'COMPLETED'
+      let split = features?.status === 'COMPLETED'
         ? await dataScienceService.getLatestSplit(features.feature_generation_id) : null
       if (cancelled) return
+      if (split?.train_ratio_requested === 0.7) {
+        split = await dataScienceService.createSplit(features.feature_generation_id)
+        if (cancelled) return
+      }
       const experiment = split?.split_id === cached.split?.split_id ? cached.experiment : null
       const next = { aggregation, features, split, experiment }
       setWorkflow(next)
@@ -60,10 +65,21 @@ export function useScienceTraining(groupId) {
     catch (err) { setError(extractErrorMessage(err, 'Thao tác không thành công.')) }
     finally { setBusy(false) }
   }, [])
-  const startAggregation = () => run(async () => {
-    const result = await dataScienceService.startAggregation(groupId)
-    save({ aggregation: result, features: null, split: null, experiment: null })
-  })
+  const startAggregation = async () => {
+    if (aggregationPending.current) return
+    aggregationPending.current = true
+    setDismissedAggregationId(null)
+    setStartingAggregation(true)
+    try {
+      await run(async () => {
+        const result = await dataScienceService.startAggregation(groupId)
+        save({ aggregation: result, features: null, split: null, experiment: null })
+      })
+    } finally {
+      aggregationPending.current = false
+      setStartingAggregation(false)
+    }
+  }
   const refreshAggregation = useCallback(async () => {
     if (!aggregationId) return
     try { save({ aggregation: await dataScienceService.getAggregation(aggregationId) }) }
@@ -84,23 +100,21 @@ export function useScienceTraining(groupId) {
     save({ split: result, experiment: null })
   })
   return {
-    workflow: visibleWorkflow, busy, error, loadError,
-    isLoadingWorkflow: Boolean(groupId) && loadedGroupId !== groupId && !hasStoredWorkflow,
+    workflow: visibleWorkflow, busy, startingAggregation, aggregationProgressHidden, dismissAggregationProgress, error, loadError,
+    isLoadingWorkflow: Boolean(groupId) && loadedGroupId !== groupId,
     reloadWorkflow: () => setWorkflowRefreshKey((value) => value + 1),
     startAggregation, refreshAggregation, generateFeatures, refreshFeatures, createSplit,
   }
 }
 
-const DEFAULT_EXPERIMENT_CONFIG = {
-  n_estimators: '100', max_depth: '10', min_samples_split: '2',
-  min_samples_leaf: '1', max_features: 'all', bootstrap: true, random_state: '42',
-}
-
-export function useExperimentSetup(splitId, groupId) {
+export function useExperimentSetup(splitId, groupId, initialPreset = null) {
   const session = getScientistSession()
   const storageKey = scientistWorkflowKey(groupId)
   const [split, setSplit] = useState(null)
-  const [configuration, setConfiguration] = useState(DEFAULT_EXPERIMENT_CONFIG)
+  const [configuration, setConfiguration] = useState(() => experimentConfiguration(initialPreset?.hyperparameters))
+  const [validationPreset, setValidationPreset] = useState(null)
+  const pending = useRef(false)
+  const presetKey = JSON.stringify(initialPreset)
   const [loading, setLoading] = useState(Boolean(splitId))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -110,19 +124,32 @@ export function useExperimentSetup(splitId, groupId) {
     let cancelled = false
     setLoading(true)
     setSplit(null)
+    setValidationPreset(null)
     setError('')
     dataScienceService.getSplit(splitId)
-      .then((data) => { if (!cancelled) setSplit(data) })
+      .then(async (data) => {
+        if (cancelled) return
+        const corrected = data.split_strategy === 'DAY_BASED' && data.train_ratio_requested === 0.75
+          ? data : await dataScienceService.createSplit(data.feature_generation_id)
+        if (cancelled) return
+        const incoming = JSON.parse(presetKey)
+        const preset = resolveExperimentPreset(incoming, corrected.feature_generation_id)
+        setConfiguration(experimentConfiguration(preset?.hyperparameters))
+        setValidationPreset(preset)
+        setSplit(corrected)
+      })
       .catch((err) => { if (!cancelled) setError(extractErrorMessage(err, 'Không tải được cấu hình Train/Test.')) })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [splitId])
+  }, [splitId, groupId, presetKey])
 
   const updateConfiguration = (name, value) => {
     setConfiguration((current) => ({ ...current, [name]: value }))
   }
 
   const createExperiment = async () => {
+    if (pending.current || loading || !split) return null
+    pending.current = true
     setBusy(true)
     setError('')
     try {
@@ -138,7 +165,10 @@ export function useExperimentSetup(splitId, groupId) {
         hyperparameters.max_features = ['sqrt', 'log2'].includes(configuration.max_features)
           ? configuration.max_features : Number(configuration.max_features)
       }
-      const result = await dataScienceService.createExperiment(splitId, hyperparameters)
+      if (!split || split.split_strategy !== 'DAY_BASED' || split.train_ratio_requested !== 0.75) {
+        throw new Error('Chưa có tập Train/Test 75/25 theo ngày. Hãy tải lại trang.')
+      }
+      const result = await dataScienceService.createExperiment(split.split_id, hyperparameters)
       session.experiments = null
       if (groupId) {
         try {
@@ -158,11 +188,12 @@ export function useExperimentSetup(splitId, groupId) {
       setError(extractErrorMessage(err, 'Không tạo được thí nghiệm.'))
       return null
     } finally {
+      pending.current = false
       setBusy(false)
     }
   }
 
-  return { split, configuration, updateConfiguration, loading, busy, error, createExperiment }
+  return { split, configuration, validationPreset, updateConfiguration, loading, busy, error, createExperiment }
 }
 
 export function useAggregationResults(aggregationId, enabled, initialSessionId = '') {
@@ -393,7 +424,7 @@ export function useSciencePrediction(fileId, preferredExperimentId) {
   const [selectedExperimentId, setSelectedExperimentId] = useState(preferredExperimentId || '')
   const [sessions, setSessions] = useState([])
   const [sessionsLoading, setSessionsLoading] = useState(false)
-  const [compatibleSessionIds, setCompatibleSessionIds] = useState(null)
+  const [compatibility, setCompatibility] = useState({ key: '', sessions: null })
   const [compatibilityLoading, setCompatibilityLoading] = useState(false)
   const [sessionIds, setSessionIds] = useState([])
   const [forecast, setForecast] = useState(null)
@@ -401,12 +432,17 @@ export function useSciencePrediction(fileId, preferredExperimentId) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const availableExperiments = experiments.filter((item) =>
-    !fileId || !Array.isArray(item.dataset_file_ids) || item.dataset_file_ids.includes(fileId))
+    item.measurement === 'line_crossings_per_minute' && item.dataset_file_ids?.includes(fileId))
   const experimentId = availableExperiments.some((item) => item.experiment_id === selectedExperimentId)
     ? selectedExperimentId : ''
+  const compatibilityKey = `${fileId}:${experimentId}`
+  const compatibleSessions = compatibility.key === compatibilityKey ? compatibility.sessions : null
+  const compatibleSessionIds = compatibleSessions?.map((row) => row.session_id) ?? null
+  // The preview and the forecast must use the same saved aggregation and A–B line.
+  const displayedSessions = experimentId ? compatibleSessions || [] : sessions
   const selectExperiment = (id) => {
     setSelectedExperimentId(id)
-    setCompatibleSessionIds(null)
+    setCompatibility({ key: '', sessions: null })
     setCompatibilityLoading(Boolean(id))
     setForecast(null)
     setError('')
@@ -437,24 +473,25 @@ export function useSciencePrediction(fileId, preferredExperimentId) {
     let cancelled = false
     setSessionIds([])
     setSessions([])
+    setForecast(null)
     setSessionsLoading(true)
     loadAllPredictionSessions({ fileId })
-      .then((rows) => { if (!cancelled) setSessions(rows) })
+      .then((rows) => { if (!cancelled) setSessions(rows.filter((row) => row.measurement === 'line_crossings_per_minute')) })
       .catch((err) => { if (!cancelled) setError(extractErrorMessage(err, 'Không tải được phiên dự báo.')) })
       .finally(() => { if (!cancelled) setSessionsLoading(false) })
     return () => { cancelled = true }
   }, [fileId])
   useEffect(() => {
-    if (!experimentId || !fileId) { setCompatibleSessionIds(null); setCompatibilityLoading(false); return }
+    if (!experimentId || !fileId) { setCompatibility({ key: '', sessions: null }); setCompatibilityLoading(false); return }
     let cancelled = false
-    setCompatibleSessionIds(null)
+    setCompatibility({ key: '', sessions: null })
     setCompatibilityLoading(true)
     loadAllPredictionSessions({ experimentId, fileId })
-      .then((rows) => { if (!cancelled) setCompatibleSessionIds(rows.map((row) => row.session_id)) })
+      .then((rows) => { if (!cancelled) setCompatibility({ key: compatibilityKey, sessions: rows.filter((row) => row.measurement === 'line_crossings_per_minute') }) })
       .catch((err) => { if (!cancelled) setError(extractErrorMessage(err, 'Không kiểm tra được session của thí nghiệm.')) })
       .finally(() => { if (!cancelled) setCompatibilityLoading(false) })
     return () => { cancelled = true }
-  }, [experimentId, fileId])
+  }, [experimentId, fileId, compatibilityKey])
   const predict = async () => {
     setBusy(true); setError('')
     try {
@@ -468,7 +505,7 @@ export function useSciencePrediction(fileId, preferredExperimentId) {
     } catch (err) { setError(extractErrorMessage(err, 'Dự báo không thành công.')) }
     finally { setBusy(false) }
   }
-  return { experiments: availableExperiments, experimentId, setExperimentId: selectExperiment, sessions, sessionsLoading, compatibleSessionIds, compatibilityLoading, sessionIds, setSessionIds, forecast, history, busy, error, predict }
+  return { experiments: availableExperiments, experimentId, setExperimentId: selectExperiment, sessions: displayedSessions, sessionsLoading: sessionsLoading || compatibilityLoading, compatibleSessionIds, compatibilityLoading, sessionIds, setSessionIds, forecast, history, busy, error, predict }
 }
 
 export function useScienceExperiments(experimentId) {
@@ -568,12 +605,20 @@ export function useScienceExperimentComparison(groupKey) {
     }
   }
 
-  const compareExperiments = async (experimentIds) => {
+  const compareExperiments = async (experimentIds, mode = 'compare', historyGroupId = null) => {
     if (!Array.isArray(experimentIds) || experimentIds.length < 2) {
       setCompareError('Vui lòng chọn ít nhất 2 thí nghiệm hoàn thành để so sánh.')
       return null
     }
-    return runComparison(() => dataScienceService.compareExperiments(experimentIds))
+    return runComparison(async () => historyGroupId
+      ? (await dataScienceService.createComparisonHistory(historyGroupId, experimentIds, mode)).result
+      : dataScienceService.compareExperiments(experimentIds), mode)
+  }
+
+  const restoreComparison = (result, mode) => {
+    clearComparison()
+    setResultMode(mode)
+    setComparisonData(result)
   }
 
   const selectBestOverall = (experimentIds, splitId) => {
@@ -587,5 +632,5 @@ export function useScienceExperimentComparison(groupKey) {
     isComparing: operationScope === scopeKey && isComparing,
     compareError: operationScope === scopeKey ? compareError : '',
     resultMode: operationScope === scopeKey ? resultMode : 'compare',
-    compareExperiments, selectBestOverall, clearComparison }
+    compareExperiments, selectBestOverall, clearComparison, restoreComparison }
 }

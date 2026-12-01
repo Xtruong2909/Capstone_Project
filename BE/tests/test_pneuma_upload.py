@@ -11,11 +11,18 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api.v1.endpoints import datasets as dataset_endpoint
+from app.core import config
 from app.core.deps import require_data_engineer
 from app.database.database import get_db
 from app.models.dataset import Dataset, DatasetFile, RecordingSession
 from app.services import pneuma_upload_service as service
 from app.services.dataset_multipart_service import StreamedUploadFile
+
+
+@pytest.fixture(autouse=True)
+def local_storage_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unit tests must not upload to the bucket configured in the developer's env."""
+    monkeypatch.setattr(config, "STORAGE_BACKEND", "local")
 
 
 class MemoryDB:
@@ -58,13 +65,24 @@ def storage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> MemoryDB:
     monkeypatch.setattr(crud, "group_has_other_owners", lambda _db, gid, uid: any(
         item.group_id == gid and item.created_by != uid for item in db.datasets.values()
     ))
-    def get_or_create_group(_db: MemoryDB, source: str, drone_id: str) -> object:
+    def get_or_create_group(
+        _db: MemoryDB, source: str, drone_id: str, *, upload_scope: str = "",
+    ) -> object:
         return db.groups.setdefault(
-            (source.lower(), drone_id.lower()),
-            SimpleNamespace(id=uuid4(), name=None, source=source.lower(), drone_id=drone_id.lower()),
+            (source.lower(), drone_id.lower(), upload_scope),
+            SimpleNamespace(id=uuid4(), name=None, source=source.lower(),
+                            drone_id=drone_id.lower(), upload_scope=upload_scope),
         )
 
     monkeypatch.setattr(crud, "get_or_create_dataset_group", get_or_create_group)
+    monkeypatch.setattr(crud, "get_named_upload_group", lambda _db, source, drone, name, owner: next(
+        (group for group in db.groups.values()
+         if group.source == source.lower() and group.drone_id == drone.lower()
+         and (group.name or "").casefold() == name.casefold()
+         and any(d.group_id == group.id and d.created_by == owner for d in db.datasets.values())
+         and not any(d.group_id == group.id and d.created_by != owner for d in db.datasets.values())),
+        None,
+    ))
     monkeypatch.setattr(crud, "get_recording_sessions",
                         lambda _db, dataset_id: [s for s in db.sessions if s.dataset_id == dataset_id])
     monkeypatch.setattr(crud, "add_recording_session", lambda _db, item: db.add(item))
@@ -193,6 +211,41 @@ def test_group_name_rejects_multiple_drones(storage: MemoryDB) -> None:
     assert not storage.datasets
 
 
+def test_different_batch_name_creates_independent_copy_and_keeps_original(
+    storage: MemoryDB,
+) -> None:
+    filename = "20181024_d1_0830_0900.csv"
+    original = service.upload_pneuma_batch(
+        storage, [(filename, BytesIO(b"original"))], creator_id=storage.creator_id,
+        group_name="Batch 01",
+    )
+    original_file = storage.dataset_files[0]
+    original_file.approval_status = "APPROVED"
+    copied = service.upload_pneuma_batch(
+        storage, [(filename, BytesIO(b"original"))], creator_id=storage.creator_id,
+        group_name="test 01",
+    )
+    assert copied.uploaded_count == 1
+    assert copied.group_id != original.group_id
+    assert copied.datasets[0].dataset_id != original.datasets[0].dataset_id
+    assert copied.files[0].session_id != original.files[0].session_id
+    assert original_file.approval_status == "APPROVED"
+    assert next(g for g in storage.groups.values() if g.id == original.group_id).name == "Batch 01"
+    assert storage.dataset_files[1].approval_status == "PENDING"
+    again = service.upload_pneuma_batch(
+        storage, [(filename, BytesIO(b"original"))], creator_id=storage.creator_id,
+        group_name="test 01",
+    )
+    assert again.duplicate_count == 1
+    assert again.group_id == copied.group_id
+    assert len(storage.sessions) == 2
+    appended = service.upload_pneuma_batch(
+        storage, [("20181029_d1_0830_0900.csv", BytesIO(b"day2"))],
+        creator_id=storage.creator_id, group_name="test 01",
+    )
+    assert appended.group_id == copied.group_id
+
+
 def test_api_can_name_group_during_upload(storage: MemoryDB) -> None:
     app = FastAPI()
     app.include_router(dataset_endpoint.upload_router, prefix="/api/v1/datasets")
@@ -244,6 +297,24 @@ def test_duplicate_conflict_and_supplemental_file(storage: MemoryDB) -> None:
     assert len(storage.links[storage.dataset_files[0].id]) == 2
 
 
+def test_retry_of_legacy_recording_without_checksum(storage: MemoryDB) -> None:
+    filename = "20181024_d1_0830_0900.csv"
+    first = upload(storage, (filename, b"original"))
+    session = storage.sessions[0]
+    session.checksum = None
+    original_path = session.file_path
+    dataset_file = storage.dataset_files[0]
+    dataset_file.approval_status = "APPROVED"
+    again = upload(storage, (filename, b"original"))
+    assert again.duplicate_count == 1
+    assert again.failed_count == 0
+    assert again.files[0].session_id == first.files[0].session_id
+    assert session.checksum is not None
+    assert session.file_path == original_path
+    assert dataset_file.approval_status == "APPROVED"
+    assert len(storage.sessions) == len(storage.dataset_files) == 1
+
+
 def test_another_engineer_cannot_append_to_an_existing_dataset(storage: MemoryDB) -> None:
     upload(storage, ("20181024_d1_0830_0900.csv", b"owner-data"))
     dataset = storage.datasets["20181024-d1"]
@@ -266,7 +337,8 @@ def test_another_engineer_cannot_rename_a_shared_drone_group(storage: MemoryDB) 
         storage, [("20181029_d1_0830_0900.csv", BytesIO(b"two"))],
         creator_id=storage.creator_id, group_name="Changed batch",
     )
-    assert result.failed_count == 1 and result.uploaded_count == 0
+    assert result.failed_count == 0 and result.uploaded_count == 1
+    assert len(storage.groups) == 2
     assert next(iter(storage.groups.values())).name == "Original batch"
 
 
@@ -689,6 +761,107 @@ def test_large_batch_returns_job_and_job_status(monkeypatch: pytest.MonkeyPatch)
     assert status.status_code == 200, status.text
     assert status.json()["status"] == "COMPLETED"
     assert status.json()["processed_files"] == 1
+
+
+def test_progress_updates_between_files_before_group_commit(
+    storage: MemoryDB, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    prepared = service.prepare_pneuma_batch([
+        ("20181024_d1_0830_0900.csv", BytesIO(b"first")),
+        ("20181024_d1_0900_0930.csv", BytesIO(b"second")),
+    ])
+    counts: list[int] = []
+    events: list[str] = []
+    persist = service.persist_dataset_file
+
+    def transfer(path: Path, *, upload_root: Path) -> str:
+        events.append("transfer")
+        if len(events) > 1:
+            assert counts == [1]
+        return persist(path, upload_root=upload_root)
+
+    def commit() -> None:
+        assert counts == [1, 2]
+        events.append("commit")
+
+    monkeypatch.setattr(service, "persist_dataset_file", transfer)
+    monkeypatch.setattr(storage, "commit", commit)
+    result = service.finish_pneuma_batch(storage, prepared, storage.creator_id, progress=counts.append)
+
+    assert result.uploaded_count == 2
+    assert counts == [1, 2]
+    assert events == ["transfer", "transfer", "commit"]
+
+
+def test_progress_counts_invalid_duplicate_conflict_and_new_files_once(
+    storage: MemoryDB,
+) -> None:
+    upload(storage, ("20181024_d1_0830_0900.csv", b"existing"))
+    prepared = service.prepare_pneuma_batch([
+        ("invalid.csv", BytesIO(b"invalid")),
+        ("20181024_d1_0830_0900.csv", BytesIO(b"existing")),
+        ("20181024_d1_0830_0900.csv", BytesIO(b"conflict")),
+        ("20181024_d1_0900_0930.csv", BytesIO(b"new")),
+        ("20181024_d2_0830_0900.csv", BytesIO(b"other group")),
+    ])
+    counts: list[int] = []
+    result = service.finish_pneuma_batch(storage, prepared, storage.creator_id, progress=counts.append)
+    assert counts == [2, 3, 4, 5]
+    assert (result.uploaded_count, result.duplicate_count, result.failed_count) == (2, 1, 2)
+
+
+def test_failed_transfer_settles_progress_without_early_commit(
+    storage: MemoryDB, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    prepared = service.prepare_pneuma_batch([
+        ("20181024_d1_0830_0900.csv", BytesIO(b"first")),
+        ("20181024_d1_0900_0930.csv", BytesIO(b"second")),
+        ("20181024_d1_0930_1000.csv", BytesIO(b"third")),
+    ])
+    counts: list[int] = []
+    commits: list[bool] = []
+    persist = service.persist_dataset_file
+
+    def transfer(path: Path, *, upload_root: Path) -> str:
+        if counts:
+            raise OSError("transfer interrupted")
+        return persist(path, upload_root=upload_root)
+
+    monkeypatch.setattr(service, "persist_dataset_file", transfer)
+    monkeypatch.setattr(storage, "commit", lambda: commits.append(True))
+    result = service.finish_pneuma_batch(storage, prepared, storage.creator_id, progress=counts.append)
+    assert counts == [1, 3]
+    assert result.failed_count == 3
+    assert commits == []
+    assert not list(service.DATASET_UPLOAD_DIR.glob("*/*.csv"))
+
+
+def test_background_progress_uses_independent_session(
+    storage: MemoryDB, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    prepared = service.prepare_pneuma_batch([
+        ("20181024_d1_0830_0900.csv", BytesIO(b"first")),
+        ("20181024_d1_0900_0930.csv", BytesIO(b"second")),
+    ])
+    job = SimpleNamespace(id=uuid4(), status="PENDING", processed_files=0,
+                          result=None, error_message=None)
+    closed: list[str] = []
+    job_db = SimpleNamespace(close=lambda: closed.append("job"), rollback=lambda: None)
+    sessions = iter([storage, job_db])
+    saved: list[tuple[str, int]] = []
+    monkeypatch.setattr(storage, "close", lambda: closed.append("dataset"), raising=False)
+    monkeypatch.setattr(service, "SessionLocal", lambda: next(sessions))
+    monkeypatch.setattr(service.crud_dataset, "get_upload_job", lambda db, key: job)
+
+    def save(db: object, value: object) -> None:
+        assert db is job_db
+        saved.append((value.status, value.processed_files))
+
+    monkeypatch.setattr(service.crud_dataset, "save_upload_job", save)
+    service.run_pneuma_upload_job(job.id, prepared, storage.creator_id, None)
+    assert saved == [("RUNNING", 0), ("RUNNING", 1), ("RUNNING", 2), ("COMPLETED", 2)]
+    assert job.result["uploaded_count"] == 2
+    assert closed == ["dataset", "job"]
 
 
 def test_upload_job_reports_failed_when_every_file_fails(

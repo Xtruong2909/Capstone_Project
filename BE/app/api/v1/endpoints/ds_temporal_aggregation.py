@@ -30,12 +30,13 @@ router = APIRouter()
     "",
     response_model=DatasetFileAggregationStarted,
     status_code=status.HTTP_202_ACCEPTED,
-    summary="Tổng hợp số phương tiện duy nhất theo từng phút và từng Session",
+    summary="Tạo chuỗi dữ liệu theo Session; counting_line dùng cho Traffic Flow",
     description=(
-        "Chỉ cần group_id để tổng hợp mọi Dataset trong nhóm; mỗi Dataset dùng dữ liệu APPROVED mới nhất. "
-        "Đếm COUNT DISTINCT track_id trong mỗi time bin từ Parquet đã chuẩn hóa. "
+        "group_id chọn các Dataset được cấp quyền; dùng Parquet APPROVED mới nhất. "
+        "Khi có counting_line: đếm lượt xe qua đoạn A–B cả hai chiều, lưu phút đủ dữ liệu ở khoảng 60 giây. "
+        "Khi không có counting_line: giữ API vehicle_count cũ để tương thích. "
         "Tất cả Dataset và Session có một aggregation_id chung; xử lý nền và trả PROCESSING. "
-        "vehicle_count không phải Traffic Flow qua counting line."
+        "measurement và counting_line phân biệt hai loại dữ liệu khi tạo đặc trưng."
     ),
     responses={
         403: {"description": "Chưa được cấp quyền hoặc Dataset File chưa APPROVED"},
@@ -65,10 +66,13 @@ def create_ds_aggregation(
 )
 def get_latest_ds_aggregation(
     group_id: UUID,
+    measurement: str | None = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> DatasetFileAggregationStarted | None:
-    return get_latest_group_temporal_aggregation(db, current_user, group_id)
+    if measurement is None:
+        return get_latest_group_temporal_aggregation(db, current_user, group_id)
+    return get_latest_group_temporal_aggregation(db, current_user, group_id, measurement=measurement)
 
 
 @router.get(

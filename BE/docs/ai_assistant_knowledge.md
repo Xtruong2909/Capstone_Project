@@ -4,11 +4,11 @@ Tài liệu này mô tả quy trình hiện tại. Số liệu của một nhóm
 
 ## Temporal Aggregation và Lag Features
 
-Dữ liệu pNEUMA được tổng hợp thành `vehicle_count` theo từng phút và từng Recording Session. Một `aggregation_id` có thể bao gồm nhiều Dataset trong cùng nhóm. Năm Lag Features dùng thứ tự `lag_1` là phút quan sát gần nhất đến `lag_5` là phút cách đó bốn phút. Cửa sổ không nối qua ranh giới Session hoặc thời điểm thiếu/trùng. Các horizon mục tiêu là +1, +3, +5 phút. Giá trị xe và outlier không bị tự ý sửa.
+Dữ liệu pNEUMA được tổng hợp theo từng phút và từng Recording Session. Với `measurement = line_crossings_per_minute`, biến đích là lượt xe vượt đoạn đếm A–B trong phút (xe/phút). Dữ liệu cũ không có measurement này dùng `vehicle_count`: số xe riêng biệt xuất hiện trong vùng trong phút (xe), không phải lượt qua đường đếm. Một `aggregation_id` có thể bao gồm nhiều Dataset trong cùng nhóm. Năm Lag Features dùng thứ tự `lag_1` là phút quan sát gần nhất đến `lag_5` là phút cách đó bốn phút. Cửa sổ không nối qua ranh giới Session hoặc thời điểm thiếu/trùng. Các horizon mục tiêu là +1, +3, +5 phút. Giá trị xe và outlier không bị tự ý sửa.
 
 ## Train/Test và thí nghiệm Random Forest
 
-Train/Test Split được lưu trước thí nghiệm. Thí nghiệm dùng cùng Split và Lag Features đã tạo, huấn luyện Random Forest riêng cho từng horizon. Persistence lấy `lag_1` của từng mẫu Test. Historical Average là trung bình target tương ứng chỉ từ Train. Ba phương pháp được đánh giá trên cùng các mẫu Test của từng horizon, tạo chín bộ chỉ số. MAE là trung bình sai số tuyệt đối, MSE là trung bình sai số bình phương, RMSE là căn bậc hai của MSE. Khi so sánh thí nghiệm, cần cùng nguồn Aggregation, Split, chính sách đánh giá, horizon và tập Test thực tế.
+Split được lưu trước thí nghiệm. Quy trình Validation chính chia Train/Validation/Test theo thời gian, chọn cấu hình bằng Validation rồi huấn luyện lại trên Train + Validation trước Test cuối. Luồng Train/Test thủ công hoạt động riêng. Random Forest được huấn luyện riêng cho từng horizon. Persistence lấy `lag_1` của từng mẫu đánh giá. Historical Average là trung bình target tương ứng từ tập huấn luyện của bước đó: Train khi Validation; Train + Validation khi Test cuối; Train khi chạy Train/Test thủ công. Ba phương pháp được đánh giá trên cùng các mẫu của từng horizon, tạo chín bộ chỉ số. MAE là trung bình sai số tuyệt đối, MSE là trung bình sai số bình phương, RMSE là căn bậc hai của MSE. Khi so sánh thí nghiệm, cần cùng nguồn Aggregation, Split, chính sách đánh giá, horizon và tập Test thực tế.
 
 ## Dự báo thủ công
 

@@ -1,5 +1,6 @@
 from app.models import sharing as sharing
 from app.models.audit import AuditLog
+from app.models.comparison_history import ComparisonHistory
 from app.models.data_quality import DataQualityCheck, DataQualityIssue
 from app.models.dataset import (
     DataCleaningHistory,
@@ -21,7 +22,6 @@ from app.models.lag_feature import (
     LagFeatureSplitSample,
 )
 from app.models.model_training import (
-    ExperimentBatch,
     ExperimentTrainedModel,
     FinalModel,
     ModelTrainingExperiment,
@@ -37,9 +37,11 @@ from app.models.traffic import (
     TrafficTimeSeries,
 )
 from app.models.user import Role, User
+from app.models.validation_study import ValidationStudy
 
 __all__ = [
     "AuditLog",
+    "ComparisonHistory",
     "DataCleaningHistory",
     "DataQualityCheck",
     "DataQualityIssue",
@@ -52,7 +54,6 @@ __all__ = [
     "DatasetUploadJob",
     "EvaluationMetric",
     "Experiment",
-    "ExperimentBatch",
     "ExperimentTrainedModel",
     "FinalModel",
     "ForecastResult",
@@ -74,4 +75,5 @@ __all__ = [
     "TrafficAggregationSessionResult",
     "TrafficTimeSeries",
     "User",
+    "ValidationStudy",
 ]

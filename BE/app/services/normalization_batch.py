@@ -67,6 +67,11 @@ def write_pneuma_parquet(
             points = (len(row) - 4) // 6
             if points <= 0:
                 continue
+            if (len(row) - 4) % 6:
+                raise ValueError(
+                    f"Malformed pNEUMA track {row[0].strip()}: expected complete "
+                    "six-field observation groups; clean the source before normalization"
+                )
             base = (
                 parse_number(row[0], integer=True), row[1].strip() or None,
                 parse_number(row[2]), parse_number(row[3]),

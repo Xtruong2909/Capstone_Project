@@ -19,9 +19,10 @@ import {
 import { useAiAssistant, useModelTrainingExperiments } from '../../../hooks/useTrafficForecast'
 
 const QUICK_PROMPTS = [
-  'Random Forest dự báo lưu lượng như thế nào?',
-  'Lag features 5 bước và horizon +1, +3, +5 phút hoạt động ra sao?',
-  'Sự khác nhau giữa chỉ số MAE và RMSE trong đánh giá mô hình?',
+  'Traffic Flow khác số xe trong vùng như thế nào?',
+  'Vận tốc trung bình qua đường đếm được tính thế nào?',
+  'Train, Validation và Test khác nhau như thế nào?',
+  'Vì sao dùng RMSE validation để chọn cấu hình tốt nhất?',
 ]
 
 function extractFileIdFromPath(pathname = '') {
@@ -200,7 +201,7 @@ export default function AiAssistantChatWidget() {
 
   const threadEndRef = useRef(null)
 
-  const { messages, isSending, sendRequest, clearMessages } = useAiAssistant(
+  const { messages, isSending, sendRequest, retryRequest, clearMessages } = useAiAssistant(
     activeFileId,
     activeGroupId,
     activeAggregationId,
@@ -481,7 +482,7 @@ export default function AiAssistantChatWidget() {
                   <MessageCircleMore size={23} strokeWidth={2.2} />
                 </div>
                 <h4>Xin chào Anh/Chị!</h4>
-                <p>Em sẵn sàng hỗ trợ phân tích dữ liệu, thí nghiệm và dự báo giao thông.</p>
+                <p>Hỏi về batch, Traffic Flow, vận tốc, Validation và kết quả dự báo của bạn.</p>
               </div>
               <button
                 type="button"
@@ -587,6 +588,16 @@ export default function AiAssistantChatWidget() {
                     <p className="sci-ai-msg__p">{msg.text}</p>
                   ) : (
                     renderAssistantResult(msg)
+                  )}
+                  {msg.isError && msg.request && (
+                    <button
+                      type="button"
+                      className="sci-ai-retry-btn"
+                      disabled={isSending}
+                      onClick={() => retryRequest(msg.id)}
+                    >
+                      <RotateCcw size={14} /> Thử lại
+                    </button>
                   )}
                 </div>
               </div>

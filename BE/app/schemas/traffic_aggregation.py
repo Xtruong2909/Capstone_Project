@@ -3,6 +3,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.traffic_flow_preview import CountingLine
+
 
 class TrafficAggregationDatasetSelection(BaseModel):
     dataset_id: UUID
@@ -195,6 +197,7 @@ class TrafficAggregationBatchCalculationSummary(BaseModel):
 class GroupTemporalAggregationRequest(BaseModel):
     group_id: UUID = Field(description="Group containing the approved Datasets to aggregate.")
     aggregation_interval: int = Field(default=60, ge=1, le=86400)
+    counting_line: CountingLine | None = None
 
     model_config = {
         "json_schema_extra": {
@@ -223,6 +226,8 @@ class AggregationSessionRunStatus(BaseModel):
 
 
 class DatasetFileAggregationStarted(BaseModel):
+    measurement: str = "area_vehicle_count"
+    counting_line: CountingLine | None = None
     aggregation_id: UUID
     group_id: UUID | None = None
     dataset_id: UUID | None = None
@@ -247,6 +252,8 @@ class TemporalAggregationDataPoint(BaseModel):
 
 
 class DatasetFileAggregationResults(BaseModel):
+    measurement: str = "area_vehicle_count"
+    counting_line: CountingLine | None = None
     aggregation_id: UUID
     group_id: UUID | None = None
     dataset_id: UUID | None = None

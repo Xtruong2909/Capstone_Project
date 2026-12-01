@@ -10,16 +10,201 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
-from sqlalchemy import delete, select
+from sqlalchemy import JSON, Column, MetaData, Table, create_engine, delete, select
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user
 from app.database.database import SessionLocal, get_db
 from app.main import app
+from app.models.lag_feature import LagFeatureSplit
+from app.models.model_training import ModelTrainingExperiment
 from app.models.prediction import PredictionRun
+from app.models.traffic import TrafficTimeSeries
 from app.models.user import User
 from app.schemas.prediction import ForecastRequest
 from app.services import prediction_service as service
 from app.services.lag_window_service import VehicleObservation, latest_lags
+
+
+def test_prediction_lists_only_completed_manual_train_test_experiments() -> None:
+    engine = create_engine("sqlite://")
+    metadata = MetaData()
+    for model in [LagFeatureSplit, ModelTrainingExperiment]:
+        Table(model.__tablename__, metadata, *[
+            Column(column.name, JSON() if isinstance(column.type, JSONB) else column.type,
+                   primary_key=column.primary_key)
+            for column in model.__table__.columns
+        ])
+    metadata.create_all(engine)
+    split_ids = {purpose: uuid4() for purpose in ["STANDARD", "VALIDATION", "FINAL_TEST"]}
+    expected_id = uuid4()
+    with Session(engine) as db:
+        db.execute(metadata.tables['lag_feature_splits'].insert(), [
+            {"id": split_id, "purpose": purpose} for purpose, split_id in split_ids.items()
+        ])
+        # Separate workflows can share Ex-01; only the manual experiment may appear.
+        db.execute(metadata.tables['model_training_experiments'].insert(), [
+            {"id": expected_id if purpose == 'STANDARD' else uuid4(), "name": "Ex-01",
+             "status": "COMPLETED", "lag_feature_split_id": split_id}
+            for purpose, split_id in split_ids.items()
+        ] + [{"id": uuid4(), "name": "Ex-02", "status": "RUNNING",
+              "lag_feature_split_id": split_ids['STANDARD']}])
+        db.commit()
+        assert [row.id for row in service.repo.completed_experiments(db)] == [expected_id]
+
+
+@pytest.mark.parametrize("purpose", ["VALIDATION", "FINAL_TEST"])
+def test_prediction_rejects_direct_requests_using_validation_workflow_models(
+    monkeypatch: pytest.MonkeyPatch, purpose: str,
+) -> None:
+    user = SimpleNamespace(id=uuid4(), role_id="data_scientist")
+    experiment = SimpleNamespace(
+        id=uuid4(), created_by=user.id, status="COMPLETED",
+        lag_feature_split_id=uuid4(), evaluation={"evaluation_subset": "TEST"},
+    )
+    monkeypatch.setattr(service.repo, "experiment", lambda *_: experiment)
+    monkeypatch.setattr(service, "get_accessible_split", lambda *_: (
+        SimpleNamespace(purpose=purpose), None,
+    ))
+    with pytest.raises(HTTPException) as caught:
+        service.create_forecast(SimpleNamespace(), user, ForecastRequest(
+            experiment_id=experiment.id, session_ids=[uuid4()],
+        ))
+    assert caught.value.status_code == 409
+    assert caught.value.detail["code"] == "TRAIN_TEST_MODEL_REQUIRED"
+
+
+@pytest.mark.parametrize("measurement", [None, "area_vehicle_count", "line_crossings_per_minute"])
+def test_prediction_model_scope_requires_line_flow(
+    monkeypatch: pytest.MonkeyPatch, measurement: str | None,
+) -> None:
+    user = SimpleNamespace(id=uuid4(), role_id="data_scientist")
+    generation_id = uuid4()
+    experiment = SimpleNamespace(
+        id=uuid4(), created_by=user.id, status="COMPLETED", evaluation={},
+        lag_feature_split_id=uuid4(), configuration={"forecast_horizons": [1, 3, 5]},
+    )
+    split = SimpleNamespace(feature_generation_id=generation_id, forecast_horizons=[1, 3, 5], purpose="STANDARD")
+    generation = SimpleNamespace(id=generation_id, aggregation_id=uuid4(), configuration={
+        "lag_count": 5, "method": "sliding_window", "forecast_horizons": [1, 3, 5],
+    })
+    job = SimpleNamespace(status="COMPLETED", aggregation_interval=60,
+                          job_metadata={"measurement": measurement})
+    monkeypatch.setattr(service.repo, "experiment", lambda *_: experiment)
+    monkeypatch.setattr(service, "get_accessible_split", lambda *_: (split, generation))
+    monkeypatch.setattr(service, "get_accessible_temporal_jobs", lambda *_: [job])
+    if measurement == service.FLOW_MEASUREMENT:
+        assert service._experiment_scope(SimpleNamespace(), user, experiment.id) == (experiment, [job])
+    else:
+        with pytest.raises(HTTPException) as caught:
+            service.create_forecast(SimpleNamespace(), user, ForecastRequest(
+                experiment_id=experiment.id, session_ids=[uuid4()],
+            ))
+        assert caught.value.status_code == 409
+        assert caught.value.detail["code"] == "TRAFFIC_FLOW_MODEL_REQUIRED"
+
+
+def test_newer_area_count_cannot_hide_a_valid_flow_session(monkeypatch: pytest.MonkeyPatch) -> None:
+    session, dataset_file = SimpleNamespace(id=uuid4()), SimpleNamespace(id=uuid4())
+    dataset_id = uuid4()
+    flow = SimpleNamespace(id=uuid4(), dataset_id=dataset_id, job_metadata={
+        "workflow": "ds_temporal_v1", "measurement": service.FLOW_MEASUREMENT,
+    })
+    area = SimpleNamespace(id=uuid4(), dataset_id=dataset_id,
+                           job_metadata={"workflow": "ds_temporal_v1"})
+    monkeypatch.setattr(service.repo, "session_candidates", lambda *_: [
+        (None, area, session, dataset_file), (None, flow, session, dataset_file),
+    ])
+    monkeypatch.setattr(service, "temporal_job_visible", lambda *_: True)
+    monkeypatch.setattr(service, "check_dataset_access", lambda *_: None)
+    assert service._visible_candidates(SimpleNamespace(), SimpleNamespace(role_id="data_scientist"), None) == [
+        (None, flow, session, dataset_file),
+    ]
+
+
+def test_forecast_uses_line_crossings_and_saves_flow_provenance(monkeypatch: pytest.MonkeyPatch) -> None:
+    dataset_id, session_id, file_id = uuid4(), uuid4(), uuid4()
+    start = datetime(2018, 10, 24, 6, 10, tzinfo=UTC)
+    line = {"a": {"lat": 38.0, "lng": 23.7}, "b": {"lat": 38.0, "lng": 23.7002}}
+    job = SimpleNamespace(id=uuid4(), dataset_id=dataset_id, dataset_file_id=file_id,
+                          job_metadata={"measurement": service.FLOW_MEASUREMENT, "counting_line": line})
+    session = SimpleNamespace(id=session_id, original_filename="recording.csv")
+    dataset_file = SimpleNamespace(id=file_id)
+    bins = [SimpleNamespace(time_bucket=start+timedelta(minutes=i), vehicle_count=1000+i,
+                            traffic_flow=float(10+i), eligible_for_training=True) for i in range(5)]
+    experiment = SimpleNamespace(id=uuid4(), name="Ex-01")
+    models = {h: SimpleNamespace(model_id=uuid4()) for h in service.HORIZONS}
+    forest = SimpleNamespace(id=uuid4(), artifact_sha256="a"*64)
+
+    class Estimator:
+        def predict(self, values: object) -> list[float]:
+            assert values.tolist() == [[14, 13, 12, 11, 10]]
+            return [15.5]
+
+    saved: list = []
+
+    class Database:
+        def add(self, item: object) -> None:
+            saved.append(item)
+
+        def flush(self) -> None:
+            pass
+
+        def add_all(self, items: list) -> None:
+            saved.extend(items)
+
+        def commit(self) -> None:
+            pass
+
+        def refresh(self, run: PredictionRun) -> None:
+            run.created_at = datetime.now(UTC)
+
+    monkeypatch.setattr(service, "_experiment_scope", lambda *_: (experiment, [job]))
+    monkeypatch.setattr(service, "_validated_models", lambda *_: (
+        models, forest, {str(h): Estimator() for h in service.HORIZONS},
+    ))
+    monkeypatch.setattr(service, "_visible_candidates", lambda *_: [(None, job, session, dataset_file)])
+    monkeypatch.setattr(service.repo, "session_bins", lambda *_: bins)
+    monkeypatch.setattr(service.repo, "existing_run", lambda *_: None)
+    monkeypatch.setattr(service.repo, "run_results", lambda *_: saved[1:])
+    response = service.create_forecast(Database(), SimpleNamespace(id=uuid4()), ForecastRequest(
+        experiment_id=experiment.id, session_ids=[session_id],
+    ))
+    assert response.measurement == service.FLOW_MEASUREMENT
+    assert response.unit == "vehicles/minute"
+    assert response.results_by_session[0].lag_features["lag_1"] == 14
+    assert [p.model_dump()["predicted_traffic_flow"] for p in response.results_by_session[0].predictions] == [15.5]*3
+    snapshot = saved[0].session_snapshots[0]
+    assert snapshot["aggregation_id"] == str(job.id)
+    assert snapshot["counting_line"] == line
+    assert snapshot["measurement"] == service.FLOW_MEASUREMENT
+    assert snapshot["historical"][-1]["traffic_flow"] == 14
+
+
+def test_prediction_ignores_incomplete_minutes_without_filling_the_gap() -> None:
+    engine = create_engine("sqlite://")
+    metadata = MetaData()
+    Table("traffic_time_series", metadata, *[
+        Column(column.name, column.type, primary_key=column.primary_key)
+        for column in TrafficTimeSeries.__table__.columns
+    ])
+    metadata.create_all(engine)
+    aggregation_id, session_id, dataset_id, file_id = (uuid4() for _ in range(4))
+    start = datetime(2018, 10, 24, 6, 10, tzinfo=UTC)
+    with Session(engine) as db:
+        db.add_all([TrafficTimeSeries(
+            id=i+1, aggregation_id=aggregation_id, recording_session_id=str(session_id),
+            dataset_file_id=file_id, time_bucket=start+timedelta(minutes=i),
+            vehicle_count=1000, traffic_flow=float(i), eligible_for_training=i != 3,
+        ) for i in range(6)])
+        db.commit()
+        job = SimpleNamespace(id=aggregation_id, dataset_id=dataset_id,
+                              job_metadata={"measurement": service.FLOW_MEASUREMENT})
+        bins, observations = service._observations(db, job, SimpleNamespace(id=session_id))
+        assert len(bins) == 5
+        with pytest.raises(ValueError):
+            latest_lags(observations)
 
 
 def test_prediction_timestamps_use_athens_offset_for_recording_date() -> None:

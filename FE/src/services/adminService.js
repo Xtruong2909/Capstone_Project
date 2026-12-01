@@ -23,6 +23,15 @@ function writeJsonStorage(key, value) {
 const get = async (url, params = {}, signal) => (await apiClient.get(url, { params, signal })).data
 
 export const adminService = {
+  async getForecastOriginExperiments(params = {}, signal) {
+    return get('/admin/experiment-statistics/experiments', params, signal)
+  },
+  async getForecastOrigins(params = {}, signal) {
+    return get('/admin/experiment-statistics/forecast-origins', params, signal)
+  },
+  async getExperimentStatistics(params = {}, signal) {
+    return get('/admin/experiment-statistics', params, signal)
+  },
   async getUserManagementData(_, signal) {
     const [users, roles] = await Promise.all([adminService.getUsers({}, signal), adminService.getRoles(signal)])
     return { users, roles }

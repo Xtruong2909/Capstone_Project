@@ -13,9 +13,12 @@ import AdminUsersPage from './features/admin/pages/AdminUsersPage'
 import AdminDatasetsPage from './features/admin/pages/AdminDatasetsPage'
 import AdminAvailableDatasetsPage from './features/admin/pages/AdminAvailableDatasetsPage'
 import AdminAuditLogsPage from './features/admin/pages/AdminAuditLogsPage'
+import AdminExperimentStatisticsPage from './features/admin/pages/AdminExperimentStatisticsPage'
+import AdminForecastOriginsPage from './features/admin/pages/AdminForecastOriginsPage'
 
 // Data Engineer features
 import EngineerLayout from './features/engineer/EngineerLayout'
+import { EngineerUploadProvider } from './context/EngineerUploadContext.jsx'
 import EngineerOverviewPage from './features/engineer/pages/EngineerOverviewPage'
 import EngineerCatalogPage from './features/engineer/pages/EngineerCatalogPage'
 import EngineerUploadPage from './features/engineer/pages/EngineerUploadPage'
@@ -30,6 +33,7 @@ import ScientistApprovedDatasetsPage from './features/scientist/pages/ScientistA
 import ScientistDatasetSessionsPage from './features/scientist/pages/ScientistDatasetSessionsPage'
 import ScientistDatasetPreviewPage from './features/scientist/pages/ScientistDatasetPreviewPage'
 import ScientistTrainingPage from './features/scientist/pages/ScientistTrainingPage'
+import ScientistValidationCandidatePage from './features/scientist/pages/ScientistValidationCandidatePage'
 import ScientistAggregationChartsPage from './features/scientist/pages/ScientistAggregationChartsPage'
 import ScientistPredictionPage from './features/scientist/pages/ScientistPredictionPage'
 import ScientistForecastDetailPage from './features/scientist/pages/ScientistForecastDetailPage'
@@ -39,12 +43,14 @@ import ScientistBestOverallPage from './features/scientist/pages/ScientistBestOv
 import ScientistExperimentSetupPage from './features/scientist/pages/ScientistExperimentSetupPage'
 import ScientistSharesPage from './features/scientist/pages/ScientistSharesPage'
 import BusinessSharedResultsPage from './features/business/pages/BusinessSharedResultsPage'
+import TrafficFlowPreviewPage from './features/scientist/pages/TrafficFlowPreviewPage'
 
 // Other role workspaces
 
 export default function App() {
   return (
     <Routes>
+      {import.meta.env.DEV && <Route path="/local/traffic-flow" element={<TrafficFlowPreviewPage />} />}
       {/* Public Pages */}
       <Route element={<MainLayout />}>
         <Route path="/" element={<HomePage />} />
@@ -61,12 +67,14 @@ export default function App() {
           <Route path="datasets" element={<AdminDatasetsPage />} />
           <Route path="datasets-available" element={<AdminAvailableDatasetsPage />} />
           <Route path="audit-logs" element={<AdminAuditLogsPage />} />
+          <Route path="experiment-statistics" element={<AdminExperimentStatisticsPage />} />
+          <Route path="forecast-origins" element={<AdminForecastOriginsPage />} />
         </Route>
       </Route>
 
       {/* Data Engineer Workspace (Protected: only 'data_engineer' role) */}
       <Route element={<ProtectedRoute allowedRoles={['data_engineer']} />}>
-        <Route path="/engineer" element={<EngineerLayout />}>
+        <Route path="/engineer" element={<EngineerUploadProvider><EngineerLayout /></EngineerUploadProvider>}>
           <Route index element={<EngineerOverviewPage />} />
           <Route path="datasets" element={<EngineerCatalogPage />} />
           <Route path="upload" element={<EngineerUploadPage />} />
@@ -83,6 +91,10 @@ export default function App() {
           <Route path="datasets" element={<ScientistApprovedDatasetsPage />} />
           <Route path="datasets/groups/:groupId" element={<ScientistApprovedDatasetsPage />} />
           <Route path="datasets/groups/:groupId/train" element={<ScientistTrainingPage />} />
+          <Route path="datasets/groups/:groupId/train/traffic-flow" element={<TrafficFlowPreviewPage />} />
+          <Route path="validation-studies/:studyId/candidates/:candidateIndex" element={<ScientistValidationCandidatePage />} />
+          <Route path="datasets/groups/:groupId/train/validation" element={<ScientistTrainingPage trainingMode="validation" />} />
+          <Route path="datasets/groups/:groupId/train/reference" element={<ScientistTrainingPage trainingMode="reference" />} />
           <Route path="datasets/groups/:groupId/train/aggregation-charts" element={<ScientistAggregationChartsPage />} />
           <Route path="datasets/groups/:groupId/predict" element={<ScientistPredictionPage />}>
             <Route path="forecasts/:forecastId" element={<ScientistForecastDetailPage />} />
@@ -101,6 +113,8 @@ export default function App() {
           <Route path="datasets/:datasetId/files/:fileId" element={<ScientistDatasetSessionsPage />} />
           <Route path="datasets/:datasetId/files/:fileId/sessions/:sessionId/preview" element={<ScientistDatasetPreviewPage />} />
           <Route path="datasets/:datasetId/files/:fileId/train" element={<ScientistTrainingPage />} />
+          <Route path="datasets/:datasetId/files/:fileId/train/validation" element={<ScientistTrainingPage trainingMode="validation" />} />
+          <Route path="datasets/:datasetId/files/:fileId/train/reference" element={<ScientistTrainingPage trainingMode="reference" />} />
           <Route path="datasets/:datasetId/files/:fileId/predict" element={<ScientistPredictionPage />}>
             <Route path="forecasts/:forecastId" element={<ScientistForecastDetailPage />} />
           </Route>

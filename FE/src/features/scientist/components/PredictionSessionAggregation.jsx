@@ -19,10 +19,10 @@ export default function PredictionSessionAggregation({ filename, session, previe
   const lagFeatures = session.lag_features
   const lagOrigin = session.forecast_origin_time
 
-  return <section className="sci-prediction-aggregation" aria-label="Tổng hợp phương tiện theo thời gian">
+  return <section className="sci-prediction-aggregation" aria-label="Traffic Flow theo phút">
     <div className="sci-prediction-aggregation__heading">
       <div>
-        <h4>Tổng hợp phương tiện theo thời gian</h4>
+        <h4>Traffic Flow theo phút · Cả hai chiều</h4>
         <p>{filename}</p>
       </div>
     </div>

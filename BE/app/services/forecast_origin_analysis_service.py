@@ -22,6 +22,7 @@ from app.schemas.forecast_origin_analysis import (
     ForecastOriginSession,
 )
 from app.services import model_training_service as legacy_service
+from app.services.batch_traffic_flow_service import training_measurement
 from app.services.ds_temporal_aggregation_service import get_accessible_temporal_jobs
 from app.services.scientist_ownership_service import require_scientist_owner
 from app.services.train_test_splits_service import get_accessible_split
@@ -63,7 +64,11 @@ def _valid_origin(
         observed = bins.get((sample.session_id, history_time))
         if not _valid_bin(observed, interval) or observed.dataset_file_id != job.dataset_file_id or observed.aggregation_id != job.id:
             return False
-        if observed.vehicle_count != getattr(sample, f"lag_{index + 1}"):
+        try:
+            history_value = training_measurement(observed, job)
+        except ValueError:
+            return False
+        if history_value != getattr(sample, f"lag_{index + 1}"):
             return False
     for horizon in HORIZONS:
         target_time = origin + horizon * MINUTE
@@ -77,7 +82,10 @@ def _valid_origin(
             return False
         if _utc(result.forecast_timestamp) != target_time:
             return False
-        actual = float(observed.vehicle_count)
+        try:
+            actual = float(training_measurement(observed, job))
+        except ValueError:
+            return False
         if actual != float(getattr(sample, f"target_h{horizon}")) or actual != result.actual_vehicle_count:
             return False
         if not all(math.isfinite(value) and value >= 0 for value in (

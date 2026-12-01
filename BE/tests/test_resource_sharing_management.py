@@ -20,6 +20,73 @@ def actor(role: str = "data_scientist") -> SimpleNamespace:
     return SimpleNamespace(id=uuid4(), role_id=role, is_active=True)
 
 
+def test_unshared_count_skips_recording_session_loading() -> None:
+    dataset_id, experiment_id, prediction_id = uuid4(), uuid4(), uuid4()
+    group = SimpleNamespace(id=uuid4(), name="Batch")
+    experiment = SimpleNamespace(
+        id=experiment_id, name="Ex-01", dataset_id=dataset_id,
+        split_id=None, lag_feature_split_id=uuid4(),
+    )
+    prediction = SimpleNamespace(id=prediction_id, experiment_id=experiment_id, created_at=None)
+    with (
+        patch.object(crud_sharing, "list_dataset_groups", return_value=[group]),
+        patch.object(sharing_service, "_shareable_group_datasets", return_value=[{
+            "resource_type": "DATASET", "resource_id": dataset_id,
+        }]),
+        patch.object(sharing_service, "_dataset_session_page",
+                     side_effect=AssertionError("Counters must not load recording sessions")),
+        patch.object(crud_sharing, "list_resource_candidates",
+                     side_effect=[[experiment], [prediction]]),
+        patch.object(crud_sharing, "experiment_group_id", return_value=group.id),
+        patch.object(sharing_service, "_require_resource"),
+        patch.object(crud_sharing, "active_share_ids", return_value=set()) as active,
+    ):
+        assert sharing_service.count_unshared_resources(MagicMock(), actor()) == 3
+    # One dataset query plus one combined query for experiments and predictions.
+    assert active.call_count == 2
+    assert set(active.call_args.args[1]) == {
+        ("EXPERIMENT", experiment_id), ("PREDICTION", prediction_id),
+    }
+
+
+def test_split_access_is_reused_only_within_current_catalog() -> None:
+    user, split_id = actor(), uuid4()
+    experiment = SimpleNamespace(
+        status="COMPLETED", created_by=user.id, lag_feature_split_id=split_id,
+    )
+    checked_splits: set = set()
+    item = {"resource_type": "EXPERIMENT", "resource_id": uuid4()}
+    with (
+        patch.object(crud_sharing, "get_experiment", return_value=experiment),
+        patch.object(sharing_service, "get_accessible_split") as access,
+    ):
+        for _ in range(3):
+            sharing_service._require_resource(None, user, item, checked_splits=checked_splits)
+        assert access.call_count == 1
+        # The next request must see a revoked grant, even for the same split.
+        access.side_effect = HTTPException(403, "Grant revoked")
+        with pytest.raises(HTTPException) as error:
+            sharing_service._require_resource(None, user, item, checked_splits=set())
+        assert error.value.status_code == 403
+        # Cached split authorization never bypasses resource ownership.
+        experiment.created_by = uuid4()
+        with pytest.raises(HTTPException) as error:
+            sharing_service._require_resource(None, user, item, checked_splits=checked_splits)
+        assert error.value.status_code == 403
+
+
+@pytest.mark.parametrize(("kind", "excluded"), [
+    ("EXPERIMENT", ["prediction_rows", "logs", "performance_by_model_and_horizon"]),
+    ("PREDICTION", ["session_snapshots", "model_artifacts"]),
+])
+def test_catalog_query_excludes_heavy_result_payloads(kind: str, excluded: list[str]) -> None:
+    db = MagicMock()
+    crud_sharing.list_resource_candidates(db, kind)
+    sql = str(db.scalars.call_args.args[0])
+    assert all(column not in sql for column in excluded)
+    assert "status" in sql and "created_by" in sql
+
+
 def client_for(user: SimpleNamespace) -> TestClient:
     app.dependency_overrides[get_current_user] = lambda: user
     app.dependency_overrides[get_db] = lambda: MagicMock()
@@ -65,10 +132,11 @@ def test_batch_share_reports_partial_result() -> None:
     try:
         with (
             patch.object(sharing_service, "prepare_resource_shares", return_value=(prepared, [failure])),
+            patch.object(crud_sharing, "get_business_recipients", return_value=[actor("business_user")]),
             patch.object(crud_sharing, "create_resource_shares", return_value=([report], set())) as create,
             patch("app.api.v1.endpoints.sharing.audit_log_service.record_audit_event"),
         ):
-            response = client.post("/api/shares/batch", json={"resources": [
+            response = client.post("/api/shares/batch", json={"recipient_ids": [str(uuid4())], "resources": [
                 {"resource_type": "DATASET", "resource_id": str(good_id)},
                 {"resource_type": "EXPERIMENT", "resource_id": str(bad_id)},
             ]})
@@ -107,7 +175,7 @@ def test_group_selection_creates_one_report_with_all_selected_resources() -> Non
                              created_by=user.id, visibility="BUSINESS_USER",
                              status="PUBLISHED", created_at=datetime.now(UTC),
                              updated_at=datetime.now(UTC), published_at=datetime.now(UTC),
-                             revoked_at=None, items=[])
+                             revoked_at=None, items=[], recipient_ids=[uuid4()])
     prepared = [
         {"resource_type": "DATASET", "resource_id": dataset_id,
          "visible_sections": ["metadata", "sessions"]},
@@ -119,15 +187,18 @@ def test_group_selection_creates_one_report_with_all_selected_resources() -> Non
     try:
         with (
             patch.object(sharing_service, "prepare_group_share", return_value=("Batch A", prepared)) as prepare,
-            patch.object(crud_sharing, "create_share", return_value=report) as create,
+            patch.object(crud_sharing, "create_selection_shares", return_value=[report]) as create,
+            patch.object(crud_sharing, "get_business_recipients", return_value=[actor("business_user")]),
             patch("app.api.v1.endpoints.sharing.audit_log_service.record_audit_event"),
         ):
             response = client.post("/api/shares/selection", json={
                 "group_id": str(group_id), "experiment_ids": [str(experiment_id)],
+                "recipient_ids": [str(report.recipient_ids[0])],
                 "prediction_ids": [str(prediction_id)],
             })
         assert response.status_code == 201
-        assert prepare.call_args.args[2:] == (group_id, [experiment_id], [prediction_id])
+        assert prepare.call_args.args[2:] == (group_id, [experiment_id], [prediction_id], report.recipient_ids)
+        assert response.json()["created_count"] == 1
         assert create.call_args.kwargs["items_data"] == prepared
         assert create.call_count == 1
     finally:
@@ -156,6 +227,7 @@ def test_repository_skips_existing_active_share() -> None:
     with patch.object(crud_sharing, "active_share_ids", return_value={("DATASET", resource_id)}):
         created, duplicate = crud_sharing.create_resource_shares(
             db, owner_id=uuid4(), resources=[{"resource_type": "DATASET", "resource_id": resource_id}],
+            recipient_ids=[uuid4()],
         )
     assert created == []
     assert duplicate == {("DATASET", resource_id)}

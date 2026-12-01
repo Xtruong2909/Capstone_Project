@@ -74,7 +74,7 @@ def _group_context(db: Session, group_id: UUID, user: User) -> dict:
                 "dataset_id": str(item.dataset_id), "name": item.name,
                 "recording_date": item.recording_date.isoformat(),
                 "drone_id": item.drone_id, "file_id": str(item.file_id),
-                "dataset_file": item.dataset_file, "total_sessions": item.total_sessions,
+                "total_sessions": item.total_sessions,
                 "approval_status": item.approval_status,
             }
             for item in datasets
@@ -120,7 +120,7 @@ def _session_list_answer(context: dict) -> str | None:
     if group:
         names = {item["dataset_id"]: item["name"] for item in group["datasets"]}
         total = sum(item["total_sessions"] for item in group["datasets"])
-        title = f"{group['group_name'] or 'Batch này'} có {total} session:"
+        title = f"{group['group_name'] or 'Batch này'} — {len(group['datasets'])} dataset, {total} session:"
     else:
         names = {}
         title = f"Các session của dataset này ({len(sessions)} hiển thị):"
@@ -326,6 +326,9 @@ def _lag_experiment_fact(db: Session, experiment: object, user: User) -> dict:
         "feature_generation_id": str(generation.id),
         "aggregation_id": str(generation.aggregation_id),
         "group_id": metadata.get("group_id"), "status": experiment.status,
+        "measurement": metadata.get("measurement", "area_vehicle_count"),
+        "counting_line": metadata.get("counting_line"),
+        "measurement_unit": "xe/phút" if metadata.get("measurement") == "line_crossings_per_minute" else "xe",
         "forecast_horizons": configuration.get("forecast_horizons"),
         "hyperparameters": configuration.get("hyperparameters", {}),
         "evaluation_mode": evaluation.get("evaluation_mode"),
@@ -523,7 +526,6 @@ def run_assistant(db: Session, request: AssistantRequest, user: User) -> Assista
         AssistantAction.FORECAST_EXPLANATION: "dự báo prediction giao thông",
         AssistantAction.CHAT: "",
     }[request.action]
-    knowledge = retrieve_knowledge(knowledge_query)
     facts = [_experiment_fact(db, experiment_id, user) for experiment_id in request.experiment_ids]
     if request.dataset_file_id is not None and any(
         fact["dataset_file_id"] != str(request.dataset_file_id) for fact in facts
@@ -570,21 +572,23 @@ def run_assistant(db: Session, request: AssistantRequest, user: User) -> Assista
                 "datasets": len(jobs),
                 "sessions": sum(job.total_sessions for job in jobs),
                 "time_bins": sum(job.records_created for job in jobs),
+                "measurement": (jobs[0].job_metadata or {}).get("measurement", "area_vehicle_count"),
+                "counting_line": (jobs[0].job_metadata or {}).get("counting_line"),
+                "algorithm_version": (jobs[0].job_metadata or {}).get("algorithm_version"),
+                "direction": (jobs[0].job_metadata or {}).get("direction"),
                 "available_charts": [
                     {
-                        "name": "Số lượng phương tiện",
-                        "unit": "phương tiện/phút",
-                        "description": "Số xe được ghi nhận theo từng phút.",
+                        "name": "Traffic Flow" if (jobs[0].job_metadata or {}).get("measurement")
+                        == "line_crossings_per_minute" else "Số xe trong vùng",
+                        "unit": "xe/phút" if (jobs[0].job_metadata or {}).get("measurement")
+                        == "line_crossings_per_minute" else "xe",
+                        "description": "Đọc measurement để phân biệt lượt qua A–B với xe trong vùng.",
                     },
                     {
                         "name": "Tốc độ trung bình",
                         "unit": "km/giờ",
-                        "description": "Tốc độ trung bình của phương tiện theo thời gian.",
-                    },
-                    {
-                        "name": "Lưu lượng giao thông ước tính",
-                        "unit": "xe/phút",
-                        "description": "Lưu lượng xe sau khi tổng hợp dữ liệu pNEUMA.",
+                        "description": "Với Traffic Flow: trung bình vận tốc tại lượt vượt A–B; "
+                        "với dữ liệu cũ: vận tốc trung bình trong vùng.",
                     },
                 ],
                 "recent_experiments": [
@@ -655,13 +659,30 @@ def run_assistant(db: Session, request: AssistantRequest, user: User) -> Assista
                                    for fact in facts]}
     if request.group_id is not None:
         context["group"] = group_context
+    if request.aggregation_id is not None and db is not None:
+        study = repo.get_latest_validation_study(db, request.aggregation_id, user.id)
+        if study is not None:
+            protocol = study.protocol or {}
+            context["validation_study"] = {
+                "study_id": str(study.id), "status": study.status,
+                "train_ratio": protocol.get("train_ratio"),
+                "validation_ratio": protocol.get("validation_ratio"),
+                "selection_metric": protocol.get("selection_metric"),
+                "partitions": {name: {
+                    key: value for key, value in partition.items() if key != "sessions"
+                } for name, partition in (protocol.get("partitions") or {}).items()},
+                "candidate_count": len(study.candidates or []),
+                "candidates": (study.candidates or [])[:20],
+                "candidates_shown": min(20, len(study.candidates or [])),
+                "result": study.result,
+            }
     if request.conversation:
         context["conversation"] = [turn.model_dump() for turn in request.conversation]
     if request.action == AssistantAction.CHAT and request.message and asks_for_session_list(request.message):
         answer = _session_list_answer(context)
         if answer is not None:
             return AssistantResponse(action=AssistantAction.CHAT, result=ChatResponseResult(message=answer))
-    context["knowledge_base"] = knowledge
+    context["knowledge_base"] = retrieve_knowledge(knowledge_query)
     if forecast is not None:
         context["forecast"] = forecast
     if model is not None:

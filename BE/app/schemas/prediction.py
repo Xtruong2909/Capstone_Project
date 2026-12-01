@@ -4,7 +4,28 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, computed_field, field_validator
+
+
+class TrafficFlowContract(BaseModel):
+    measurement: Literal["line_crossings_per_minute"] = "line_crossings_per_minute"
+    unit: Literal["vehicles/minute"] = "vehicles/minute"
+
+
+class TrafficFlowPrediction(BaseModel):
+    # Keep existing API/storage names for compatibility; values are line crossings.
+    predicted_vehicle_count: float
+    actual_vehicle_count: float | None = None
+
+    @computed_field
+    @property
+    def predicted_traffic_flow(self) -> float:
+        return self.predicted_vehicle_count
+
+    @computed_field
+    @property
+    def actual_traffic_flow(self) -> float | None:
+        return self.actual_vehicle_count
 
 
 class ForecastRequest(BaseModel):
@@ -21,7 +42,7 @@ class ForecastRequest(BaseModel):
         return values
 
 
-class PredictionExperiment(BaseModel):
+class PredictionExperiment(TrafficFlowContract):
     experiment_id: UUID
     experiment_name: str
     dataset_file_ids: list[UUID]
@@ -36,7 +57,7 @@ class PredictionExperimentsResponse(BaseModel):
     experiments: list[PredictionExperiment]
 
 
-class PredictionSession(BaseModel):
+class PredictionSession(TrafficFlowContract):
     session_id: UUID
     aggregation_id: UUID
     dataset_id: UUID
@@ -60,12 +81,10 @@ class PredictionSessionsResponse(BaseModel):
     timestamp_timezone: Literal["Europe/Athens"] = "Europe/Athens"
 
 
-class ForecastPrediction(BaseModel):
+class ForecastPrediction(TrafficFlowPrediction):
     horizon: int
     model_id: UUID
     forecast_timestamp: datetime
-    predicted_vehicle_count: float
-    actual_vehicle_count: float | None = None
 
 
 class ForecastSessionResult(BaseModel):
@@ -78,7 +97,7 @@ class ForecastSessionResult(BaseModel):
     predictions: list[ForecastPrediction]
 
 
-class ForecastResponse(BaseModel):
+class ForecastResponse(TrafficFlowContract):
     forecast_id: UUID
     experiment_id: UUID
     experiment_name: str
@@ -115,7 +134,7 @@ class ForecastHistoryResponse(BaseModel):
     timestamp_timezone: Literal["Europe/Athens"] = "Europe/Athens"
 
 
-class ForecastDetail(BaseModel):
+class ForecastDetail(TrafficFlowContract):
     forecast_id: UUID
     experiment_id: UUID
     experiment_name: str
@@ -130,19 +149,17 @@ class ForecastDetail(BaseModel):
     display_timezone: Literal["Europe/Athens"] = "Europe/Athens"
 
 
-class ForecastResultRow(BaseModel):
+class ForecastResultRow(TrafficFlowPrediction):
     session_id: UUID
     experiment_id: UUID
     model_id: UUID
     horizon: int
     forecast_origin_time: datetime
     forecast_timestamp: datetime
-    predicted_vehicle_count: float
-    actual_vehicle_count: float | None
     absolute_error: float | None
 
 
-class ForecastResultsResponse(BaseModel):
+class ForecastResultsResponse(TrafficFlowContract):
     forecast_id: UUID
     results: list[ForecastResultRow]
     total_records: int
@@ -152,7 +169,7 @@ class ForecastResultsResponse(BaseModel):
     display_timezone: Literal["Europe/Athens"] = "Europe/Athens"
 
 
-class ForecastChart(BaseModel):
+class ForecastChart(TrafficFlowContract):
     forecast_id: UUID
     session_id: UUID
     historical: list[dict]
