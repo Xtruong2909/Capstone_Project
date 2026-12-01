@@ -43,8 +43,6 @@ class ModelTrainingExperiment(Base):
             "(split_id IS NULL AND lag_feature_split_id IS NOT NULL)",
             name="ck_training_experiment_split_source",
         ),
-        UniqueConstraint("batch_id", "experiment_number", name="uq_training_batch_number"),
-        UniqueConstraint("batch_id", "name", name="uq_training_batch_name"),
         UniqueConstraint(
             "lag_feature_split_id", "experiment_number",
             name="uq_training_split_experiment_number",
@@ -59,7 +57,6 @@ class ModelTrainingExperiment(Base):
     lag_feature_split_id = Column(
         UUID(as_uuid=True), ForeignKey("lag_feature_splits.id"), nullable=True, index=True,
     )
-    batch_id = Column(UUID(as_uuid=True), ForeignKey("experiment_batches.batch_id"), nullable=True, index=True)
     experiment_number = Column(Integer, nullable=True)
     created_by = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     configuration = Column(JSONB, nullable=False)
@@ -88,35 +85,6 @@ class ModelTrainingSplitExperimentCounter(Base):
         primary_key=True,
     )
     last_number = Column(Integer, nullable=False, default=0)
-
-
-class ExperimentBatch(Base):
-    __tablename__ = "experiment_batches"
-    __table_args__ = (
-        CheckConstraint(
-            "(lag_feature_split_id IS NOT NULL AND legacy_split_id IS NULL) OR "
-            "(lag_feature_split_id IS NULL AND legacy_split_id IS NOT NULL)",
-            name="ck_experiment_batch_split_source",
-        ),
-        CheckConstraint("next_sequence_number > 0", name="ck_experiment_batch_next_sequence"),
-        CheckConstraint(
-            "status IN ('ACTIVE', 'ARCHIVED', 'LEGACY')",
-            name="ck_experiment_batch_status",
-        ),
-    )
-
-    batch_id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    lag_feature_split_id = Column(
-        UUID(as_uuid=True), ForeignKey("lag_feature_splits.id"), nullable=True, index=True,
-    )
-    legacy_split_id = Column(
-        UUID(as_uuid=True), ForeignKey("model_training_splits.id"), nullable=True, index=True,
-    )
-    description = Column(Text)
-    status = Column(String(16), nullable=False, default="ACTIVE")
-    next_sequence_number = Column(Integer, nullable=False, default=1)
-    created_by = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
 class ExperimentTrainedModel(Base):

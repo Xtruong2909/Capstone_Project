@@ -1,0 +1,1029 @@
+// Paste this entire file into https://dbdiagram.io/d
+// PostgreSQL public schema after guarded unused-table cleanup, 2026-12-01.
+// 41 application tables, 409 columns, 85 declared foreign keys.
+// Includes physically retained original experiment/quality tables; not only current UI features.
+// Excludes PostgreSQL/PostGIS system tables. No data rows, credentials or sample user data.
+// Diagram source, not a replacement for the application SQL migrations.
+
+Project Capstone_Traffic_Flow {
+  database_type: 'PostgreSQL'
+  Note: 'Urban Traffic Pattern Analysis and Short-Term Forecasting. Server schema with guarded unused-table cleanup, 2026-12-01. Stored legacy vehicle_count names are retained; Traffic Flow jobs measure line crossings per minute.'
+}
+
+// ========================================================================
+// Access_and_Audit
+// ========================================================================
+
+Table roles {
+  id varchar(32) [pk, not null]
+  name varchar(64) [not null]
+  description text
+  created_at "timestamp with time zone" [default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    name [unique, name: 'roles_name_key']
+  }
+  // CHECK roles_id_check: id::text ~ '^[a-z0-9_]+$'::text
+  // CHECK roles_name_check: length(TRIM(BOTH FROM name)) >= 2
+  // PostgreSQL index roles_name_key: {"name": "roles_name_key", "unique": true, "column_names": ["name"], "duplicates_constraint": "roles_name_key", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table users {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  email varchar(255) [not null]
+  hashed_password varchar(255) [not null]
+  full_name varchar(128) [not null]
+  role_id varchar(32) [not null]
+  is_active boolean [default: `true`]
+  must_change_password boolean [not null, default: `false`]
+  created_at "timestamp with time zone" [default: `CURRENT_TIMESTAMP`]
+  updated_at "timestamp with time zone" [default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    email [unique, name: 'users_email_key']
+  }
+  // CHECK users_email_check: email::text ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'::text
+  // CHECK users_full_name_check: length(TRIM(BOTH FROM full_name)) >= 2
+  // PostgreSQL index idx_users_email: {"name": "idx_users_email", "unique": false, "column_names": ["email"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index idx_users_role: {"name": "idx_users_role", "unique": false, "column_names": ["role_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index users_email_key: {"name": "users_email_key", "unique": true, "column_names": ["email"], "duplicates_constraint": "users_email_key", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table browser_sessions {
+  token_hash varchar(64) [pk, not null]
+  user_id uuid [not null]
+  password_fingerprint varchar(64) [not null]
+  remember_me boolean [not null, default: `false`]
+  expires_at "timestamp with time zone" [not null]
+  created_at "timestamp with time zone" [not null]
+  // PostgreSQL index ix_browser_sessions_expires_at: {"name": "ix_browser_sessions_expires_at", "unique": false, "column_names": ["expires_at"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index ix_browser_sessions_user_id: {"name": "ix_browser_sessions_user_id", "unique": false, "column_names": ["user_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table audit_logs {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  user_id uuid
+  username varchar(255)
+  action varchar(100) [not null]
+  module varchar(100) [not null, default: `'System'::character varying`]
+  status varchar(20) [not null, default: `'SUCCESS'::character varying`]
+  description text
+  resource_type varchar(64) [not null]
+  resource_id varchar(255)
+  details jsonb
+  ip_address varchar(45)
+  created_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+  // CHECK audit_logs_ip_address_check: ip_address IS NULL OR ip_address::text ~ '^([0-9]{1,3}\.){3}[0-9]{1,3}$|^([0-9a-fA-F]{0,4}:){1,7}[0-9a-fA-F]{0,4}$'::text
+  // CHECK audit_logs_status_check: status::text = ANY (ARRAY['SUCCESS'::character varying::text, 'FAILED'::character varying::text])
+  // PostgreSQL index idx_audit_logs_action: {"name": "idx_audit_logs_action", "unique": false, "column_names": ["action"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index idx_audit_logs_created_at: {"name": "idx_audit_logs_created_at", "unique": false, "column_names": ["created_at"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index idx_audit_logs_created_id: {"name": "idx_audit_logs_created_id", "unique": false, "column_names": ["created_at", "id"], "column_sorting": {"created_at": ["desc"], "id": ["desc"]}, "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index idx_audit_logs_user_id: {"name": "idx_audit_logs_user_id", "unique": false, "column_names": ["user_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table dataset_access_grants {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  dataset_id uuid [not null]
+  user_id uuid [not null]
+  granted_by uuid
+  created_at "timestamp with time zone" [default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (dataset_id, user_id) [unique, name: 'uq_dataset_user_access']
+  }
+  // PostgreSQL index ix_dataset_access_grants_user_id: {"name": "ix_dataset_access_grants_user_id", "unique": false, "column_names": ["user_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index uq_dataset_user_access: {"name": "uq_dataset_user_access", "unique": true, "column_names": ["dataset_id", "user_id"], "duplicates_constraint": "uq_dataset_user_access", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+TableGroup Access_and_Audit {
+  roles
+  users
+  browser_sessions
+  audit_logs
+  dataset_access_grants
+}
+
+// ========================================================================
+// Datasets_and_Recording_Sessions
+// ========================================================================
+
+Table dataset_groups {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  source varchar(255) [not null]
+  drone_id varchar(32) [not null]
+  created_at "timestamp with time zone" [default: `CURRENT_TIMESTAMP`]
+  name varchar(128)
+  first_submitted_at "timestamp with time zone"
+  upload_scope varchar(64) [not null, default: `''::character varying`]
+
+  indexes {
+    (source, drone_id, upload_scope) [unique, name: 'uq_dataset_group_upload_scope']
+  }
+
+  Note: 'Batch du lieu: gom cac dataset theo nhom upload.'
+  // PostgreSQL index uq_dataset_group_upload_scope: {"name": "uq_dataset_group_upload_scope", "unique": true, "column_names": ["source", "drone_id", "upload_scope"], "duplicates_constraint": "uq_dataset_group_upload_scope", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table datasets {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  name varchar(128) [not null]
+  code varchar(64) [not null]
+  source varchar(255) [not null]
+  description text
+  capture_date date
+  recording_date date
+  drone_id varchar(32)
+  location_name varchar(255) [not null]
+  created_by uuid
+  created_at "timestamp with time zone" [default: `CURRENT_TIMESTAMP`]
+  group_id uuid
+
+  indexes {
+    code [unique, name: 'datasets_code_key']
+    name [unique, name: 'datasets_name_key']
+  }
+
+  Note: 'Dataset goc; mot dataset co the chua nhieu phien ghi hinh.'
+  // CHECK datasets_code_check: code::text ~ '^[A-Z0-9_]+$'::text
+  // CHECK datasets_name_check: length(TRIM(BOTH FROM name)) >= 3
+  // PostgreSQL index datasets_code_key: {"name": "datasets_code_key", "unique": true, "column_names": ["code"], "duplicates_constraint": "datasets_code_key", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index datasets_name_key: {"name": "datasets_name_key", "unique": true, "column_names": ["name"], "duplicates_constraint": "datasets_name_key", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index ix_datasets_group_id: {"name": "ix_datasets_group_id", "unique": false, "column_names": ["group_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table dataset_files {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  dataset_id uuid [not null]
+  data_file_path varchar(512)
+  original_filename varchar(255)
+  csv_file_path varchar(512)
+  parquet_file_path varchar(512)
+  file_format varchar(16) [not null, default: `'CSV'::character varying`]
+  file_size_bytes bigint [not null, default: `0`]
+  total_records bigint [not null, default: `0`]
+  approval_status varchar(32) [not null, default: `'PENDING'::character varying`]
+  submitted_by uuid
+  submitted_at "timestamp with time zone"
+  approved_by uuid
+  approval_note text
+  created_at "timestamp with time zone" [default: `CURRENT_TIMESTAMP`]
+  updated_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    dataset_id [unique, name: 'uq_dataset_current_file']
+  }
+
+  Note: 'File du lieu da dang ky, chuan hoa hoac xu ly; noi dung lon nam trong storage.'
+  // PostgreSQL index idx_dataset_versions_status: {"name": "idx_dataset_versions_status", "unique": false, "column_names": ["approval_status"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index uq_dataset_current_file: {"name": "uq_dataset_current_file", "unique": true, "column_names": ["dataset_id"], "duplicates_constraint": "uq_dataset_current_file", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table recording_sessions {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  dataset_id uuid [not null]
+  original_filename varchar(255) [not null]
+  drone_id varchar(32) [not null]
+  recording_date date [not null]
+  scheduled_start "timestamp with time zone" [not null]
+  scheduled_end "timestamp with time zone" [not null]
+  file_path varchar(512) [not null]
+  file_size bigint [not null]
+  checksum varchar(64)
+  upload_status varchar(32) [not null, default: `'UPLOADED'::character varying`]
+  created_at "timestamp with time zone" [default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (dataset_id, checksum) [unique, name: 'uq_recording_session_checksum']
+    (dataset_id, original_filename) [unique, name: 'uq_recording_session_filename']
+  }
+
+  Note: 'Phien ghi hinh pNEUMA; la don vi chia Train/Test va xem du bao theo thoi gian.'
+  // PostgreSQL index ix_recording_sessions_dataset_id: {"name": "ix_recording_sessions_dataset_id", "unique": false, "column_names": ["dataset_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index uq_recording_session_checksum: {"name": "uq_recording_session_checksum", "unique": true, "column_names": ["dataset_id", "checksum"], "duplicates_constraint": "uq_recording_session_checksum", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index uq_recording_session_filename: {"name": "uq_recording_session_filename", "unique": true, "column_names": ["dataset_id", "original_filename"], "duplicates_constraint": "uq_recording_session_filename", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table dataset_file_sessions {
+  file_id uuid [not null]
+  session_id uuid [not null]
+
+  indexes {
+    (file_id, session_id) [pk]
+  }
+
+  Note: 'Bang noi nhieu-nhieu giua file du lieu va phien ghi hinh.'
+}
+
+Table dataset_upload_jobs {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  created_by uuid
+  status varchar(20) [not null, default: `'PENDING'::character varying`]
+  total_files integer [not null]
+  processed_files integer [not null, default: `0`]
+  result jsonb
+  error_message text
+  created_at "timestamp with time zone" [default: `CURRENT_TIMESTAMP`]
+  updated_at "timestamp with time zone" [default: `CURRENT_TIMESTAMP`]
+  upload_state jsonb
+}
+
+Table dataset_group_processing_jobs {
+  id uuid [pk, not null]
+  group_id uuid [not null]
+  operation varchar(16) [not null]
+  status varchar(20) [not null, default: `'PENDING'::character varying`]
+  total_datasets integer [not null]
+  processed_datasets integer [not null, default: `0`]
+  results jsonb [not null, default: `'[]'::jsonb`]
+  created_by uuid
+  created_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+  staging_id uuid [not null]
+  // CHECK dataset_group_processing_jobs_operation_check: operation::text = ANY (ARRAY['NORMALIZE'::character varying::text, 'EXPORT'::character varying::text])
+  // PostgreSQL index ix_dataset_group_processing_jobs_group_id: {"name": "ix_dataset_group_processing_jobs_group_id", "unique": false, "column_names": ["group_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index ix_dataset_group_processing_jobs_staging_id: {"name": "ix_dataset_group_processing_jobs_staging_id", "unique": false, "column_names": ["staging_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table dataset_column_mappings {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  dataset_id uuid [not null]
+  dataset_file_id uuid [not null]
+  mappings jsonb [not null]
+  updated_by uuid
+  updated_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (dataset_id, dataset_file_id) [unique, name: 'uq_dataset_column_mapping_file']
+  }
+  // PostgreSQL index uq_dataset_column_mapping_file: {"name": "uq_dataset_column_mapping_file", "unique": true, "column_names": ["dataset_id", "dataset_file_id"], "duplicates_constraint": "uq_dataset_column_mapping_file", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table data_cleaning_histories {
+  id bigint [pk, not null, default: `nextval('"public".data_cleaning_histories_id_seq'::regclass)`]
+  dataset_file_id uuid [not null]
+  step_order integer [not null]
+  cleaning_operation varchar(64) [not null]
+  parameters jsonb
+  records_before bigint [not null]
+  records_after bigint [not null]
+  executed_by uuid
+  created_at "timestamp with time zone" [default: `CURRENT_TIMESTAMP`]
+}
+
+TableGroup Datasets_and_Recording_Sessions {
+  dataset_groups
+  datasets
+  dataset_files
+  recording_sessions
+  dataset_file_sessions
+  dataset_upload_jobs
+  dataset_group_processing_jobs
+  dataset_column_mappings
+  data_cleaning_histories
+}
+
+// ========================================================================
+// Source_Data_Quality
+// ========================================================================
+
+Table data_quality_checks {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  dataset_id uuid [not null]
+  dataset_file_id uuid [not null]
+  recording_session_id uuid
+  started_by uuid
+  status varchar(16) [not null, default: `'queued'::character varying`]
+  progress_percent integer [not null, default: `0`]
+  processed_rows bigint [not null, default: `0`]
+  total_rows bigint
+  report jsonb
+  error_message text
+  created_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+  started_at "timestamp with time zone"
+  completed_at "timestamp with time zone"
+  // CHECK data_quality_checks_progress_percent_check: progress_percent >= 0 AND progress_percent <= 100
+  // CHECK data_quality_checks_status_check: status::text = ANY (ARRAY['queued'::character varying::text, 'running'::character varying::text, 'completed'::character varying::text, 'failed'::character varying::text])
+  // PostgreSQL index ix_data_quality_checks_dataset_id: {"name": "ix_data_quality_checks_dataset_id", "unique": false, "column_names": ["dataset_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index ix_data_quality_checks_dataset_version_id: {"name": "ix_data_quality_checks_dataset_version_id", "unique": false, "column_names": ["dataset_file_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index ix_data_quality_checks_recording_session_id: {"name": "ix_data_quality_checks_recording_session_id", "unique": false, "column_names": ["recording_session_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index ix_data_quality_checks_status: {"name": "ix_data_quality_checks_status", "unique": false, "column_names": ["status"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index uq_data_quality_active_version: {"name": "uq_data_quality_active_version", "unique": true, "column_names": ["dataset_file_id"], "include_columns": [], "dialect_options": {"postgresql_where": "((status)::text = ANY (ARRAY[('queued'::character varying)::text, ('running'::character varying)::text]))", "postgresql_include": []}}
+}
+
+Table data_quality_issues {
+  id bigint [pk, not null, default: `nextval('"public".data_quality_issues_id_seq'::regclass)`]
+  check_id uuid [not null]
+  row_number bigint
+  issue_type varchar(32) [not null]
+  column_name varchar(512)
+  message varchar(512) [not null]
+  observed_value varchar(256)
+  recording_session_id uuid
+  // PostgreSQL index ix_data_quality_issue_check_row: {"name": "ix_data_quality_issue_check_row", "unique": false, "column_names": ["check_id", "row_number"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index ix_data_quality_issues_check_id: {"name": "ix_data_quality_issues_check_id", "unique": false, "column_names": ["check_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index ix_data_quality_issues_issue_type: {"name": "ix_data_quality_issues_issue_type", "unique": false, "column_names": ["issue_type"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index ix_data_quality_issues_recording_session_id: {"name": "ix_data_quality_issues_recording_session_id", "unique": false, "column_names": ["recording_session_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+TableGroup Source_Data_Quality {
+  data_quality_checks
+  data_quality_issues
+}
+
+// ========================================================================
+// Traffic_Flow_and_Temporal_Quality
+// ========================================================================
+
+Table traffic_aggregation_jobs {
+  id uuid [pk, not null]
+  dataset_id uuid [not null]
+  dataset_file_id uuid [not null]
+  aggregation_interval integer [not null, default: `60`]
+  roi_identifier varchar(64) [not null, default: `'MAIN_ROI'::character varying`]
+  replace_existing boolean [not null, default: `false`]
+  status varchar(16) [not null, default: `'queued'::character varying`]
+  progress_percent integer [not null, default: `0`]
+  records_created integer [not null, default: `0`]
+  error_message text
+  job_metadata jsonb
+  created_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+  started_at "timestamp with time zone"
+  completed_at "timestamp with time zone"
+  updated_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+  total_sessions integer [not null, default: `0`]
+  completed_sessions integer [not null, default: `0`]
+  failed_sessions integer [not null, default: `0`]
+
+  Note: 'Job tong hop theo thoi gian. job_metadata.measurement = line_crossings_per_minute xac dinh Traffic Flow qua duong dem.'
+  // PostgreSQL index idx_traffic_aggregation_jobs_dataset_status: {"name": "idx_traffic_aggregation_jobs_dataset_status", "unique": false, "column_names": ["dataset_id", "status"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index idx_traffic_aggregation_jobs_version: {"name": "idx_traffic_aggregation_jobs_version", "unique": false, "column_names": ["dataset_file_id", "aggregation_interval", "roi_identifier"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table traffic_aggregation_session_results {
+  id bigint [pk, not null, default: `nextval('"public".traffic_aggregation_session_results_id_seq'::regclass)`]
+  aggregation_id uuid [not null]
+  session_id uuid [not null]
+  status varchar(24) [not null, default: `'QUEUED'::character varying`]
+  time_bins integer [not null, default: `0`]
+  records_read bigint [not null, default: `0`]
+  error_message text
+  completed_at "timestamp with time zone"
+
+  indexes {
+    (aggregation_id, session_id) [unique, name: 'uq_aggregation_session_result']
+  }
+  // CHECK traffic_aggregation_session_results_records_read_check: records_read >= 0
+  // CHECK traffic_aggregation_session_results_time_bins_check: time_bins >= 0
+  // PostgreSQL index ix_aggregation_session_results_aggregation: {"name": "ix_aggregation_session_results_aggregation", "unique": false, "column_names": ["aggregation_id", "status"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index ix_traffic_aggregation_session_results_aggregation_id: {"name": "ix_traffic_aggregation_session_results_aggregation_id", "unique": false, "column_names": ["aggregation_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index ix_traffic_aggregation_session_results_session_id: {"name": "ix_traffic_aggregation_session_results_session_id", "unique": false, "column_names": ["session_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index uq_aggregation_session_result: {"name": "uq_aggregation_session_result", "unique": true, "column_names": ["aggregation_id", "session_id"], "duplicates_constraint": "uq_aggregation_session_result", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table traffic_time_series {
+  id bigint [pk, not null, default: `nextval('"public".traffic_time_series_id_seq'::regclass)`]
+  dataset_file_id uuid [not null]
+  time_bucket "timestamp with time zone" [not null]
+  aggregation_interval integer [not null, default: `60`]
+  roi_identifier varchar(64) [not null, default: `'MAIN_ROI'::character varying`]
+  vehicle_count integer
+  traffic_flow numeric(10,2)
+  mean_speed numeric(6,2)
+  created_at "timestamp with time zone" [default: `CURRENT_TIMESTAMP`]
+  aggregation_id uuid
+  recording_session_id varchar(255)
+  coverage_seconds numeric(8,3)
+  bin_status varchar(12) [not null, default: `'UNKNOWN'::character varying`]
+  eligible_for_training boolean
+
+  Note: 'Chuoi thoi gian theo phien. Traffic Flow dung luot xe cat duong A-B trong tung phut; khong dong nhat voi so xe xuat hien trong vung.'
+  // CHECK ck_traffic_bin_coverage: coverage_seconds IS NULL OR coverage_seconds >= 0::numeric AND coverage_seconds <= aggregation_interval::numeric
+  // CHECK ck_traffic_bin_status: bin_status::text = ANY (ARRAY['COMPLETE'::character varying::text, 'INCOMPLETE'::character varying::text, 'UNKNOWN'::character varying::text])
+  // CHECK ck_traffic_count: vehicle_count >= 0
+  // CHECK ck_traffic_flow: traffic_flow >= 0::numeric AND traffic_flow < 'Infinity'::numeric
+  // CHECK ck_traffic_interval: aggregation_interval > 0
+  // CHECK ck_traffic_speed: mean_speed >= 0::numeric AND mean_speed < 'Infinity'::numeric
+  // CHECK ck_traffic_training_eligibility: bin_status::text = 'COMPLETE'::text AND coverage_seconds = aggregation_interval::numeric AND eligible_for_training IS TRUE OR bin_status::text = 'INCOMPLETE'::text AND coverage_seconds < aggregation_interval::numeric AND eligible_for_training IS FALSE OR bin_status::text = 'UNKNOWN'::text AND coverage_seconds IS NULL AND eligible_for_training IS NULL
+  // CHECK traffic_time_series_roi_identifier_check: roi_identifier::text ~ '^[A-Za-z0-9_-]+$'::text
+  // PostgreSQL index idx_tts_composite: {"name": "idx_tts_composite", "unique": false, "column_names": ["dataset_file_id", "aggregation_interval", "roi_identifier", "time_bucket"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index idx_tts_time: {"name": "idx_tts_time", "unique": false, "column_names": ["time_bucket"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index ix_traffic_run_session_time: {"name": "ix_traffic_run_session_time", "unique": false, "column_names": ["aggregation_id", "recording_session_id", "time_bucket"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index ix_traffic_time_series_aggregation_id: {"name": "ix_traffic_time_series_aggregation_id", "unique": false, "column_names": ["aggregation_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index ix_traffic_time_series_recording_session_id: {"name": "ix_traffic_time_series_recording_session_id", "unique": false, "column_names": ["recording_session_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index uq_traffic_bucket_legacy: {"name": "uq_traffic_bucket_legacy", "unique": true, "column_names": ["dataset_file_id", "roi_identifier", "time_bucket"], "include_columns": [], "dialect_options": {"postgresql_where": "(aggregation_id IS NULL)", "postgresql_include": []}}
+  // PostgreSQL index uq_traffic_run_session_bucket: {"name": "uq_traffic_run_session_bucket", "unique": true, "column_names": ["aggregation_id", "recording_session_id", "time_bucket"], "include_columns": [], "dialect_options": {"postgresql_where": "((aggregation_id IS NOT NULL) AND (recording_session_id IS NOT NULL))", "postgresql_include": []}}
+}
+
+TableGroup Traffic_Flow_and_Temporal_Quality {
+  traffic_aggregation_jobs
+  traffic_aggregation_session_results
+  traffic_time_series
+}
+
+// ========================================================================
+// Lag_Features_and_Train_Test
+// ========================================================================
+
+Table lag_feature_generations {
+  id uuid [pk, not null]
+  aggregation_id uuid [not null]
+  configuration_hash varchar(64) [not null]
+  configuration jsonb [not null]
+  status varchar(16) [not null]
+  sample_count integer [not null, default: `0`]
+  warning varchar(255) [not null, default: `'Recording coverage is not verified'::character varying`]
+  error_message text
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  completed_at "timestamp with time zone"
+
+  indexes {
+    (aggregation_id, configuration_hash) [unique, name: 'uq_lag_generation_config']
+  }
+  // CHECK lag_feature_generations_status_check: status::text = ANY (ARRAY['PROCESSING'::character varying::text, 'COMPLETED'::character varying::text, 'FAILED'::character varying::text])
+  // PostgreSQL index uq_lag_generation_config: {"name": "uq_lag_generation_config", "unique": true, "column_names": ["aggregation_id", "configuration_hash"], "duplicates_constraint": "uq_lag_generation_config", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table lag_feature_samples {
+  id bigint [pk, not null, default: `nextval('"public".lag_feature_samples_id_seq'::regclass)`]
+  generation_id uuid [not null]
+  dataset_id uuid [not null]
+  session_id uuid [not null]
+  timestamp "timestamp with time zone" [not null]
+  lag_1 integer [not null]
+  lag_2 integer [not null]
+  lag_3 integer [not null]
+  lag_4 integer [not null]
+  lag_5 integer [not null]
+  target_h1 integer [not null]
+  target_h3 integer [not null]
+  target_h5 integer [not null]
+  aggregation_id uuid [not null]
+
+  indexes {
+    (generation_id, session_id, timestamp) [unique, name: 'uq_lag_sample_session_time']
+  }
+
+  Note: 'Mau hoc gom 5 lag va nhan du bao +1, +3, +5 phut.'
+  // CHECK ck_lag_sample_features: lag_1 >= 0 AND lag_2 >= 0 AND lag_3 >= 0 AND lag_4 >= 0 AND lag_5 >= 0
+  // CHECK ck_lag_sample_targets: target_h1 >= 0 AND target_h3 >= 0 AND target_h5 >= 0
+  // PostgreSQL index ix_lag_samples_generation_session_time: {"name": "ix_lag_samples_generation_session_time", "unique": false, "column_names": ["generation_id", "session_id", "timestamp"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index uq_lag_sample_session_time: {"name": "uq_lag_sample_session_time", "unique": true, "column_names": ["generation_id", "session_id", "timestamp"], "duplicates_constraint": "uq_lag_sample_session_time", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table lag_feature_splits {
+  id uuid [pk, not null]
+  feature_generation_id uuid [not null]
+  configuration_hash varchar(64) [not null]
+  status varchar(16) [not null, default: `'COMPLETED'::character varying`]
+  split_strategy varchar(16) [not null]
+  train_ratio_requested "double precision" [not null]
+  train_ratio_actual "double precision" [not null]
+  shuffle boolean [not null, default: `false`]
+  forecast_horizons jsonb [not null]
+  total_sessions integer [not null]
+  train_sessions jsonb [not null]
+  test_sessions jsonb [not null]
+  total_samples integer [not null]
+  train_sample_count integer [not null]
+  test_sample_count integer [not null]
+  samples_by_horizon jsonb [not null]
+  leakage_check jsonb [not null]
+  warnings jsonb [not null, default: `'[]'::jsonb`]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  purpose varchar(16) [not null, default: `'STANDARD'::character varying`]
+
+  indexes {
+    (feature_generation_id, configuration_hash) [unique, name: 'uq_lag_split_generation_config']
+  }
+
+  Note: 'Cau hinh chia mau Train/Test; purpose phan biet STANDARD va VALIDATION.'
+  // CHECK ck_lag_split_sample_counts: total_samples = (train_sample_count + test_sample_count) AND train_sample_count > 0 AND test_sample_count > 0
+  // CHECK lag_feature_splits_shuffle_check: shuffle = false
+  // CHECK lag_feature_splits_split_strategy_check: split_strategy::text = ANY (ARRAY['DAY_BASED'::character varying::text, 'SESSION_BASED'::character varying::text])
+  // CHECK lag_feature_splits_status_check: status::text = 'COMPLETED'::text
+  // CHECK lag_feature_splits_total_sessions_check: total_sessions >= 2
+  // CHECK lag_feature_splits_train_ratio_actual_check: train_ratio_actual > 0::double precision AND train_ratio_actual < 1::double precision
+  // CHECK lag_feature_splits_train_ratio_requested_check: train_ratio_requested > 0::double precision AND train_ratio_requested < 1::double precision
+  // PostgreSQL index uq_lag_split_generation_config: {"name": "uq_lag_split_generation_config", "unique": true, "column_names": ["feature_generation_id", "configuration_hash"], "duplicates_constraint": "uq_lag_split_generation_config", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table lag_feature_split_samples {
+  split_id uuid [not null]
+  sample_id bigint [not null]
+  subset varchar(5) [not null]
+
+  indexes {
+    (split_id, sample_id) [pk]
+  }
+
+  Note: 'Bang noi split voi mau hoc, ghi ro TRAIN hoac TEST.'
+  // CHECK lag_feature_split_samples_subset_check: subset::text = ANY (ARRAY['TRAIN'::character varying::text, 'TEST'::character varying::text])
+  // PostgreSQL index ix_lag_split_sample_subset: {"name": "ix_lag_split_sample_subset", "unique": false, "column_names": ["split_id", "subset", "sample_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table lag_feature_forests {
+  id uuid [pk, not null]
+  generation_id uuid [not null]
+  split_strategy varchar(32) [not null]
+  train_samples integer [not null]
+  test_samples integer [not null]
+  trained_through "timestamp with time zone" [not null]
+  hyperparameters jsonb [not null]
+  metrics jsonb [not null]
+  artifact_path text [not null]
+  artifact_sha256 varchar(64) [not null]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  split_id uuid
+  // CHECK ck_lag_forest_split: train_samples > 0 AND test_samples > 0
+  // PostgreSQL index ix_lag_feature_forests_split_id: {"name": "ix_lag_feature_forests_split_id", "unique": false, "column_names": ["split_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+TableGroup Lag_Features_and_Train_Test {
+  lag_feature_generations
+  lag_feature_samples
+  lag_feature_splits
+  lag_feature_split_samples
+  lag_feature_forests
+}
+
+// ========================================================================
+// Model_Training_and_Validation
+// ========================================================================
+
+Table model_training_split_experiment_counters {
+  split_id uuid [pk, not null]
+  last_number integer [not null, default: `0`]
+  // CHECK model_training_split_experiment_counters_last_number_check: last_number >= 0
+}
+
+Table model_training_experiments {
+  id uuid [pk, not null]
+  number bigint [not null, increment]
+  split_id uuid
+  created_by uuid
+  configuration jsonb [not null]
+  evaluation jsonb [not null]
+  status varchar(16) [not null, default: `'PENDING'::character varying`]
+  training_time_sec "double precision"
+  prediction_time_sec "double precision"
+  execution_time_sec "double precision"
+  performance_by_horizon jsonb [not null, default: `'{}'::jsonb`]
+  prediction_rows jsonb [not null, default: `'[]'::jsonb`]
+  library_versions jsonb [not null, default: `'{}'::jsonb`]
+  logs jsonb [not null, default: `'[]'::jsonb`]
+  error varchar(512)
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  dataset_id uuid
+  name varchar(64) [not null]
+  lag_feature_split_id uuid
+  experiment_number integer
+  training_time_ms "double precision"
+  prediction_time_ms "double precision"
+  completed_at "timestamp with time zone"
+  performance_by_model_and_horizon jsonb [not null, default: `'{}'::jsonb`]
+
+  indexes {
+    number [unique, name: 'model_training_experiments_number_key']
+    (lag_feature_split_id, name) [unique, name: 'uq_training_split_experiment_name']
+    (lag_feature_split_id, experiment_number) [unique, name: 'uq_training_split_experiment_number']
+  }
+
+  Note: 'Thi nghiem huan luyen; ket qua Traffic Flow Train/Test hien tai di qua lag_feature_split_id.'
+  // CHECK ck_training_experiment_split_source: split_id IS NOT NULL AND lag_feature_split_id IS NULL OR split_id IS NULL AND lag_feature_split_id IS NOT NULL
+  // CHECK ck_training_status: status::text = ANY (ARRAY['PENDING'::character varying::text, 'QUEUED'::character varying::text, 'RUNNING'::character varying::text, 'COMPLETED'::character varying::text, 'FAILED'::character varying::text])
+  // PostgreSQL index ix_model_training_experiments_lag_split_id: {"name": "ix_model_training_experiments_lag_split_id", "unique": false, "column_names": ["lag_feature_split_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index ix_model_training_experiments_split_id: {"name": "ix_model_training_experiments_split_id", "unique": false, "column_names": ["split_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index model_training_experiments_number_key: {"name": "model_training_experiments_number_key", "unique": true, "column_names": ["number"], "duplicates_constraint": "model_training_experiments_number_key", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index uq_training_split_experiment_name: {"name": "uq_training_split_experiment_name", "unique": true, "column_names": ["lag_feature_split_id", "name"], "duplicates_constraint": "uq_training_split_experiment_name", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index uq_training_split_experiment_number: {"name": "uq_training_split_experiment_number", "unique": true, "column_names": ["lag_feature_split_id", "experiment_number"], "duplicates_constraint": "uq_training_split_experiment_number", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table experiment_trained_models {
+  model_id uuid [pk, not null]
+  experiment_id uuid [not null]
+  horizon integer [not null]
+  model_type varchar(32) [not null, default: `'RANDOM_FOREST'::character varying`]
+  hyperparameters jsonb [not null]
+  training_time_ms "double precision"
+  artifact_reference text
+  lag_feature_forest_id uuid
+  status varchar(16) [not null, default: `'COMPLETED'::character varying`]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+    (experiment_id, horizon) [unique, name: 'uq_experiment_model_horizon']
+  }
+  // CHECK experiment_trained_models_horizon_check: horizon = ANY (ARRAY[1, 3, 5])
+  // CHECK experiment_trained_models_status_check: status::text = ANY (ARRAY['COMPLETED'::character varying::text, 'FAILED'::character varying::text])
+  // PostgreSQL index ix_experiment_trained_model_experiment: {"name": "ix_experiment_trained_model_experiment", "unique": false, "column_names": ["experiment_id", "horizon"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index uq_experiment_model_horizon: {"name": "uq_experiment_model_horizon", "unique": true, "column_names": ["experiment_id", "horizon"], "duplicates_constraint": "uq_experiment_model_horizon", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table model_training_forecast_results {
+  id bigint [pk, not null, increment]
+  experiment_id uuid [not null]
+  model_id uuid
+  dataset_id uuid [not null]
+  session_id uuid [not null]
+  input_timestamp "timestamp with time zone" [not null]
+  forecast_timestamp "timestamp with time zone" [not null]
+  horizon integer [not null]
+  actual_vehicle_count "double precision" [not null]
+  predicted_vehicle_count "double precision" [not null]
+  absolute_error "double precision" [not null]
+  model_type varchar(32) [not null, default: `'RANDOM_FOREST'::character varying`]
+  actual_timestamp "timestamp with time zone" [not null]
+  squared_error "double precision" [not null]
+
+  indexes {
+    (experiment_id, session_id, input_timestamp, horizon, model_type) [unique, name: 'uq_training_forecast_sample_horizon']
+  }
+
+  Note: 'Du bao da luu theo thi nghiem, mo hinh, phien, thoi gian goc va moc +1/+3/+5. Cac ten cot vehicle_count duoc giu nguyen tu schema cu; voi job Traffic Flow, gia tri la xe/phut.'
+  // CHECK ck_training_forecast_model_type: model_type::text = ANY (ARRAY['RANDOM_FOREST'::character varying::text, 'PERSISTENCE'::character varying::text, 'HISTORICAL_AVERAGE'::character varying::text])
+  // CHECK model_training_forecast_results_absolute_error_check: absolute_error >= 0::double precision
+  // CHECK model_training_forecast_results_actual_vehicle_count_check: actual_vehicle_count >= 0::double precision
+  // CHECK model_training_forecast_results_horizon_check: horizon = ANY (ARRAY[1, 3, 5])
+  // CHECK model_training_forecast_results_predicted_vehicle_count_check: predicted_vehicle_count >= 0::double precision
+  // PostgreSQL index ix_training_forecast_experiment_model_horizon: {"name": "ix_training_forecast_experiment_model_horizon", "unique": false, "column_names": ["experiment_id", "model_type", "horizon"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index uq_training_forecast_sample_horizon: {"name": "uq_training_forecast_sample_horizon", "unique": true, "column_names": ["experiment_id", "session_id", "input_timestamp", "horizon", "model_type"], "duplicates_constraint": "uq_training_forecast_sample_horizon", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table validation_studies {
+  id uuid [pk, not null]
+  created_by uuid [not null]
+  feature_generation_id uuid [not null]
+  validation_split_id uuid [not null]
+  final_split_id uuid [not null]
+  status varchar(24) [not null, default: `'READY'::character varying`]
+  protocol jsonb [not null]
+  candidates jsonb [not null]
+  result jsonb
+  created_at "timestamp with time zone" [not null, default: `now()`]
+}
+
+Table model_validation_results {
+  experiment_id uuid [pk, not null]
+  validation_fingerprint varchar(64) [not null]
+  sample_count integer [not null]
+  performance_by_horizon jsonb [not null]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  // CHECK model_validation_results_sample_count_check: sample_count > 0
+}
+
+Table final_models {
+  id uuid [pk, not null]
+  experiment_id uuid [not null]
+  dataset_file_id uuid [not null]
+  split_id uuid [not null]
+  roi_identifier varchar(64) [not null]
+  recording_session_id varchar(255) [not null]
+  artifact_path text [not null]
+  artifact_sha256 varchar(64) [not null]
+  trained_through "timestamp with time zone" [not null]
+  feature_order jsonb [not null]
+  forecast_horizons jsonb [not null]
+  hyperparameters jsonb [not null]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+    experiment_id [unique, name: 'final_models_experiment_id_key']
+  }
+  // CHECK ck_final_model_sha256: artifact_sha256::text ~ '^[0-9a-f]{64}$'::text
+  // PostgreSQL index final_models_experiment_id_key: {"name": "final_models_experiment_id_key", "unique": true, "column_names": ["experiment_id"], "duplicates_constraint": "final_models_experiment_id_key", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table comparison_histories {
+  id uuid [pk, not null]
+  group_id uuid [not null]
+  created_by uuid [not null]
+  mode varchar(16) [not null]
+  experiment_ids jsonb [not null]
+  result jsonb [not null]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  // CHECK comparison_histories_mode_check: mode::text = ANY (ARRAY['compare'::character varying, 'overall'::character varying]::text[])
+  // PostgreSQL index ix_comparison_history_owner_batch_created: {"name": "ix_comparison_history_owner_batch_created", "unique": false, "column_names": ["created_by", "group_id", "created_at"], "column_sorting": {"created_at": ["desc"]}, "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+TableGroup Model_Training_and_Validation {
+  model_training_split_experiment_counters
+  model_training_experiments
+  experiment_trained_models
+  model_training_forecast_results
+  validation_studies
+  model_validation_results
+  final_models
+  comparison_histories
+}
+
+// ========================================================================
+// Manual_Forecasts
+// ========================================================================
+
+Table prediction_runs {
+  id uuid [pk, not null]
+  experiment_id uuid [not null]
+  created_by uuid
+  request_fingerprint varchar(64) [not null]
+  status varchar(16) [not null]
+  requested_horizons jsonb [not null]
+  session_count integer [not null]
+  session_snapshots jsonb [not null]
+  session_errors jsonb [not null]
+  model_artifacts jsonb [not null]
+  prediction_time_ms "double precision" [not null]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+    request_fingerprint [unique, name: 'prediction_runs_request_fingerprint_key']
+  }
+
+  Note: 'Lan du bao thu cong tu mo hinh da huan luyen.'
+  // CHECK prediction_runs_status_check: status::text = ANY (ARRAY['COMPLETED'::character varying::text, 'PARTIAL'::character varying::text])
+  // PostgreSQL index ix_prediction_run_experiment_created: {"name": "ix_prediction_run_experiment_created", "unique": false, "column_names": ["experiment_id", "created_at"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index prediction_runs_request_fingerprint_key: {"name": "prediction_runs_request_fingerprint_key", "unique": true, "column_names": ["request_fingerprint"], "duplicates_constraint": "prediction_runs_request_fingerprint_key", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table prediction_results {
+  id uuid [pk, not null]
+  prediction_run_id uuid [not null]
+  experiment_id uuid [not null]
+  model_id uuid [not null]
+  dataset_id uuid [not null]
+  dataset_file_id uuid [not null]
+  session_id uuid [not null]
+  horizon integer [not null]
+  forecast_origin_time "timestamp with time zone" [not null]
+  forecast_timestamp "timestamp with time zone" [not null]
+  predicted_vehicle_count "double precision" [not null]
+  actual_vehicle_count "double precision"
+  lag_features jsonb [not null]
+  artifact_sha256 varchar(64) [not null]
+  prediction_time_ms "double precision" [not null]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+    (prediction_run_id, session_id, horizon) [unique, name: 'uq_prediction_run_session_horizon']
+  }
+
+  Note: 'Ket qua tung moc thoi gian cua lan du bao thu cong.'
+  // CHECK prediction_results_horizon_check: horizon = ANY (ARRAY[1, 3, 5])
+  // CHECK prediction_results_predicted_vehicle_count_check: predicted_vehicle_count >= 0::double precision
+  // PostgreSQL index ix_prediction_result_session: {"name": "ix_prediction_result_session", "unique": false, "column_names": ["session_id", "forecast_timestamp"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index ix_prediction_results_prediction_run_id: {"name": "ix_prediction_results_prediction_run_id", "unique": false, "column_names": ["prediction_run_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index uq_prediction_run_session_horizon: {"name": "uq_prediction_run_session_horizon", "unique": true, "column_names": ["prediction_run_id", "session_id", "horizon"], "duplicates_constraint": "uq_prediction_run_session_horizon", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+TableGroup Manual_Forecasts {
+  prediction_runs
+  prediction_results
+}
+
+// ========================================================================
+// Result_Sharing
+// ========================================================================
+
+Table shared_reports {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  title varchar(255) [not null]
+  description text
+  created_by uuid [not null]
+  visibility varchar(32) [not null, default: `'BUSINESS_USER'::character varying`]
+  status varchar(16) [not null, default: `'DRAFT'::character varying`]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  updated_at "timestamp with time zone" [not null, default: `now()`]
+  published_at "timestamp with time zone"
+  revoked_at "timestamp with time zone"
+  // CHECK ck_shared_report_status: status::text = ANY (ARRAY['DRAFT'::character varying::text, 'PUBLISHED'::character varying::text, 'REVOKED'::character varying::text])
+  // CHECK ck_shared_report_visibility: visibility::text = 'BUSINESS_USER'::text
+  // PostgreSQL index ix_shared_reports_created_by: {"name": "ix_shared_reports_created_by", "unique": false, "column_names": ["created_by"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index ix_shared_reports_status: {"name": "ix_shared_reports_status", "unique": false, "column_names": ["status"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table shared_report_items {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  share_id uuid [not null]
+  resource_type varchar(32) [not null]
+  resource_id uuid [not null]
+  resource_file_id uuid
+  visible_sections jsonb [not null, default: `'[]'::jsonb`]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  updated_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+    (share_id, resource_type, resource_id) [unique, name: 'uq_share_item_resource']
+  }
+
+  Note: 'resource_id la tham chieu da hinh theo resource_type. Khong ve FK gia dinh vi database khong khai bao FK cho resource_id.'
+  // CHECK ck_share_item_resource_type: resource_type::text = ANY (ARRAY['DATASET'::character varying::text, 'TRAIN_TEST'::character varying::text, 'EXPERIMENT'::character varying::text, 'PREDICTION'::character varying::text])
+  // CHECK ck_share_item_sections_array: jsonb_typeof(visible_sections) = 'array'::text
+  // PostgreSQL index ix_shared_report_items_share_id: {"name": "ix_shared_report_items_share_id", "unique": false, "column_names": ["share_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index uq_share_item_resource: {"name": "uq_share_item_resource", "unique": true, "column_names": ["share_id", "resource_type", "resource_id"], "duplicates_constraint": "uq_share_item_resource", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table shared_report_recipients {
+  share_id uuid [not null]
+  user_id uuid [not null]
+
+  indexes {
+    (share_id, user_id) [pk]
+  }
+
+  Note: 'Bang noi nhieu-nhieu giua bao cao chia se va nguoi nhan.'
+  // PostgreSQL index ix_shared_report_recipients_user_id: {"name": "ix_shared_report_recipients_user_id", "unique": false, "column_names": ["user_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+TableGroup Result_Sharing {
+  shared_reports
+  shared_report_items
+  shared_report_recipients
+}
+
+// ========================================================================
+// Original_Experiment_Storage
+// ========================================================================
+
+Table model_training_splits {
+  id uuid [pk, not null]
+  dataset_file_id uuid [not null]
+  fingerprint varchar(64) [not null]
+  payload jsonb [not null]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+    fingerprint [unique, name: 'model_training_splits_fingerprint_key']
+  }
+
+  Note: 'Bang split cua luong huan luyen ban dau, van ton tai trong database.'
+  // PostgreSQL index ix_model_training_splits_dataset_version_id: {"name": "ix_model_training_splits_dataset_version_id", "unique": false, "column_names": ["dataset_file_id"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index model_training_splits_fingerprint_key: {"name": "model_training_splits_fingerprint_key", "unique": true, "column_names": ["fingerprint"], "duplicates_constraint": "model_training_splits_fingerprint_key", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table experiments {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  name varchar(128) [not null]
+  description text
+  dataset_file_id uuid [not null]
+  model_type varchar(32) [not null]
+  target_variable varchar(32) [not null, default: `'traffic_flow'::character varying`]
+  temporal_aggregation_sec integer [not null, default: `60`]
+  forecast_horizon_minutes integer [not null, default: `1`]
+  train_split_ratio numeric(3,2) [not null, default: `0.70`]
+  split_strategy varchar(32) [not null, default: `'CHRONOLOGICAL'::character varying`]
+  run_config jsonb
+  random_seed integer [not null, default: `42`]
+  status varchar(32) [not null, default: `'DRAFT'::character varying`]
+  execution_time_sec numeric(8,2)
+  created_by uuid
+  created_at "timestamp with time zone" [default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (id, forecast_horizon_minutes) [unique, name: 'uq_experiment_horizon']
+  }
+
+  Note: 'Bang thi nghiem ban dau; tach biet voi model_training_experiments.'
+  // CHECK ck_experiment_horizon: forecast_horizon_minutes = ANY (ARRAY[1, 3, 5])
+  // CHECK ck_experiment_interval: temporal_aggregation_sec = 60
+  // CHECK ck_experiment_model: model_type::text = ANY (ARRAY['RANDOM_FOREST'::character varying::text, 'PERSISTENCE'::character varying::text, 'HISTORICAL_AVERAGE'::character varying::text])
+  // CHECK ck_experiment_split: train_split_ratio = 0.70
+  // CHECK ck_experiment_strategy: split_strategy::text = 'CHRONOLOGICAL'::text
+  // CHECK ck_experiment_target: target_variable::text = 'traffic_flow'::text
+  // CHECK experiments_name_check: length(TRIM(BOTH FROM name)) >= 2
+  // PostgreSQL index idx_experiments_model: {"name": "idx_experiments_model", "unique": false, "column_names": ["model_type"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index idx_experiments_status: {"name": "idx_experiments_status", "unique": false, "column_names": ["status"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index uq_experiment_horizon: {"name": "uq_experiment_horizon", "unique": true, "column_names": ["id", "forecast_horizon_minutes"], "duplicates_constraint": "uq_experiment_horizon", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table forecast_results {
+  id bigint [pk, not null, default: `nextval('"public".forecast_results_id_seq'::regclass)`]
+  experiment_id uuid
+  timestamp "timestamp with time zone" [not null]
+  horizon_minutes integer [not null]
+  predicted_value numeric(10,2) [not null]
+  actual_value numeric(10,2)
+  model_id uuid
+  last_observed_time "timestamp with time zone"
+
+  indexes {
+    (experiment_id, timestamp) [unique, name: 'uq_forecast_target']
+  }
+
+  Note: 'Ket qua du bao cua bang experiments ban dau.'
+  // CHECK ck_forecast_horizon: horizon_minutes = ANY (ARRAY[1, 3, 5])
+  // CHECK ck_forecast_source: experiment_id IS NOT NULL AND model_id IS NULL OR experiment_id IS NULL AND model_id IS NOT NULL AND last_observed_time IS NOT NULL
+  // PostgreSQL index idx_forecast_exp_time: {"name": "idx_forecast_exp_time", "unique": false, "column_names": ["experiment_id", "timestamp"], "include_columns": [], "dialect_options": {"postgresql_include": []}}
+  // PostgreSQL index uq_forecast_final_origin_horizon: {"name": "uq_forecast_final_origin_horizon", "unique": true, "column_names": ["model_id", "last_observed_time", "horizon_minutes"], "include_columns": [], "dialect_options": {"postgresql_where": "(model_id IS NOT NULL)", "postgresql_include": []}}
+  // PostgreSQL index uq_forecast_target: {"name": "uq_forecast_target", "unique": true, "column_names": ["experiment_id", "timestamp"], "duplicates_constraint": "uq_forecast_target", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+Table evaluation_metrics {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  experiment_id uuid [not null]
+  mae numeric(10,4) [not null]
+  rmse numeric(10,4) [not null]
+  evaluated_at "timestamp with time zone" [default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    experiment_id [unique, name: 'evaluation_metrics_experiment_id_key']
+  }
+
+  Note: 'Chi so danh gia cua bang experiments ban dau.'
+  // CHECK ck_metric_mae: mae >= 0::numeric AND mae < 'Infinity'::numeric
+  // CHECK ck_metric_rmse: rmse >= 0::numeric AND rmse < 'Infinity'::numeric
+  // PostgreSQL index evaluation_metrics_experiment_id_key: {"name": "evaluation_metrics_experiment_id_key", "unique": true, "column_names": ["experiment_id"], "duplicates_constraint": "evaluation_metrics_experiment_id_key", "include_columns": [], "dialect_options": {"postgresql_include": []}}
+}
+
+TableGroup Original_Experiment_Storage {
+  model_training_splits
+  experiments
+  forecast_results
+  evaluation_metrics
+}
+
+// Declared foreign keys only. Polymorphic IDs and JSON references are not invented.
+
+Ref: users.role_id > roles.id [update: cascade]
+Ref: browser_sessions.user_id > users.id [delete: cascade]
+Ref: audit_logs.user_id > users.id [delete: set null]
+Ref: dataset_access_grants.dataset_id > datasets.id [delete: cascade]
+Ref: dataset_access_grants.granted_by > users.id [delete: set null]
+Ref: dataset_access_grants.user_id > users.id [delete: cascade]
+Ref: datasets.created_by > users.id [delete: set null]
+Ref: datasets.group_id > dataset_groups.id [delete: set null]
+Ref: dataset_files.approved_by > users.id [delete: set null]
+Ref: datasets.id - dataset_files.dataset_id [delete: cascade]
+Ref: dataset_files.submitted_by > users.id [delete: set null]
+Ref: recording_sessions.dataset_id > datasets.id [delete: cascade]
+Ref: dataset_file_sessions.file_id > dataset_files.id [delete: cascade]
+Ref: dataset_file_sessions.session_id > recording_sessions.id [delete: cascade]
+Ref: dataset_upload_jobs.created_by > users.id [delete: set null]
+Ref: dataset_group_processing_jobs.created_by > users.id [delete: set null]
+Ref: dataset_group_processing_jobs.group_id > dataset_groups.id [delete: cascade]
+Ref: dataset_column_mappings.dataset_file_id > dataset_files.id [delete: cascade]
+Ref: dataset_column_mappings.dataset_id > datasets.id [delete: cascade]
+Ref: dataset_column_mappings.updated_by > users.id [delete: set null]
+Ref: data_cleaning_histories.dataset_file_id > dataset_files.id [delete: cascade]
+Ref: data_cleaning_histories.executed_by > users.id [delete: set null]
+Ref: data_quality_checks.dataset_file_id > dataset_files.id [delete: cascade]
+Ref: data_quality_checks.dataset_id > datasets.id [delete: cascade]
+Ref: data_quality_checks.recording_session_id > recording_sessions.id [delete: set null]
+Ref: data_quality_checks.started_by > users.id [delete: set null]
+Ref: data_quality_issues.check_id > data_quality_checks.id [delete: cascade]
+Ref: data_quality_issues.recording_session_id > recording_sessions.id [delete: set null]
+Ref: traffic_aggregation_jobs.dataset_file_id > dataset_files.id [delete: cascade]
+Ref: traffic_aggregation_jobs.dataset_id > datasets.id [delete: cascade]
+Ref: traffic_aggregation_session_results.aggregation_id > traffic_aggregation_jobs.id [delete: cascade]
+Ref: traffic_aggregation_session_results.session_id > recording_sessions.id [delete: cascade]
+Ref: traffic_time_series.aggregation_id > traffic_aggregation_jobs.id [delete: cascade]
+Ref: traffic_time_series.dataset_file_id > dataset_files.id [delete: cascade]
+Ref: lag_feature_generations.aggregation_id > traffic_aggregation_jobs.id
+Ref: lag_feature_samples.aggregation_id > traffic_aggregation_jobs.id
+Ref: lag_feature_samples.dataset_id > datasets.id
+Ref: lag_feature_samples.generation_id > lag_feature_generations.id [delete: cascade]
+Ref: lag_feature_samples.session_id > recording_sessions.id
+Ref: lag_feature_splits.feature_generation_id > lag_feature_generations.id
+Ref: lag_feature_split_samples.sample_id > lag_feature_samples.id [delete: cascade]
+Ref: lag_feature_split_samples.split_id > lag_feature_splits.id [delete: cascade]
+Ref: lag_feature_forests.generation_id > lag_feature_generations.id
+Ref: lag_feature_forests.split_id > lag_feature_splits.id
+Ref: lag_feature_splits.id - model_training_split_experiment_counters.split_id [delete: cascade]
+Ref: model_training_experiments.created_by > users.id [delete: set null]
+Ref: model_training_experiments.dataset_id > datasets.id
+Ref: model_training_experiments.lag_feature_split_id > lag_feature_splits.id
+Ref: model_training_experiments.split_id > model_training_splits.id
+Ref: experiment_trained_models.experiment_id > model_training_experiments.id [delete: cascade]
+Ref: experiment_trained_models.lag_feature_forest_id > lag_feature_forests.id
+Ref: model_training_forecast_results.dataset_id > datasets.id
+Ref: model_training_forecast_results.experiment_id > model_training_experiments.id [delete: cascade]
+Ref: model_training_forecast_results.model_id > experiment_trained_models.model_id [delete: cascade]
+Ref: model_training_forecast_results.session_id > recording_sessions.id
+Ref: validation_studies.created_by > users.id
+Ref: validation_studies.feature_generation_id > lag_feature_generations.id [delete: cascade]
+Ref: validation_studies.final_split_id > lag_feature_splits.id [delete: cascade]
+Ref: validation_studies.validation_split_id > lag_feature_splits.id [delete: cascade]
+Ref: model_training_experiments.id - model_validation_results.experiment_id
+Ref: final_models.dataset_file_id > dataset_files.id
+Ref: model_training_experiments.id - final_models.experiment_id
+Ref: final_models.split_id > model_training_splits.id
+Ref: comparison_histories.created_by > users.id [delete: cascade]
+Ref: comparison_histories.group_id > dataset_groups.id [delete: cascade]
+Ref: prediction_runs.created_by > users.id [delete: set null]
+Ref: prediction_runs.experiment_id > model_training_experiments.id
+Ref: prediction_results.dataset_file_id > dataset_files.id
+Ref: prediction_results.dataset_id > datasets.id
+Ref: prediction_results.experiment_id > model_training_experiments.id
+Ref: prediction_results.model_id > experiment_trained_models.model_id
+Ref: prediction_results.prediction_run_id > prediction_runs.id [delete: cascade]
+Ref: prediction_results.session_id > recording_sessions.id
+Ref: shared_reports.created_by > users.id [delete: restrict]
+Ref: shared_report_items.resource_file_id > dataset_files.id [delete: restrict]
+Ref: shared_report_items.share_id > shared_reports.id [delete: cascade]
+Ref: shared_report_recipients.share_id > shared_reports.id [delete: cascade]
+Ref: shared_report_recipients.user_id > users.id [delete: cascade]
+Ref: model_training_splits.dataset_file_id > dataset_files.id
+Ref: experiments.created_by > users.id [delete: set null]
+Ref: experiments.dataset_file_id > dataset_files.id [delete: restrict]
+Ref: forecast_results.experiment_id > experiments.id [delete: cascade]
+Ref: forecast_results.(experiment_id, horizon_minutes) > experiments.(id, forecast_horizon_minutes) [delete: cascade]
+Ref: forecast_results.model_id > final_models.id
+Ref: experiments.id - evaluation_metrics.experiment_id [delete: cascade]

@@ -423,10 +423,8 @@ def compare_results(
             "prediction_time_ms": getattr(result, "prediction_time_ms", None),
             "performance": performance,
         })
-    batch_ids = {getattr(result, "batch_id", None) for result in results}
-    batch_ids.discard(None)
     return {
-        "batch_id": next(iter(batch_ids)) if len(batch_ids) == 1 else None,
+        "batch_id": None,  # Preserve the legacy response contract; no experiment batch is stored.
         "forecast_horizons": list(forecast_horizons),
         "experiments": experiments,
     }

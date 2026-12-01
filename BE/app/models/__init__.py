@@ -22,7 +22,6 @@ from app.models.lag_feature import (
     LagFeatureSplitSample,
 )
 from app.models.model_training import (
-    ExperimentBatch,
     ExperimentTrainedModel,
     FinalModel,
     ModelTrainingExperiment,
@@ -55,7 +54,6 @@ __all__ = [
     "DatasetUploadJob",
     "EvaluationMetric",
     "Experiment",
-    "ExperimentBatch",
     "ExperimentTrainedModel",
     "FinalModel",
     "ForecastResult",
