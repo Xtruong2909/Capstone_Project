@@ -2932,6 +2932,7 @@
 .sci-experiment-detail summary { cursor: pointer; font-weight: 700; }
 .sci-experiment-detail pre { overflow-x: auto; margin: 0.7rem 0 0; font-size: 0.77rem; }
 .sci-experiment-results-section { display: grid; gap: 1rem; min-width: 0; }
+.sci-session-metrics-section { margin-top: 1.5rem; }
 .sci-experiment-result-block { display: grid; gap: 1rem; min-width: 0; }
 .sci-experiment-result-block > h3 { margin: 0; }
 .sci-experiment-results-section__heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; }

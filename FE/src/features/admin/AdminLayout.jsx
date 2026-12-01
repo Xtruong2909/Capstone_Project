@@ -7,6 +7,8 @@ import {
   ScrollText,
   LogOut,
   Shield,
+  ChartColumn,
+  Clock3,
 } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { useLogout } from '../../hooks/useLogout'
@@ -22,6 +24,8 @@ const ROUTE_META = {
   '/admin/datasets': { title: 'Dataset Approval Queue' },
   '/admin/datasets-available': { title: 'Available Datasets' },
   '/admin/audit-logs': { title: 'Immutable Audit Ledger' },
+  '/admin/experiment-statistics': { title: 'Experiment Statistics' },
+  '/admin/forecast-origins': { title: 'Forecast Time Analysis' },
 }
 
 export default function AdminLayout() {
@@ -90,6 +94,29 @@ export default function AdminLayout() {
             </NavLink>
           </div>
 
+          <div className="adm-nav-group">
+            <span className="adm-nav-group__label">{t('Research')}</span>
+            <NavLink
+              to="/admin/experiment-statistics"
+              onMouseEnter={() => prefetchPage('/admin/experiment-statistics')}
+              onFocus={() => prefetchPage('/admin/experiment-statistics')}
+              title={t('Experiment Statistics')}
+              className={({ isActive }) => `adm-nav-link ${isActive ? 'active' : ''}`}
+            >
+              <ChartColumn size={18} style={{ flexShrink: 0 }} />
+              <span className="adm-nav-link__text">{t('Experiment Statistics')}</span>
+            </NavLink>
+            <NavLink
+              to="/admin/forecast-origins"
+              onMouseEnter={() => prefetchPage('/admin/forecast-origins')}
+              onFocus={() => prefetchPage('/admin/forecast-origins')}
+              title={t('Forecast Time Analysis')}
+              className={({ isActive }) => `adm-nav-link ${isActive ? 'active' : ''}`}
+            >
+              <Clock3 size={18} style={{ flexShrink: 0 }} />
+              <span className="adm-nav-link__text">{t('Forecast Time Analysis')}</span>
+            </NavLink>
+          </div>
           <div className="adm-nav-group">
             <span className="adm-nav-group__label">{t('Compliance')}</span>
             <NavLink

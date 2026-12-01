@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { formatAthensRecordingDateTime, formatTrafficFlow } from '../utils/formatters'
 import { sortRecordingSessions } from '../utils/sortRecordingSessions'
 import ValidationSessionMetricsTable from './ValidationSessionMetricsTable'
+import { usePredictionSessionMetrics } from '../../../hooks/usePredictionSessionMetrics'
 
 const formatMetric = (value) => value == null ? '—' : Number(value).toFixed(2)
 const MODEL_DISPLAY_ORDER = new Map([
@@ -70,7 +71,7 @@ export function ModelSummaryTable({ summaries }) {
   </section>
 }
 
-export function PredictionDetailsTable({ rows, sessionsById, subsetLabel = 'Test', showSessionSummary = false }) {
+export function PredictionDetailsTable({ rows, sessionsById, subsetLabel = 'Test', showSessionSummary = false, showSessionMetrics = false }) {
   const [selectedSessionId, setSelectedSessionId] = useState('')
   const [model, setModel] = useState('all')
   const [horizon, setHorizon] = useState('all')
@@ -101,6 +102,7 @@ export function PredictionDetailsTable({ rows, sessionsById, subsetLabel = 'Test
       || predictionHorizon(left) - predictionHorizon(right)
       || predictionModelOrder(left) - predictionModelOrder(right)),
   [sessionRows, model, horizon])
+  const sessionMetrics = usePredictionSessionMetrics(visibleRows)
 
   return <section className="sci-experiment-results-section">
     <div className="sci-experiment-results-section__heading">
@@ -135,6 +137,15 @@ export function PredictionDetailsTable({ rows, sessionsById, subsetLabel = 'Test
       <td>{formatTrafficFlow(row.actual_traffic_flow)}</td>
       <td>{formatTrafficFlow(row.predicted_traffic_flow)}</td>
     </tr>})}</tbody></table></div> : !sessionRows.length && <p>Chưa có dự đoán trên tập {subsetLabel}.</p>}
+    {showSessionMetrics && <section className="sci-experiment-results-section sci-session-metrics-section">
+      <h3>MAE và RMSE theo phiên ghi hình</h3>
+      <div className="sci-experiment-metric-guide">
+        <span><b>Phiên</b> {sessionsById[sessionId]?.original_filename || 'Phiên ghi hình đang chọn'}</span>
+        <span><b>MAE</b> Sai số tuyệt đối trung bình</span>
+        <span><b>RMSE</b> Căn bậc hai của sai số bình phương trung bình</span>
+      </div>
+      <MetricsTable metrics={sessionMetrics} />
+    </section>}
     {showSessionSummary && <ValidationSessionMetricsTable predictions={sessionRows} sessionsById={sessionsById} sessionId={sessionId} />}
   </section>
 }

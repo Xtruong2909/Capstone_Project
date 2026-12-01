@@ -1,0 +1,6 @@
+.origin-page .exp-stat-filter-grid { grid-template-columns: minmax(110px, .7fr) minmax(180px, 1fr) minmax(240px, 1.4fr) minmax(185px, 1fr); }
+.origin-page select:disabled { cursor: default; color: #8898ac; background: #f2f5f9; }
+.origin-table { min-width: 850px; }
+.origin-chart { height: 310px; padding: 20px 15px 10px; font-size: 12px; color: #7689a1; }
+@media (max-width: 1200px) { .origin-page .exp-stat-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .origin-page .exp-stat-filter-grid { grid-template-columns: 1fr; } .origin-chart { height: 250px; padding-inline: 0; } }

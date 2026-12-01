@@ -13,6 +13,8 @@ import AdminUsersPage from './features/admin/pages/AdminUsersPage'
 import AdminDatasetsPage from './features/admin/pages/AdminDatasetsPage'
 import AdminAvailableDatasetsPage from './features/admin/pages/AdminAvailableDatasetsPage'
 import AdminAuditLogsPage from './features/admin/pages/AdminAuditLogsPage'
+import AdminExperimentStatisticsPage from './features/admin/pages/AdminExperimentStatisticsPage'
+import AdminForecastOriginsPage from './features/admin/pages/AdminForecastOriginsPage'
 
 // Data Engineer features
 import EngineerLayout from './features/engineer/EngineerLayout'
@@ -65,6 +67,8 @@ export default function App() {
           <Route path="datasets" element={<AdminDatasetsPage />} />
           <Route path="datasets-available" element={<AdminAvailableDatasetsPage />} />
           <Route path="audit-logs" element={<AdminAuditLogsPage />} />
+          <Route path="experiment-statistics" element={<AdminExperimentStatisticsPage />} />
+          <Route path="forecast-origins" element={<AdminForecastOriginsPage />} />
         </Route>
       </Route>
 

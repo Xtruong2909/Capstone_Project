@@ -1,5 +1,8 @@
 const translations = {
   vi: {
+    'Experiment Statistics': 'Thống kê thí nghiệm',
+    'Forecast Time Analysis': 'Phân tích theo thời gian',
+    'Research': 'Nghiên cứu',
     'Batch upload continues in the background.': 'Batch vẫn đang được tải lên khi bạn xem mục khác.',
     'View upload progress': 'Xem tiến độ tải lên',
     'Delete batch': 'Xóa batch',

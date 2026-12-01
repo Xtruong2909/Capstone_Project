@@ -102,13 +102,13 @@ export default function ScientistExperimentsPage() {
         <div className="sci-experiment-detail__summary"><span>Train <b>{activeDetail.train_samples ?? '—'} mẫu</b></span><span>Test <b>{activeDetail.test_samples ?? '—'} mẫu</b></span><span>Mốc dự báo <b>+1, +3, +5 phút</b></span></div>
         {activeDetail.error && <p role="alert" className="sci-state--error">{activeDetail.error}</p>}
         <PredictionDetailsTable rows={activeDetail.result_tables?.prediction_details?.length
-          ? activeDetail.result_tables.prediction_details : activeDetail.prediction_rows || []} sessionsById={sessionsById} />
+          ? activeDetail.result_tables.prediction_details : activeDetail.prediction_rows || []} sessionsById={sessionsById} showSessionMetrics />
         <section className="sci-experiment-result-block">
           <h3>Đánh giá theo mô hình và mốc dự báo</h3>
           <div className="sci-experiment-metric-guide">
             <span><b>MAE</b> Sai số tuyệt đối trung bình</span>
             <span><b>RMSE</b> Căn bậc hai của sai số bình phương trung bình</span>
-            <small>Hai chỉ số càng thấp thì dự báo càng sát thực tế. MAE và RMSE trong bảng chi tiết được tính theo từng mô hình và mốc của session.</small>
+            <small>Hai chỉ số càng thấp thì dự báo càng sát thực tế. Bảng này đánh giá toàn bộ tập Test; bảng phía trên đánh giá riêng phiên đang chọn.</small>
           </div>
           <MetricsTable metrics={activeDetail.performance_by_model_and_horizon} />
         </section>
