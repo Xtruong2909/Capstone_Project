@@ -46,7 +46,7 @@ export default function AdminExperimentStatisticsPage() {
           <option value="">{label('Tất cả batch', 'All batches')}</option>{state.groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
         </Filter>
         <Filter title={label('Thí nghiệm', 'Experiment')} value={filters.experiment_id} onChange={(value) => updateFilter('experiment_id', value)}>
-          <option value="">{label('Mới nhất mỗi batch', 'Latest per batch')}</option>{state.experiments.map((row) => <option key={row.experiment_id} value={row.experiment_id}>{row.group_name} · {row.experiment_name} · {new Date(row.created_at).toLocaleDateString(language === 'vi' ? 'vi-VN' : 'en-US')}</option>)}
+          <option value="">{label('Sai số thấp nhất mỗi batch', 'Lowest error per batch')}</option>{state.experiments.map((row) => <option key={row.experiment_id} value={row.experiment_id}>{row.group_name} · {row.experiment_name} · {new Date(row.created_at).toLocaleDateString(language === 'vi' ? 'vi-VN' : 'en-US')}</option>)}
         </Filter>
         <Filter title={label('Mô hình', 'Model')} value={filters.model_type} onChange={(value) => updateFilter('model_type', value)}>
           <option value="">{label('Cả ba mô hình', 'All three models')}</option><option value="RANDOM_FOREST">Random Forest</option><option value="PERSISTENCE">Persistence</option><option value="HISTORICAL_AVERAGE">Historical Average</option>
@@ -56,6 +56,7 @@ export default function AdminExperimentStatisticsPage() {
         </Filter>
       </div>
       <p className="exp-stat-filter-note"><span />{label('Kết quả Test của thí nghiệm Traffic Flow Train/Test đã hoàn thành.', 'Test results from completed manual Traffic Flow Train/Test experiments.')}</p>
+      {!filters.experiment_id && <p className="exp-stat-filter-note">{label('Mỗi batch chọn một thí nghiệm có RMSE trung bình Random Forest tại +1, +3, +5 phút thấp nhất; nếu bằng nhau xét MAE, sau đó thời gian mới nhất. Bộ lọc hiển thị không thay đổi thí nghiệm được chọn.', 'Each batch uses one experiment with the lowest mean Random Forest RMSE at +1, +3 and +5 minutes; ties use MAE, then the newest run. Display filters do not change this selection.')}</p>}
     </section>
     {data && <>
       <section className="adm-panel exp-stat-summary" aria-busy={busy}>

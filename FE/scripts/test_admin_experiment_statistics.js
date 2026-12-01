@@ -41,7 +41,7 @@ function render() {
 }
 
 let view = render()
-assert.deepEqual(filters, {}) // server chooses newest completed run per batch
+assert.deepEqual(filters, {}) // server chooses the lowest-error completed run per batch
 assert.equal(view.groups.length, 2)
 view.updateFilter('group_id', 'b1')
 view = render()

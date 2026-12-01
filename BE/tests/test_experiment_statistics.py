@@ -53,15 +53,49 @@ def test_batch_metrics_use_prediction_counts_and_summary_weights_batches_equally
     assert result.session_count == 3
 
 
-def test_latest_completed_run_per_batch_is_selected_without_counting_older_runs(monkeypatch):
+def test_lower_error_older_run_is_selected_and_explicit_selection_is_preserved(monkeypatch):
     newest = experiment(days=1)
     older = experiment(group_id=newest['group_id'])
-    setup_repository(monkeypatch, [newest, older], [errors(newest), errors(older, absolute=99, squared=9801)])
+    rows = [errors(run, horizon=horizon, absolute=score, squared=score**2)
+        for run, score in [(newest, 9), (older, 2)] for horizon in [1, 3, 5]]
+    setup_repository(monkeypatch, [newest, older], rows)
     result = service.get_experiment_statistics(None)
-    assert result.selected_experiment_ids == [newest['experiment_id']]
+    assert result.selected_experiment_ids == [older['experiment_id']]
     assert result.summary[0].mae == 2
-    explicit = service.get_experiment_statistics(None, experiment_id=older['experiment_id'])
-    assert explicit.summary[0].mae == 99
+    assert result.selection_policy == 'best_rf_mean_rmse_then_mae'
+    explicit = service.get_experiment_statistics(None, experiment_id=newest['experiment_id'])
+    assert explicit.summary[0].mae == 9
+    assert explicit.selection_policy == 'explicit'
+
+
+def test_selection_uses_all_rf_horizons_before_display_filters(monkeypatch):
+    newest = experiment(days=1)
+    older = experiment(group_id=newest['group_id'])
+    rows = [errors(run, horizon=horizon, absolute=score, squared=score**2)
+        for run, scores in [(newest, [1, 10, 10]), (older, [4, 4, 4])]
+        for horizon, score in zip([1, 3, 5], scores)]
+    rows.extend(errors(run, model='PERSISTENCE', horizon=1, absolute=score, squared=score**2)
+        for run, score in [(newest, 1), (older, 20)])
+    setup_repository(monkeypatch, [newest, older], rows)
+    result = service.get_experiment_statistics(None, model_type='PERSISTENCE', horizon=1)
+    assert result.selected_experiment_ids == [older['experiment_id']]
+    assert result.summary[0].mae == 20
+    assert {row.experiment_id for row in result.batches} == {older['experiment_id']}
+
+
+def test_selection_ties_use_mae_then_newest_and_ignore_incomplete_candidates(monkeypatch):
+    newest = experiment(days=2)
+    older = experiment(group_id=newest['group_id'], days=1)
+    incomplete = experiment(group_id=newest['group_id'], days=3)
+    rows = [errors(run, horizon=horizon, absolute=mae, squared=16)
+        for run, mae in [(newest, 3), (older, 2)] for horizon in [1, 3, 5]]
+    rows.append(errors(incomplete, absolute=0, squared=0))
+    setup_repository(monkeypatch, [incomplete, newest, older], rows)
+    assert service.get_experiment_statistics(None).selected_experiment_ids == [older['experiment_id']]
+    for row in rows:
+        if row['experiment_id'] == newest['experiment_id']:
+            row['absolute_error_sum'] = 2
+    assert service.get_experiment_statistics(None).selected_experiment_ids == [newest['experiment_id']]
 
 
 def test_filters_pagination_and_summary_are_based_on_all_matching_rows(monkeypatch):
