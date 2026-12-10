@@ -29,11 +29,6 @@ export default function AdminExperimentStatisticsPage() {
       </div>
       <button type="button" className="adm-btn adm-btn--primary" disabled={busy} onClick={resource.reload}><RefreshCw size={16} className={busy ? 'animate-spin' : ''} />{label('Làm mới', 'Refresh')}</button>
     </section>
-    <aside className="exp-stat-source-note">
-      <strong>{label('Test cuối của các Validation Study được chỉ định', 'Final Test of designated Validation Studies')}</strong>
-      <p>{label('Cấu hình được chọn bằng Validation, sau đó huấn luyện lại trên Train + Validation. Danh sách study cố định theo bảng Validation RP5; không tự chọn lại bằng điểm Test.', 'Configurations were selected on Validation and refitted on Train + Validation. Studies are fixed to the RP5 Validation table; final Test scores do not reselect them.')}</p>
-      <p>{label('Dữ liệu Test đã được xem trong các thí nghiệm trước: kết quả mang tính mô tả, chưa phải kiểm chứng độc lập trên dữ liệu mới. Thiếu kết quả được chỉ định sẽ báo lỗi, không thay bằng run khác.', 'Test data were inspected in earlier experiments: these results are descriptive, not independent confirmation on new data. Missing designated results produce an error, not a replacement run.')}</p>
-    </aside>
     {resource.error && <div className="exp-stat-error" role="alert">{resource.error} <button type="button" className="adm-btn adm-btn--ghost" onClick={resource.reload}>{label('Thử lại', 'Retry')}</button></div>}
     {busy && data && <p className="exp-stat-footnote" role="status">{label('Đang cập nhật kết quả theo bộ lọc…', 'Updating results for the selected filters…')}</p>}
     <div className="exp-stat-cards">
