@@ -13,18 +13,15 @@ const data = {
 }
 let resource = { data, items: data.items, total: 1, page: 1, pageSize: 20, setPage: () => {} }
 let filters
-let enabled
-let researchEnabled
+let loader
 let cursor = 0
 let dirty = false
 const slots = []
 const context = vm.createContext({
-  adminService: { getExperimentStatistics() {} },
   researchStatisticsService: { getCohort() {} },
-  filterResearchStatistics: (cohort) => cohort,
+  filterResearchStatistics: (cohort, selected) => { filters = JSON.parse(JSON.stringify(selected)); return cohort },
   useMemo: (fn) => fn(),
-  useAdminPage: (_, params, active) => { enabled = active; filters = JSON.parse(JSON.stringify(params)); return resource },
-  useAdminResource: (_, params, active) => { researchEnabled = active; return { data: null, loading: true } },
+  useAdminResource: (load) => { loader = load; return resource },
   useState: (initial) => {
     const index = cursor++
     if (!(index in slots)) slots[index] = initial
@@ -46,14 +43,9 @@ function render() {
 }
 
 let view = render()
-assert.equal(view.source, 'research')
-assert.equal(researchEnabled, true)
-assert.equal(enabled, false) // best-Test endpoint disabled by default
-assert.equal(view.data, null) // never relabel the old exploratory results as research
-view.changeSource('exploratory')
-view = render()
-assert.equal(enabled, true)
-assert.equal(researchEnabled, false)
+assert.equal(loader, context.researchStatisticsService.getCohort)
+assert.equal(view.changeSource, undefined) // only designated final-Test results are available
+assert.equal(view.data, data)
 assert.deepEqual(filters, {})
 assert.equal(view.groups.length, 2)
 view.updateFilter('group_id', 'b1')
@@ -81,8 +73,4 @@ assert.equal(view.data, null)
 view.reset()
 render()
 assert.deepEqual(filters, {})
-view.changeSource('research')
-view = render()
-assert.equal(view.source, 'research')
-assert.equal(view.data, null)
-console.log('Admin statistics batch filters, all Test sessions and refresh layout passed')
+console.log('Admin statistics: Validation Study-only source, batch filters, all Test sessions and reset passed')

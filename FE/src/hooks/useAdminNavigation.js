@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { adminService } from '../services/adminService'
+import { researchStatisticsService } from '../services/researchStatisticsService'
 import { authStorage } from '../services/authStorage'
 import { loadAdminResource } from '../services/adminResourceCache'
 
@@ -9,7 +10,7 @@ const ROUTE_RESOURCES = {
   '/admin/datasets': [adminService.getDatasets, { limit: 100 }],
   '/admin/datasets-available': [adminService.getDatasetGroups, { approval_status: 'APPROVED', page: 1, page_size: 20 }],
   '/admin/audit-logs': [adminService.getAuditLogs, {}],
-  '/admin/experiment-statistics': [adminService.getExperimentStatistics, { page: 1, page_size: 20 }],
+  '/admin/experiment-statistics': [researchStatisticsService.getCohort, {}],
   '/admin/forecast-origins': [adminService.getForecastOriginExperiments, {}],
 }
 
