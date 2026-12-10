@@ -39,7 +39,7 @@ export default function ScientistExperimentSetupPage() {
         <h2>Cấu hình Random Forest</h2>
         <p>Mô hình dự báo số lượng phương tiện tại các mốc +1, +3 và +5 phút.</p>
       </div></div>
-      {validationPreset && <p role="status" className="validation-note">Đã điền cấu hình C{validationPreset.candidateIndex + 1} tốt nhất từ validation. Kiểm tra tham số trước khi nhấn “Tạo và chạy thí nghiệm”.</p>}
+      {validationPreset && <p role="status" className="validation-note">Đã điền các tham số từ cấu hình C{validationPreset.candidateIndex + 1} tốt nhất trên Validation. Thí nghiệm mới luôn sử dụng tất cả đặc trưng; cấu hình này có thể khác lượt Validation đã lưu. Kiểm tra trước khi chạy.</p>}
       <div className="sci-experiment-setup__summary">
         <span><small>Tập Train</small><strong>{formatNumber(split.train_sample_count)} mẫu</strong></span>
         <span><small>Tập Test</small><strong>{formatNumber(split.test_sample_count)} mẫu</strong></span>
@@ -58,16 +58,6 @@ export default function ScientistExperimentSetupPage() {
         </label>
         <label>Số mẫu tối thiểu để chia nhánh
           <input type="number" min="2" required value={configuration.min_samples_split} onChange={(event) => updateConfiguration('min_samples_split', event.target.value)} />
-        </label>
-        <label>Số đặc trưng mỗi lần chia
-          <select value={configuration.max_features} onChange={(event) => updateConfiguration('max_features', event.target.value)}>
-            {!['all', 'sqrt', 'log2', '0.8', '0.5'].includes(configuration.max_features) && <option value={configuration.max_features}>{configuration.max_features}</option>}
-            <option value="all">Tất cả đặc trưng</option>
-            <option value="sqrt">Căn bậc hai (sqrt)</option>
-            <option value="log2">Log cơ số 2 (log2)</option>
-            <option value="0.8">80% đặc trưng</option>
-            <option value="0.5">50% đặc trưng</option>
-          </select>
         </label>
         <label>Hạt giống ngẫu nhiên
           <input type="number" min="0" max="4294967295" required value={configuration.random_state} onChange={(event) => updateConfiguration('random_state', event.target.value)} />

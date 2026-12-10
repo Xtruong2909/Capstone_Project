@@ -14,11 +14,11 @@ export function formatNumber(value) {
   return value == null ? '-' : Number(value).toLocaleString('en-US')
 }
 
-// Round vehicle flow only when rendering. Forecasts and evaluation metrics keep
-// their original floating-point values throughout API responses and calculations.
+// Format flows and predictions to two decimals for display only.
+// API values and evaluation calculations retain their original precision.
 export function formatTrafficFlow(value) {
   if (value == null || !Number.isFinite(Number(value))) return '—'
-  return Math.round(Number(value)).toLocaleString('vi-VN')
+  return Number(value).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 // The API sends recording buckets with their source offset (for example, 09:30+03:00).

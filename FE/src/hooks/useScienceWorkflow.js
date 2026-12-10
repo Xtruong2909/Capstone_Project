@@ -161,10 +161,8 @@ export function useExperimentSetup(splitId, groupId, initialPreset = null) {
         bootstrap: configuration.bootstrap,
         random_state: Number(configuration.random_state),
       }
-      if (configuration.max_features !== 'all') {
-        hyperparameters.max_features = ['sqrt', 'log2'].includes(configuration.max_features)
-          ? configuration.max_features : Number(configuration.max_features)
-      }
+      // Omit max_features to use the API's float default 1.0 (all features).
+      // Sending JSON integer 1 would instead mean one feature per split.
       if (!split || split.split_strategy !== 'DAY_BASED' || split.train_ratio_requested !== 0.75) {
         throw new Error('Chưa có tập Train/Test 75/25 theo ngày. Hãy tải lại trang.')
       }

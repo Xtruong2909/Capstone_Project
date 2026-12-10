@@ -7,6 +7,7 @@ import { MetricsTable, PredictionDetailsTable } from '../components/ExperimentDe
 import ScientistBackLink from '../components/ScientistBackLink'
 import { ActualPredictedChart } from '../components/ExperimentResultCharts'
 import ForecastOriginAnalysis from '../components/ForecastOriginAnalysis'
+import ExperimentEvaluationGuide from '../components/ExperimentEvaluationGuide'
 import { isTrainTestExperiment } from '../utils/experimentPreset'
 
 const UNASSIGNED_GROUP = 'unassigned'
@@ -105,6 +106,7 @@ export default function ScientistExperimentsPage() {
           ? activeDetail.result_tables.prediction_details : activeDetail.prediction_rows || []} sessionsById={sessionsById} showSessionMetrics />
         <section className="sci-experiment-result-block">
           <h3>Đánh giá theo mô hình và mốc dự báo</h3>
+          <ExperimentEvaluationGuide />
           <div className="sci-experiment-metric-guide">
             <span><b>MAE</b> Sai số tuyệt đối trung bình</span>
             <span><b>RMSE</b> Căn bậc hai của sai số bình phương trung bình</span>

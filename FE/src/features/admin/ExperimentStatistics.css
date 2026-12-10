@@ -72,6 +72,14 @@
 .exp-stat-error { padding: 16px; border-radius: 10px; border: 1px solid #fecaca; color: #991b1b; background: #fff5f5; }
 .exp-stat-footnote { color: #8c9aae; font-size: 11px; line-height: 1.7; margin: 0 4px; }
 .exp-stat-tabs button:focus-visible, .exp-stat-reset:focus-visible { outline: 2px solid #6699ed; outline-offset: 3px; }
+.exp-stat-source { display: flex; flex-wrap: wrap; gap: 10px; }
+.exp-stat-source .adm-btn[aria-pressed="true"] { background: #eaf3ff; border-color: #7ba6e6; color: #235ca8; }
+.exp-stat-source-note { padding: 16px 20px; border: 1px solid #b9d7ed; border-radius: 12px; background: #f2f8fd; color: #315777; }
+.exp-stat-source-note--exploratory { background: #fff8eb; border-color: #f0d29a; color: #76501c; }
+.exp-stat-source-note p, .exp-stat-provenance p { margin: 7px 0 0; font-size: 12px; line-height: 1.7; }
+.exp-stat-provenance { padding: 16px 20px; }
+.exp-stat-provenance summary { cursor: pointer; color: #315777; font-weight: 650; }
+.exp-stat-provenance p { color: #63798f; margin-bottom: 12px; }
 @media (max-width: 1100px) {
   .exp-stat-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px 16px; }
   .exp-stat-card-tag { display: none; }

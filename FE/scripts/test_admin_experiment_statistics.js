@@ -13,13 +13,18 @@ const data = {
 }
 let resource = { data, items: data.items, total: 1, page: 1, pageSize: 20, setPage: () => {} }
 let filters
+let enabled
+let researchEnabled
 let cursor = 0
 let dirty = false
 const slots = []
 const context = vm.createContext({
   adminService: { getExperimentStatistics() {} },
+  researchStatisticsService: { getCohort() {} },
+  filterResearchStatistics: (cohort) => cohort,
   useMemo: (fn) => fn(),
-  useAdminPage: (_, params) => { filters = JSON.parse(JSON.stringify(params)); return resource },
+  useAdminPage: (_, params, active) => { enabled = active; filters = JSON.parse(JSON.stringify(params)); return resource },
+  useAdminResource: (_, params, active) => { researchEnabled = active; return { data: null, loading: true } },
   useState: (initial) => {
     const index = cursor++
     if (!(index in slots)) slots[index] = initial
@@ -41,7 +46,15 @@ function render() {
 }
 
 let view = render()
-assert.deepEqual(filters, {}) // server chooses the lowest-error completed run per batch
+assert.equal(view.source, 'research')
+assert.equal(researchEnabled, true)
+assert.equal(enabled, false) // best-Test endpoint disabled by default
+assert.equal(view.data, null) // never relabel the old exploratory results as research
+view.changeSource('exploratory')
+view = render()
+assert.equal(enabled, true)
+assert.equal(researchEnabled, false)
+assert.deepEqual(filters, {})
 assert.equal(view.groups.length, 2)
 view.updateFilter('group_id', 'b1')
 view = render()
@@ -61,11 +74,15 @@ view.updateFilter('horizon', '')
 view = render()
 assert.ok(!('horizon' in filters))
 
-// Preserve the previous layout while a filter request is in flight.
+// Do not carry over another source/filter's data when its request is in flight.
 resource = { ...resource, data: null, items: [], loading: true }
 view = render()
-assert.equal(view.data, data)
+assert.equal(view.data, null)
 view.reset()
 render()
 assert.deepEqual(filters, {})
+view.changeSource('research')
+view = render()
+assert.equal(view.source, 'research')
+assert.equal(view.data, null)
 console.log('Admin statistics batch filters, all Test sessions and refresh layout passed')
