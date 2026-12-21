@@ -72,7 +72,7 @@ def _group_context(db: Session, group_id: UUID, user: User) -> dict:
         "datasets": [
             {
                 "dataset_id": str(item.dataset_id), "name": item.name,
-                "recording_date": item.recording_date.isoformat(),
+                "recording_date": item.recording_date.isoformat() if item.recording_date else None,
                 "drone_id": item.drone_id, "file_id": str(item.file_id),
                 "total_sessions": item.total_sessions,
                 "approval_status": item.approval_status,
@@ -83,8 +83,8 @@ def _group_context(db: Session, group_id: UUID, user: User) -> dict:
             {
                 "session_id": str(item.session_id), "dataset_id": str(item.dataset_id),
                 "filename": item.original_filename,
-                "scheduled_start": item.scheduled_start.isoformat(),
-                "scheduled_end": item.scheduled_end.isoformat(),
+                "scheduled_start": item.scheduled_start.isoformat() if item.scheduled_start else None,
+                "scheduled_end": item.scheduled_end.isoformat() if item.scheduled_end else None,
             }
             for item in sessions
         ],
@@ -636,8 +636,8 @@ def run_assistant(db: Session, request: AssistantRequest, user: User) -> Assista
             if db is not None and dataset_file.approval_status == "APPROVED":
                 context["sessions"] = [
                     {"session_id": str(item.session_id), "filename": item.original_filename,
-                     "scheduled_start": item.scheduled_start.isoformat(),
-                     "scheduled_end": item.scheduled_end.isoformat()}
+                     "scheduled_start": item.scheduled_start.isoformat() if item.scheduled_start else None,
+                     "scheduled_end": item.scheduled_end.isoformat() if item.scheduled_end else None}
                     for item in list_recording_sessions(
                         db, dataset_file.dataset_id, request.dataset_file_id, page=1, page_size=50,
                     ).sessions

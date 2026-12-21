@@ -18,6 +18,9 @@ const formatCaptureTime = (value) => {
 export default function EngineerDatasetSessions({ datasetId, sessionId }) {
   const navigate = useNavigate()
   const { dataset, sessions, groupId } = useEngineerDatasetSessions(datasetId)
+  const showRecordingTime = Boolean(dataset.data?.recording_date) || sessions.items.some(
+    (session) => session.scheduled_start || session.scheduled_end,
+  )
   const batchPath = groupId ? '/engineer/preview?groupId=' + encodeURIComponent(groupId) : '/engineer/preview'
   return <div className="eng-review">
     <nav className="eng-review__breadcrumbs" aria-label="Vị trí xem trước dữ liệu">
@@ -52,10 +55,10 @@ export default function EngineerDatasetSessions({ datasetId, sessionId }) {
               ? <div className="adm-empty"><div className="adm-empty__title">Chưa có phiên ghi hình</div>
                 <p className="adm-empty__desc">Tập dữ liệu này chưa có tệp ghi hình để xem trước.</p></div>
               : <div className="adm-table-wrap"><table className="adm-table">
-                <thead><tr>{['Tệp ghi hình', 'Khung giờ ghi hình', 'Dung lượng', 'Trạng thái tải lên', 'Thao tác'].map((label) => <th key={label}>{label}</th>)}</tr></thead>
+                <thead><tr>{['Tệp ghi hình', ...(showRecordingTime ? ['Khung giờ ghi hình'] : []), 'Dung lượng', 'Trạng thái tải lên', 'Thao tác'].map((label) => <th key={label}>{label}</th>)}</tr></thead>
                 <tbody>{sessions.items.map((session) => <tr key={session.session_id}>
                   <td className="eng-review__filename"><strong>{session.original_filename}</strong></td>
-                  <td>{formatCaptureTime(session.scheduled_start)} – {formatCaptureTime(session.scheduled_end)}</td>
+                  {showRecordingTime && <td>{formatCaptureTime(session.scheduled_start)} – {formatCaptureTime(session.scheduled_end)}</td>}
                   <td>{formatBytes(session.file_size)}</td>
                   <td><EngineerBadge value={session.upload_status} /></td>
                   <td><button type="button" className="adm-btn adm-btn--ghost adm-btn--sm"

@@ -16,7 +16,7 @@ const apiClient = axios.create({
 apiClient.interceptors.request.use(
   (config) => {
     const { csrfToken } = authStorage.read()
-    if (csrfToken && !['get', 'head', 'options'].includes(config.method?.toLowerCase() || 'get')) {
+    if (csrfToken && !config.headers.has('X-CSRF-Token') && !['get', 'head', 'options'].includes(config.method?.toLowerCase() || 'get')) {
       config.headers['X-CSRF-Token'] = csrfToken
     }
     return config

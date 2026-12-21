@@ -96,9 +96,9 @@ class DatasetFileSessionSummary(BaseModel):
     session_id: UUID
     original_filename: str
     drone_id: str
-    recording_date: date
-    scheduled_start: datetime
-    scheduled_end: datetime
+    recording_date: date | None
+    scheduled_start: datetime | None
+    scheduled_end: datetime | None
     file_size: int
     checksum: str | None = None
     upload_status: str
@@ -228,7 +228,7 @@ class GroupFileSubmitRequest(BaseModel):
 
 class GroupFileStatusResponse(BaseModel):
     group_id: UUID
-    staging_id: UUID
+    staging_id: UUID | None
     total_datasets: int
     approval_status: Literal["PENDING", "SUBMITTED", "APPROVED", "REJECTED", "MIXED"]
     dataset_files: list[DatasetFileStatusResponse] = Field(default_factory=list)

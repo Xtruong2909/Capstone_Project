@@ -23,7 +23,24 @@ export const authService = {
    * @returns {Promise<{ csrf_token: string, user: object }>}
    */
   async login(credentials) {
-    const response = await apiClient.post('/auth/session/login', credentials)
+    try {
+      const response = await apiClient.post('/auth/session/login', credentials)
+      return response.data
+    } catch (error) {
+      if (error.response?.status !== 403 || error.response.data?.detail !== 'Invalid CSRF token') {
+        throw error
+      }
+    }
+
+    // Another tab may have rotated the cookie while this tab kept the old nonce.
+    const currentSession = await authService.restoreSession().catch((error) => {
+      if (error.response?.status !== 401) throw error
+      return null
+    })
+    const config = currentSession?.csrf_token
+      ? { headers: { 'X-CSRF-Token': currentSession.csrf_token } }
+      : undefined
+    const response = await apiClient.post('/auth/session/login', credentials, config)
     return response.data
   },
 

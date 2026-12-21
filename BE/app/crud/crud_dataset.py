@@ -1,7 +1,7 @@
 from datetime import date
 from uuid import UUID
 
-from sqlalchemy import func, or_, text
+from sqlalchemy import Numeric, cast, func, or_, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, selectinload
 
@@ -230,7 +230,7 @@ def list_uploaded_datasets(
 ) -> tuple[list[Dataset], int]:
     """Page by group, then load only visible datasets in those groups."""
     query = db.query(Dataset).options(selectinload(Dataset.group)).filter(
-        Dataset.drone_id.is_not(None), Dataset.recording_date.is_not(None),
+        Dataset.drone_id.is_not(None), or_(Dataset.recording_date.is_not(None), Dataset.drone_id == "muc"),
         Dataset.group_id.is_not(None),
         Dataset.dataset_files.any(),
     )
@@ -314,6 +314,15 @@ def get_file_session_counts(db: Session, file_ids: list[UUID]) -> dict[UUID, int
     return dict(rows)
 
 
+def _recording_session_order() -> tuple:
+    # Undated TUMDOT recordings follow the numeric part order, not their UUIDs.
+    part_number = cast(func.substring(
+        func.lower(RecordingSession.original_filename),
+        r"^tumdot_muc_part_([1-9][0-9]*)\.csv$",
+    ), Numeric)
+    return RecordingSession.scheduled_start, part_number, RecordingSession.id
+
+
 def list_file_sessions(
     db: Session, file_id: UUID, page: int, page_size: int,
 ) -> tuple[list[RecordingSession], int]:
@@ -321,9 +330,7 @@ def list_file_sessions(
         DatasetFileSession, DatasetFileSession.session_id == RecordingSession.id,
     ).filter(DatasetFileSession.file_id == file_id)
     total = query.count()
-    sessions = query.order_by(
-        RecordingSession.scheduled_start, RecordingSession.id,
-    ).offset((page - 1) * page_size).limit(page_size).all()
+    sessions = query.order_by(*_recording_session_order()).offset((page - 1) * page_size).limit(page_size).all()
     return sessions, total
 
 
@@ -364,9 +371,7 @@ def list_dataset_sessions_by_ids(
         RecordingSession.id.in_(session_ids),
     )
     total = query.count()
-    sessions = query.order_by(
-        RecordingSession.scheduled_start, RecordingSession.id,
-    ).offset((page - 1) * page_size).limit(page_size).all()
+    sessions = query.order_by(*_recording_session_order()).offset((page - 1) * page_size).limit(page_size).all()
     return sessions, total
 
 

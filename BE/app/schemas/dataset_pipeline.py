@@ -14,6 +14,7 @@ class GroupPipelineState(BaseModel):
     normalized: bool
     exported: bool
     completed: bool
+    raw_review: bool = False
     job: GroupProcessingJobResponse | None = None
 
 

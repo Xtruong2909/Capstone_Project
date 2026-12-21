@@ -901,6 +901,7 @@ Object.assign(translations.vi, {
   'Map columns, normalize, export and submit the batch for approval.': 'Ánh xạ cột, chuẩn hóa, xuất dữ liệu và gửi batch để phê duyệt.',
   'Normalize': 'Chuẩn hóa',
   'Export': 'Xuất dữ liệu',
+  'Batch sent for review.': 'Đã gửi batch phê duyệt.',
   'Submit for Review': 'Gửi phê duyệt',
   'Resubmit for Review': 'Gửi lại phê duyệt',
   'File Status': 'Trạng thái dữ liệu',

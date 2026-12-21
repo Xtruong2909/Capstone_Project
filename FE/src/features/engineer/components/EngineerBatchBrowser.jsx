@@ -1,7 +1,8 @@
-import { Eye, FolderOpen, Layers, Search, Trash2, Upload, Workflow } from 'lucide-react'
+import { Check, Eye, FolderOpen, Layers, Search, Trash2, Upload, Workflow } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useEngineerBatchBrowser } from '../../../hooks/useEngineerData'
 import { useEngineerBatchDeletion } from '../../../hooks/useEngineerBatchDeletion'
+import { useEngineerRawReview } from '../../../hooks/useEngineerReviewSubmission'
 import { useLanguage } from '../../../hooks/useLanguage'
 import { EngineerBadge, EngineerFeedback, EngineerHeader, EngineerPagination, EngineerState } from './EngineerUi'
 import EngineerBatchApproval from './EngineerBatchApproval'
@@ -14,6 +15,7 @@ export default function EngineerBatchBrowser({ mode = 'preview' }) {
   const groupId = mode !== 'pipeline' ? params.get('groupId') : null
   const { search, setSearch, resource, groupName } = useEngineerBatchBrowser(groupId, mode)
   const deletion = useEngineerBatchDeletion(resource.reload)
+  const rawReview = useEngineerRawReview(resource.reload, t('Batch sent for review.'))
   const path = mode === 'pipeline' ? '/engineer/pipeline-studio' : mode === 'catalog' ? '/engineer/datasets' : '/engineer/preview'
   const openBatch = (id) => {
     setSearch('')
@@ -47,6 +49,7 @@ export default function EngineerBatchBrowser({ mode = 'preview' }) {
       </div>
 
       {!deletion.target && <EngineerFeedback mutation={deletion} />}
+      {mode === 'pipeline' && <EngineerFeedback mutation={rawReview} />}
 
       <EngineerState resource={resource}>
         {isNoResults ? (
@@ -123,7 +126,9 @@ export default function EngineerBatchBrowser({ mode = 'preview' }) {
                         <button
                           type="button"
                           className="admin-batch-link"
-                          onClick={() => openBatch(item.group_id)}
+                          onClick={() => item.pipeline?.raw_review
+                            ? navigate('/engineer/preview?groupId=' + encodeURIComponent(item.group_id))
+                            : openBatch(item.group_id)}
                         >
                           {item.group_name || item.drone_id}
                         </button>
@@ -138,14 +143,18 @@ export default function EngineerBatchBrowser({ mode = 'preview' }) {
                       {mode === 'catalog' && <td><EngineerBatchApproval status={item.approval_status} counts={item.approval_counts} /></td>}
                       <td>
                         <div className="admin-actions">
-                        <button
+                        {item.pipeline?.raw_review ? <button type="button" className="btn-action btn-action--primary"
+                          disabled={rawReview.busy} onClick={() => rawReview.submit(item)}>
+                          <Check size={16} />
+                          {t(item.approval_status === 'REJECTED' ? 'Resubmit for Review' : 'Submit for Review')}
+                        </button> : <button
                           type="button"
                           className="btn-secondary"
                           onClick={() => openBatch(item.group_id)}
                         >
                           {mode === 'pipeline' ? <Workflow size={16} /> : <FolderOpen size={16} />}
                           {t(mode === 'pipeline' ? 'Open Pipeline' : 'View Datasets')}
-                        </button>
+                        </button>}
                         {mode === 'catalog' && item.can_delete === true && <button type="button"
                           className="btn-secondary de-delete-batch" disabled={deletion.busy}
                           onClick={() => deletion.open(item)}>
