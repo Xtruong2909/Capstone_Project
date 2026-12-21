@@ -13,8 +13,23 @@ export default function ScientistApprovedDatasetsPage() {
   const group = groups.find((item) => item.group_id === groupId)
   const loading = groupId ? groupsLoading || datasetsLoading : groupsLoading
   const error = groupId ? groupsError || datasetsError : groupsError
-  const visibleGroups = useMemo(() => groups.filter((item) =>
-    `${item.group_name || ''} ${item.source || ''} ${item.drone_id || ''}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())), [groups, search])
+  const datasetCollections = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase()
+    const matchesSearch = (item) =>
+      `${item.group_name || ''} ${item.source || ''} ${item.drone_id || ''}`.toLocaleLowerCase().includes(query)
+    const pneumaBatches = groups.filter((item) =>
+      // Batch 03 is stored with the historical source spelling 'pneuam'.
+      ['pneuma', 'pneuam'].includes(item.source?.trim().toLowerCase())
+      && /^Batch (0[1-9]|10)$/i.test(item.group_name?.trim() || ''))
+      .sort((left, right) => left.group_name.trim().localeCompare(right.group_name.trim(), undefined, { numeric: true }))
+    const tumdotBatches = groups.filter((item) => item.source?.trim().toLowerCase() === 'tumdot-muc')
+
+    return [
+      { name: 'pNEUMA', total: pneumaBatches.length, batches: pneumaBatches.filter(matchesSearch) },
+      { name: 'TUMDOT-MUC', total: tumdotBatches.length, batches: tumdotBatches.filter(matchesSearch) },
+    ].filter((collection) => collection.total > 0)
+  }, [groups, search])
+  const visibleCollections = datasetCollections.filter((collection) => collection.batches.length > 0)
   const visibleDatasets = useMemo(() => datasets.filter((item) =>
     `${item.dataset_name} ${item.drone_id || ''}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())), [datasets, search])
 
@@ -24,7 +39,7 @@ export default function ScientistApprovedDatasetsPage() {
         {groupId && <ScientistBackLink to="/scientist/datasets">Tất cả batch</ScientistBackLink>}
         <h2 className="admin-card__title">{groupId ? group?.group_name || 'Dataset trong batch' : 'Các batch đã được phê duyệt'}</h2>
         <p className="admin-card__subtitle">{groupId ? 'Chọn dataset để xem các Recording Session.' : 'Chọn một batch để xem các dataset đã được duyệt.'}</p>
-      </div><span className="sci-pill sci-pill--data">{groupId ? datasets.length : groups.length} {groupId ? 'dataset' : 'batch'}</span></div>
+      </div><span className="sci-pill sci-pill--data">{groupId ? datasets.length : datasetCollections.length} dataset</span></div>
       <div className="sci-toolbar"><label className="sci-search"><Search size={16} />
         <input className="admin-input" type="search" value={search} onChange={(event) => setSearch(event.target.value)}
           placeholder={groupId ? 'Tìm dataset…' : 'Tìm batch…'} aria-label={groupId ? 'Tìm dataset' : 'Tìm batch'} />
@@ -34,11 +49,16 @@ export default function ScientistApprovedDatasetsPage() {
     {loading && <div className="sci-state"><div className="sci-spinner" /> Đang tải…</div>}
     {!loading && error && <div className="sci-state sci-state--error" role="alert">{error}</div>}
     {!loading && !error && groupId && !group && <div className="sci-state sci-state--error">Batch này không có trong danh sách được cấp quyền.</div>}
-    {!loading && !error && (!groupId || group) && (!groupId ? visibleGroups.length === 0 : visibleDatasets.length === 0) &&
+    {!loading && !error && (!groupId || group) && (!groupId ? visibleCollections.length === 0 : visibleDatasets.length === 0) &&
       <div className="sci-state">{search ? 'Không tìm thấy kết quả phù hợp.' : groupId ? 'Batch này chưa có dataset được duyệt.' : 'Bạn chưa được cấp quyền truy cập batch nào.'}</div>}
 
-    {!loading && !error && !groupId && visibleGroups.length > 0 && <div className="sci-overview-list sci-hierarchy-list">
-      {visibleGroups.map((item) => <div key={item.group_id} className="sci-overview-row sci-hierarchy-button">
+    {!loading && !error && !groupId && visibleCollections.map((collection) => <section key={collection.name} aria-label={collection.name}>
+      <div className="admin-card__header">
+        <h3 className="admin-card__title">{collection.name}</h3>
+        {collection.name === 'pNEUMA' && <span className="sci-pill sci-pill--data">{collection.total} batch</span>}
+      </div>
+      <div className="sci-overview-list sci-hierarchy-list">
+      {collection.batches.map((item) => <div key={item.group_id} className="sci-overview-row sci-hierarchy-button">
         <Link className="sci-overview-row__left sci-batch-main-link" to={`/scientist/datasets/groups/${item.group_id}`} onClick={() => setSearch('')}><span className="sci-overview-row__avatar"><FolderOpen size={22} /></span>
           <span className="sci-overview-row__info"><span className="sci-overview-row__title-line"><span className="sci-overview-row__name">{item.group_name || `Batch ${item.group_id.slice(0, 8)}`}</span>
             <span className="sci-pill sci-pill--approved"><ShieldCheck size={12} /> Đã duyệt</span></span>
@@ -52,7 +72,8 @@ export default function ScientistApprovedDatasetsPage() {
             <Link className="sci-action-chip sci-action-chip--primary" to={`/scientist/datasets/groups/${item.group_id}`} onClick={() => setSearch('')}>Xem datasets <ChevronRight size={15} /></Link>
           </span>
       </div>)}
-    </div>}
+      </div>
+    </section>)}
 
     {!loading && !error && groupId && group && visibleDatasets.length > 0 && <div className="sci-overview-list sci-hierarchy-list">
       {visibleDatasets.map((item) => <button type="button" key={item.file_id} className="sci-overview-row sci-hierarchy-button"
