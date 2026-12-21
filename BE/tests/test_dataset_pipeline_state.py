@@ -20,7 +20,7 @@ def pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace
     session = SimpleNamespace(id=uuid4(), checksum="source", created_at=now)
     current = SimpleNamespace(id=uuid4(), recording_sessions=[session], data_file_path=None,
         parquet_file_path=None, csv_file_path=None, approval_status="PENDING")
-    dataset = SimpleNamespace(id=uuid4(), name="day-1", dataset_files=[current], group_id=group_id,
+    dataset = SimpleNamespace(id=uuid4(), name="day-1", drone_id="d1", dataset_files=[current], group_id=group_id,
         group=SimpleNamespace(name="Batch", source="uav", drone_id="d1"))
     mapping = SimpleNamespace(mappings=[{"source_column": "id", "target_column": "track_id"}], updated_at=now)
     context = SimpleNamespace(owner_id=owner_id, group_id=group_id, dataset=dataset,

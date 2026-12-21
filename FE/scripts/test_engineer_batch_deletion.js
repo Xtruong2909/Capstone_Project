@@ -15,6 +15,7 @@ function renderBatches(items, mode = 'catalog') {
   const context = vm.createContext({ React,
     useLanguage: () => ({ t: (value) => value }), useNavigate: () => () => {}, useSearchParams: () => [new URLSearchParams()],
     useEngineerBatchBrowser: () => ({ search: '', setSearch: () => {}, resource: { items, total: items.length, reload: () => {} } }),
+    useEngineerRawReview: () => ({ busy: false }),
     useEngineerBatchDeletion: () => ({ target: null, busy: false, open: () => {} }),
     EngineerState: ({ children }) => children, EngineerHeader: () => null, EngineerPagination: () => null,
     EngineerFeedback: () => null, EngineerDeleteBatchModal: () => null,
