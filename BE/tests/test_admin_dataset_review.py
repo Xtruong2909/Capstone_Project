@@ -42,6 +42,7 @@ def _admin_review_app(tmp_path: Path, monkeypatch):
     path.parent.mkdir(parents=True)
     path.write_text("id,flow\n1,100\n", encoding="utf-8")
     monkeypatch.setattr(dataset_preview_service, "DATASET_UPLOAD_DIR", tmp_path)
+    monkeypatch.setattr(dataset_review_service, "DATASET_UPLOAD_DIR", tmp_path)
     repo = dataset_review_service.crud_dataset
     monkeypatch.setattr(repo, "get_dataset_by_id", lambda db, key: dataset if key == dataset_id else None)
     monkeypatch.setattr(repo, "get_dataset_file", lambda db, did, vid:
@@ -143,7 +144,7 @@ def test_admin_reviews_group_dataset_sessions_and_csv(
     dataset_file.dataset = dataset
     group = SimpleNamespace(id=group_id, name="Drone d1", drone_id="d1")
     monkeypatch.setattr(
-        admin_group_review_service, "get_exported_group_files",
+        admin_group_review_service, "get_review_group_files",
         lambda *_: (SimpleNamespace(), [dataset_file]),
     )
     monkeypatch.setattr(
@@ -176,7 +177,7 @@ def test_group_review_updates_only_submitted_files_once(monkeypatch: pytest.Monk
     approved = SimpleNamespace(id=uuid4(), approval_status="APPROVED")
     db = MagicMock()
     monkeypatch.setattr(
-        admin_group_review_service, "get_exported_group_files",
+        admin_group_review_service, "get_review_group_files",
         lambda *_: (object(), [pending, approved]),
     )
     monkeypatch.setattr(
@@ -200,7 +201,7 @@ def test_group_review_rejects_when_nothing_was_submitted(monkeypatch: pytest.Mon
     dataset_file = SimpleNamespace(id=uuid4(), approval_status="PENDING")
     db = MagicMock()
     monkeypatch.setattr(
-        admin_group_review_service, "get_exported_group_files",
+        admin_group_review_service, "get_review_group_files",
         lambda *_: (object(), [dataset_file]),
     )
     monkeypatch.setattr(

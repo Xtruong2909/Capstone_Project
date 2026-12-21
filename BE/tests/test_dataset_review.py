@@ -45,6 +45,7 @@ def review(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     path.parent.mkdir(parents=True)
     path.write_text("id,flow\n1,100\n2,110\n3,120\n", encoding="utf-8")
     monkeypatch.setattr(dataset_preview_service, "DATASET_UPLOAD_DIR", tmp_path)
+    monkeypatch.setattr(dataset_review_service, "DATASET_UPLOAD_DIR", tmp_path)
     repo = dataset_review_service.crud_dataset
     monkeypatch.setattr(repo, "list_uploaded_datasets", lambda db, **kwargs: ([dataset], 1))
     monkeypatch.setattr(repo, "get_latest_files_for_datasets",

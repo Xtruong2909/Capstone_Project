@@ -32,7 +32,7 @@ def test_submit_group_is_atomic_when_one_file_was_rejected(monkeypatch: pytest.M
         SimpleNamespace(id=uuid4(), approval_status="REJECTED"),
     ]
     db = MagicMock()
-    monkeypatch.setattr(service, "get_exported_group_files", lambda *_, **__: (object(), dataset_files))
+    monkeypatch.setattr(service, "get_review_group_files", lambda *_, **__: (object(), dataset_files))
 
     with pytest.raises(HTTPException) as exc:
         service.submit_group_files(db, group_id, SimpleNamespace(id=uuid4()))
@@ -50,7 +50,7 @@ def test_submit_group_updates_all_pending_files_once(monkeypatch: pytest.MonkeyP
     ]
     db = MagicMock()
     user = SimpleNamespace(id=uuid4())
-    monkeypatch.setattr(service, "get_exported_group_files", lambda *_, **__: (object(), dataset_files))
+    monkeypatch.setattr(service, "get_review_group_files", lambda *_, **__: (object(), dataset_files))
     monkeypatch.setattr(service.crud_dataset, "get_cleaning_history_by_file", lambda *_: object())
     monkeypatch.setattr(service, "record_audit_event", lambda **_: None)
     monkeypatch.setattr(service, "_group_status", lambda *_args, **_kwargs: "submitted")
@@ -68,7 +68,7 @@ def test_submit_group_without_note_uses_default(monkeypatch: pytest.MonkeyPatch)
     group_id = uuid4()
     dataset_file = SimpleNamespace(id=uuid4(), approval_status="PENDING")
     db = MagicMock()
-    monkeypatch.setattr(service, "get_exported_group_files", lambda *_, **__: (object(), [dataset_file]))
+    monkeypatch.setattr(service, "get_review_group_files", lambda *_, **__: (object(), [dataset_file]))
     monkeypatch.setattr(service.crud_dataset, "get_cleaning_history_by_file", lambda *_: object())
     monkeypatch.setattr(service, "record_audit_event", lambda **_: None)
     monkeypatch.setattr(service, "_group_status", lambda *_args, **_kwargs: "submitted")
@@ -83,7 +83,7 @@ def test_resubmit_group_changes_only_rejected_files(monkeypatch: pytest.MonkeyPa
     rejected = SimpleNamespace(id=uuid4(), approval_status="REJECTED")
     approved = SimpleNamespace(id=uuid4(), approval_status="APPROVED")
     db = MagicMock()
-    monkeypatch.setattr(service, "get_exported_group_files", lambda *_, **__: (object(), [rejected, approved]))
+    monkeypatch.setattr(service, "get_review_group_files", lambda *_, **__: (object(), [rejected, approved]))
     monkeypatch.setattr(service, "record_audit_event", lambda **_: None)
     monkeypatch.setattr(service, "_group_status", lambda *_args, **_kwargs: "resubmitted")
 
