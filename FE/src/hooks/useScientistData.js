@@ -248,5 +248,30 @@ export function useDatasetPreview(datasetId, fileId, { sessionId, page, pageSize
     }
   }, [datasetId, fileId, sessionId, page, pageSize, representation, refreshKey, previewKey])
 
+  const rowCountPending = preview?.pagination?.row_count_pending === true
+  useEffect(() => {
+    if (!previewKey || !rowCountPending || isLoading) return
+    let cancelled = false
+    let timer
+    const poll = async () => {
+      try {
+        const data = await scientistService.getDatasetPreview(datasetId, fileId, {
+          sessionId, page, pageSize, representation,
+        })
+        if (cancelled) return
+        scientistDataCache.datasetPreviews.set(previewKey, data)
+        setPreview(data)
+        if (data.pagination?.row_count_pending) timer = setTimeout(poll, 2500)
+      } catch {
+        // Leave the current preview visible. The user can refresh to retry.
+        if (!cancelled) setPreview((current) => current && {
+          ...current, pagination: { ...current.pagination, row_count_pending: false },
+        })
+      }
+    }
+    timer = setTimeout(poll, 2500)
+    return () => { cancelled = true; clearTimeout(timer) }
+  }, [previewKey, rowCountPending, isLoading, datasetId, fileId, sessionId, page, pageSize, representation, scientistDataCache])
+
   return { preview, isLoading, error, reload: () => setRefreshKey((value) => value + 1) }
 }

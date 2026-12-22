@@ -36,10 +36,24 @@ from app.services.dataset_preview_service import (
     resolve_stored_file_path,
 )
 
+from app.services.dataset_row_count_service import get_csv_row_count
 from app.services.storage_service import open_dataset_csv
 
 MAX_PREVIEW_COLUMNS = 512
 MAX_PREVIEW_PHYSICAL_LINE_BYTES = 16 * 1024 * 1024
+
+
+TUMDOT_COLUMN_TYPES = {
+    "timestamp": "float",  # Relative seconds, not a calendar timestamp.
+    "category": "integer",
+    "track_id": "integer",
+    "interpolated": "integer",  # Raw flag codes include the unmapped code 2.
+    **{
+        f"{quantity}_{axis}": "float"
+        for quantity in ("translation", "dimension", "rotation", "velocity", "acceleration")
+        for axis in ("x", "y", "z")
+    },
+}
 
 
 def _is_recording_dataset(dataset: Dataset | None) -> bool:
@@ -413,7 +427,9 @@ def preview_recording_session(
     dataset = crud_dataset.get_dataset_by_id(db, dataset_id)
     if not session.original_filename.lower().endswith(".csv"):
         raise DatasetPreviewFormatError("Recording Session không phải file CSV")
-    if dataset.drone_id == "muc" and dataset.recording_date is None:
+    row_count_pending = False
+    is_tumdot = dataset.drone_id == "muc" and dataset.recording_date is None
+    if is_tumdot:
         representation = "raw"
     try:
         if representation == "normalized":
@@ -442,6 +458,15 @@ def preview_recording_session(
                 session.file_path, page=page, page_size=limit, column_offset=column_offset,
             )
             total_rows = None
+            if not has_more:
+                total_rows = rows_read
+            if is_tumdot and detected_structure == "csv_with_header":
+                if total_rows is None:
+                    total_rows, row_count_pending = get_csv_row_count(
+                        session.file_path, session.file_size, upload_root=DATASET_UPLOAD_DIR,
+                    )
+                for column in columns:
+                    column.type = TUMDOT_COLUMN_TYPES.get(column.name, column.type)
     except FileNotFoundError as exc:
         raise DatasetPreviewNotFoundError(str(exc)) from exc
     except DatasetPreviewReadError:
@@ -460,7 +485,7 @@ def preview_recording_session(
         rows=rows, rows_read=rows_read,
         pagination=DatasetPreviewPagination(
             page=page, page_size=limit, returned_rows=len(rows), has_more=has_more,
-            total_rows=total_rows,
+            total_rows=total_rows, row_count_pending=row_count_pending,
         ),
         warnings=warnings,
     )

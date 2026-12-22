@@ -16,6 +16,7 @@ class DatasetPreviewPagination(BaseModel):
     returned_rows: int
     has_more: bool
     total_rows: int | None = None
+    row_count_pending: bool = False
 
 
 class DatasetPreviewResponse(BaseModel):

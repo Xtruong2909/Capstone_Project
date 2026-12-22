@@ -457,3 +457,40 @@ def test_swagger_exposes_dataset_review_contracts(review: SimpleNamespace) -> No
     assert "/api/v1/datasets/{dataset_id}" not in paths
     assert "/api/v1/datasets/{dataset_id}/files/{file_id}/sessions/{session_id}" not in paths
     assert "/api/v1/datasets/{dataset_id}/preview" not in paths
+
+
+def test_tumdot_preview_labels_schema_without_rewriting_raw_cells(review: SimpleNamespace) -> None:
+    review.dataset.drone_id = "muc"
+    review.dataset.recording_date = None
+    review.session.original_filename = "tumdot_muc_part_1.csv"
+    review.path.write_text(
+        "timestamp,track_id,category,translation_z,interpolated,extra\n"
+        "-313.36,7,1,508.7587,0,a\n"
+        "-313.28,7,1,508.7587,1,b\n"
+        "-313.20,7,1,508.7587,2,c\n",
+        encoding="utf-8",
+    )
+    with TestClient(review.app) as client:
+        response = client.get(f"{review.base}/{review.session.id}/preview")
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["representation"] == "raw"
+    assert {col["name"]: col["type"] for col in data["columns"]} == {
+        "timestamp": "float", "track_id": "integer", "category": "integer",
+        "translation_z": "float", "interpolated": "integer", "extra": "string",
+    }
+    assert data["rows"][0]["timestamp"] == "-313.36"
+    assert [row["interpolated"] for row in data["rows"]] == ["0", "1", "2"]
+    assert data["pagination"]["total_rows"] == 3
+
+
+def test_raw_csv_count_is_exact_and_cached(tmp_path: Path) -> None:
+    from app.services.dataset_row_count_service import count_csv_rows, get_csv_row_count
+
+    recording = tmp_path / "recording.csv"
+    recording.write_text('timestamp,comment\n-0.08,"first\nline"\n\n0,second\n', encoding="utf-8")
+    size = recording.stat().st_size
+
+    assert count_csv_rows("recording.csv", size, upload_root=tmp_path) == 2
+    assert get_csv_row_count("recording.csv", size, upload_root=tmp_path) == (2, False)
