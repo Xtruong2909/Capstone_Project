@@ -205,9 +205,11 @@ def open_dataset_csv(stored_path: str, *, upload_root: Path) -> Iterator[TextIO]
 
     bucket, key = _object(stored_path)
     try:
-        with closing(get_s3_client().get_object(Bucket=bucket, Key=key)["Body"]) as body:
-            with TextIOWrapper(BufferedReader(body), encoding="utf-8-sig", newline="") as source:
-                yield source
+        with (
+            closing(get_s3_client().get_object(Bucket=bucket, Key=key)["Body"]) as body,
+            TextIOWrapper(BufferedReader(body), encoding="utf-8-sig", newline="") as source,
+        ):
+            yield source
     except ClientError as exc:
         if _missing(exc):
             raise FileNotFoundError("CSV not found in S3") from exc
@@ -237,6 +239,24 @@ def resolve_dataset_files(stored_paths: list[str], *, upload_root: Path) -> list
             for future in futures:
                 future.cancel()
             raise
+
+
+def dataset_csv_revision(stored_path: str, *, upload_root: Path) -> str:
+    """Identify the underlying data revision without reading the file body."""
+    if not stored_path.startswith("s3://"):
+        try:
+            stat = _local_path(stored_path, upload_root).stat()
+        except OSError as exc:
+            raise StorageUnavailableError("Could not inspect local CSV revision") from exc
+        return f"local:{stat.st_size}:{stat.st_mtime_ns}:{stat.st_ino}"
+    bucket, key = _object(stored_path)
+    try:
+        head = get_s3_client().head_object(Bucket=bucket, Key=key)
+    except (Boto3Error, BotoCoreError, ClientError, OSError) as exc:
+        raise StorageUnavailableError("Could not inspect S3 CSV revision") from exc
+    return ":".join(str(head.get(field, "")) for field in (
+        "VersionId", "ETag", "ContentLength", "LastModified",
+    ))
 
 
 def dataset_file_exists(stored_path: str | None, *, upload_root: Path) -> bool:

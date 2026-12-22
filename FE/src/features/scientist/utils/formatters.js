@@ -1,4 +1,4 @@
-export function formatBytes(bytes) {
+export function formatBytes(bytes, locale) {
   if (bytes == null) return '-'
   const units = ['B', 'KB', 'MB', 'GB']
   let value = bytes
@@ -7,7 +7,9 @@ export function formatBytes(bytes) {
     value /= 1024
     i += 1
   }
-  return `${value.toFixed(i === 0 ? 0 : 1)} ${units[i]}`
+  const digits = i === 0 ? 0 : 1
+  const displayValue = locale ? value.toLocaleString(locale, { maximumFractionDigits: digits }) : value.toFixed(digits)
+  return `${displayValue} ${units[i]}`
 }
 
 export function formatNumber(value) {

@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ChevronRight, Database, FlaskConical, FolderOpen, Layers, RefreshCw, Search, ShieldCheck, TrendingUp } from 'lucide-react'
+import { Link, useParams } from 'react-router-dom'
+import { BarChart3, ChevronRight, Database, FlaskConical, FolderOpen, Layers, RefreshCw, Search, ShieldCheck, TrendingUp } from 'lucide-react'
 import { useApprovedGroups, useGroupDatasets } from '../../../hooks/useScientistData'
+import { useLanguage } from '../../../hooks/useLanguage'
 import ScientistBackLink from '../components/ScientistBackLink'
 
 export default function ScientistApprovedDatasetsPage() {
   const { groupId } = useParams()
-  const navigate = useNavigate()
+  const { language } = useLanguage()
   const [search, setSearch] = useState('')
   const { groups, isLoading: groupsLoading, error: groupsError, reload: reloadGroups } = useApprovedGroups()
   const { datasets, isLoading: datasetsLoading, error: datasetsError, reload: reloadDatasets } = useGroupDatasets(groupId)
@@ -76,14 +77,27 @@ export default function ScientistApprovedDatasetsPage() {
     </section>)}
 
     {!loading && !error && groupId && group && visibleDatasets.length > 0 && <div className="sci-overview-list sci-hierarchy-list">
-      {visibleDatasets.map((item) => <button type="button" key={item.file_id} className="sci-overview-row sci-hierarchy-button"
-        onClick={() => navigate(`/scientist/datasets/${item.dataset_id}/files/${item.file_id}?groupId=${groupId}`)}>
-        <span className="sci-overview-row__left"><span className="sci-overview-row__avatar"><Database size={22} /></span>
-          <span className="sci-overview-row__info"><span className="sci-overview-row__name">{item.dataset_name}</span>
-            <span className="sci-overview-row__meta"><span className="sci-overview-row__meta-item">{item.total_sessions} session</span>
-              <span className="sci-overview-row__meta-item">{item.recording_date || 'Chưa có ngày ghi hình'}</span></span>
-          </span></span><span className="sci-action-chip sci-action-chip--primary">Xem sessions <ChevronRight size={15} /></span>
-      </button>)}
+      {visibleDatasets.map((item) => {
+        const sessionPath = `/scientist/datasets/${item.dataset_id}/files/${item.file_id}`
+        const groupQuery = `?groupId=${encodeURIComponent(groupId)}`
+        return <div key={item.file_id} className="sci-overview-row sci-hierarchy-button">
+          <Link className="sci-overview-row__left sci-batch-main-link" to={sessionPath + groupQuery}>
+            <span className="sci-overview-row__avatar"><Database size={22} /></span>
+            <span className="sci-overview-row__info"><span className="sci-overview-row__name">{item.dataset_name}</span>
+              <span className="sci-overview-row__meta"><span className="sci-overview-row__meta-item">{item.total_sessions} session</span>
+                <span className="sci-overview-row__meta-item">{item.recording_date || 'Chưa có ngày ghi hình'}</span></span>
+            </span>
+          </Link>
+          <div className="sci-dataset-card__actions">
+            <Link className="sci-action-chip" to={sessionPath + '/eda' + groupQuery}>
+              <BarChart3 size={15} /> {language === 'vi' ? 'Phân tích EDA' : 'EDA Analysis'}
+            </Link>
+            <Link className="sci-action-chip sci-action-chip--primary" to={sessionPath + groupQuery}>
+              Xem sessions <ChevronRight size={15} />
+            </Link>
+          </div>
+        </div>
+      })}
     </div>}
   </div>
 }
