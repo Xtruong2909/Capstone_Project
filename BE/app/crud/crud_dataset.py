@@ -230,7 +230,7 @@ def list_uploaded_datasets(
 ) -> tuple[list[Dataset], int]:
     """Page by group, then load only visible datasets in those groups."""
     query = db.query(Dataset).options(selectinload(Dataset.group)).filter(
-        Dataset.drone_id.is_not(None), or_(Dataset.recording_date.is_not(None), Dataset.drone_id == "muc"),
+        Dataset.drone_id.is_not(None),
         Dataset.group_id.is_not(None),
         Dataset.dataset_files.any(),
     )
@@ -315,12 +315,12 @@ def get_file_session_counts(db: Session, file_ids: list[UUID]) -> dict[UUID, int
 
 
 def _recording_session_order() -> tuple:
-    # Undated TUMDOT recordings follow the numeric part order, not their UUIDs.
+    # Undated multi-part recordings follow numeric part order, not random UUIDs.
     part_number = cast(func.substring(
         func.lower(RecordingSession.original_filename),
-        r"^tumdot_muc_part_([1-9][0-9]*)\.csv$",
+        r"[_-]part[_-]?([1-9][0-9]*)\.(?:csv|tsv|parquet)$",
     ), Numeric)
-    return RecordingSession.scheduled_start, part_number, RecordingSession.id
+    return RecordingSession.scheduled_start, part_number, RecordingSession.original_filename, RecordingSession.id
 
 
 def list_file_sessions(
@@ -506,6 +506,7 @@ def save_dataset_column_mapping(
     dataset_file_id: UUID,
     mappings: list[dict[str, str | None]],
     user_id: UUID,
+    config: dict | None = None,
 ) -> DatasetColumnMapping:
     saved_mapping = get_dataset_column_mapping(db, dataset_id, dataset_file_id)
     if saved_mapping is None:
@@ -513,13 +514,30 @@ def save_dataset_column_mapping(
             dataset_id=dataset_id,
             dataset_file_id=dataset_file_id,
             mappings=mappings,
+            config=config,
             updated_by=user_id,
         )
         db.add(saved_mapping)
     else:
         saved_mapping.dataset_file_id = dataset_file_id
         saved_mapping.mappings = mappings
+        if config is not None:
+            saved_mapping.config = config
         saved_mapping.updated_by = user_id
+
+    if isinstance(config, dict):
+        dataset = get_dataset_by_id(db, dataset_id)
+        if dataset is not None:
+            if config.get("timezone"):
+                dataset.timezone = str(config["timezone"])
+            if config.get("coordinate_system"):
+                dataset.coordinate_system = str(config["coordinate_system"])
+            group = get_dataset_group_by_id(db, dataset.group_id) if dataset.group_id else None
+            if group is not None:
+                if config.get("timezone"):
+                    group.timezone = str(config["timezone"])
+                if config.get("coordinate_system"):
+                    group.coordinate_system = str(config["coordinate_system"])
 
     db.commit()
     db.refresh(saved_mapping)
@@ -543,9 +561,11 @@ def save_group_column_mappings(
     *,
     updates: list[tuple[UUID, UUID, list[dict[str, str | None]]]],
     user_id: UUID,
+    config: dict | None = None,
 ) -> None:
     """Persist all dataset_files in one transaction after service-level validation."""
     try:
+        updated_groups: set[UUID] = set()
         for dataset_id, file_id, mappings in updates:
             saved = get_dataset_column_mapping(db, dataset_id, file_id)
             if saved is None:
@@ -553,11 +573,29 @@ def save_group_column_mappings(
                     dataset_id=dataset_id,
                     dataset_file_id=file_id,
                     mappings=mappings,
+                    config=config,
                     updated_by=user_id,
                 ))
             else:
                 saved.mappings = mappings
+                if config is not None:
+                    saved.config = config
                 saved.updated_by = user_id
+            if isinstance(config, dict):
+                dataset = get_dataset_by_id(db, dataset_id)
+                if dataset is not None:
+                    if config.get("timezone"):
+                        dataset.timezone = str(config["timezone"])
+                    if config.get("coordinate_system"):
+                        dataset.coordinate_system = str(config["coordinate_system"])
+                    if dataset.group_id and dataset.group_id not in updated_groups:
+                        group = get_dataset_group_by_id(db, dataset.group_id)
+                        if group is not None:
+                            if config.get("timezone"):
+                                group.timezone = str(config["timezone"])
+                            if config.get("coordinate_system"):
+                                group.coordinate_system = str(config["coordinate_system"])
+                        updated_groups.add(dataset.group_id)
         db.commit()
     except Exception:
         db.rollback()
@@ -682,10 +720,15 @@ def create_normalized_file(
     new_file.approval_status = "PENDING"
     new_file.submitted_by = new_file.submitted_at = new_file.approved_by = new_file.approval_note = None
     # 2. Ghi nhận lịch sử làm sạch vào bảng data_cleaning_histories
+    operation = (
+        "PNEUMA_UNPIVOT_AND_NORMALIZE"
+        if cleaning_parameters.get("is_pneuma", True)
+        else "CANONICAL_TRAJECTORY_NORMALIZE"
+    )
     history = DataCleaningHistory(
         dataset_file_id=new_file_id,
         step_order=1,
-        cleaning_operation="PNEUMA_UNPIVOT_AND_NORMALIZE",
+        cleaning_operation=operation,
         parameters=cleaning_parameters,
         records_before=records_before,
         records_after=total_records,

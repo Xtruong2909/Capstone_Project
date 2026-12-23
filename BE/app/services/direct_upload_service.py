@@ -73,11 +73,29 @@ def _cleanup(db: Session, state: dict) -> None:
         cleanup_failed_file(reference, upload_root=config.DATASET_UPLOAD_DIR)
 
 
+def _parse_direct_filename(filename: str, payload_or_meta: dict) -> object:
+    mode = payload_or_meta.get('upload_mode') or 'auto'
+    tz_name = payload_or_meta.get('timezone')
+    crs = payload_or_meta.get('coordinate_system')
+    sensor_id = payload_or_meta.get('sensor_id')
+    allow_generic = mode == 'generic' or bool(tz_name) or bool(crs) or bool(sensor_id)
+    return parse_recording_filename(
+        filename,
+        allow_generic=allow_generic,
+        group_name=payload_or_meta.get('group_name'),
+        source=payload_or_meta.get('source'),
+        sensor_id=sensor_id,
+        timezone_name=tz_name,
+        coordinate_system=crs,
+    )
+
+
 def start_direct_upload(db: Session, owner_id: UUID, payload: DirectUploadRequest) -> DirectUploadResponse:
     if config.STORAGE_BACKEND != 's3':
         raise HTTPException(status_code=409, detail='Kho lưu trữ hiện tại không phải S3.')
+    meta_dict = payload.model_dump(exclude={'files'}, mode='json')
     try:
-        parsed = [parse_recording_filename(item.filename) for item in payload.files]
+        parsed = [_parse_direct_filename(item.filename, meta_dict) for item in payload.files]
         if payload.group_name and len({item.drone_id for item in parsed}) > 1:
             raise ValueError('Tên batch chỉ áp dụng khi tất cả tệp thuộc cùng một drone.')
         if len({item.filename for item in payload.files}) != len(payload.files):
@@ -94,11 +112,16 @@ def start_direct_upload(db: Session, owner_id: UUID, payload: DirectUploadReques
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     job = crud_dataset.create_upload_job(db, uuid4(), owner_id, len(payload.files))
     state = {'stage': 'UPLOADING', 'expires_at': (datetime.now(UTC) + timedelta(hours=24)).timestamp(),
-             'metadata': payload.model_dump(exclude={'files'}, mode='json'), 'files': []}
+             'metadata': meta_dict, 'files': []}
     try:
+        from pathlib import Path
+
         for request, metadata in zip(payload.files, parsed, strict=True):
             file_id = str(uuid4())
-            key = '/'.join(part for part in (config.S3_KEY_PREFIX, metadata.dataset_name, file_id + '.csv') if part)
+            ext = Path(request.filename).suffix.lower()
+            if ext not in {'.csv', '.tsv', '.parquet'}:
+                ext = '.csv'
+            key = '/'.join(part for part in (config.S3_KEY_PREFIX, metadata.dataset_name, file_id + ext) if part)
             upload_id = multipart.create_transfer(key, str(job.id))
             state['files'].append({'file_id': file_id, 'filename': request.filename,
                                    'size': request.size, 'key': key, 'upload_id': upload_id,
@@ -185,8 +208,9 @@ def run_direct_upload(job_id: UUID, ip_address: str | None) -> None:
         job.upload_state = {**state, 'stage': 'SAVING'}
         crud_dataset.save_upload_job(job_db, job)
         results, staged, groups = [], [], {}
+        meta = state.get('metadata') or {}
         for item in state['files']:
-            metadata = parse_recording_filename(item['filename'])
+            metadata = _parse_direct_filename(item['filename'], meta)
             result = RecordingUploadResult(original_filename=item['filename'],
                                            dataset_name=metadata.dataset_name, status='ERROR')
             results.append(result)
@@ -205,7 +229,17 @@ def run_direct_upload(job_id: UUID, ip_address: str | None) -> None:
             job.processed_files = count
             crud_dataset.save_upload_job(job_db, job)
 
-        prepared = PreparedBatch(len(results), results, groups, staged, **state['metadata'])
+        prepared = PreparedBatch(
+            len(results), results, groups, staged,
+            source=meta.get('source'),
+            location_name=meta.get('location_name'),
+            description=meta.get('description'),
+            group_name=meta.get('group_name'),
+            timezone=meta.get('timezone'),
+            coordinate_system=meta.get('coordinate_system'),
+            sensor_id=meta.get('sensor_id'),
+            upload_mode=meta.get('upload_mode') or 'auto',
+        )
         result = finish_pneuma_batch(db, prepared, job.created_by, ip_address, update_progress)
         job.status = 'FAILED' if result.failed_count == result.total_files else 'COMPLETED'
         job.processed_files = len(results)

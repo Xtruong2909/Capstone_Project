@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { formatAthensRecordingDateTime, formatTrafficFlow } from '../utils/formatters'
+import { formatDatasetDateTime, formatTimezoneLabel, formatTrafficFlow } from '../utils/formatters'
 import { sortRecordingSessions } from '../utils/sortRecordingSessions'
 import ValidationSessionMetricsTable from './ValidationSessionMetricsTable'
 import { usePredictionSessionMetrics } from '../../../hooks/usePredictionSessionMetrics'
@@ -71,7 +71,7 @@ export function ModelSummaryTable({ summaries }) {
   </section>
 }
 
-export function PredictionDetailsTable({ rows, sessionsById, subsetLabel = 'Test', showSessionSummary = false, showSessionMetrics = false }) {
+export function PredictionDetailsTable({ rows, sessionsById, subsetLabel = 'Test', showSessionSummary = false, showSessionMetrics = false, timeZone }) {
   const [selectedSessionId, setSelectedSessionId] = useState('')
   const [model, setModel] = useState('all')
   const [horizon, setHorizon] = useState('all')
@@ -103,6 +103,8 @@ export function PredictionDetailsTable({ rows, sessionsById, subsetLabel = 'Test
       || predictionModelOrder(left) - predictionModelOrder(right)),
   [sessionRows, model, horizon])
   const sessionMetrics = usePredictionSessionMetrics(visibleRows)
+  const activeTimeZone = timeZone || sessionsById?.[sessionId]?.timezone || visibleRows[0]?.timezone || rows[0]?.timezone || 'Europe/Athens'
+  const tzLabel = formatTimezoneLabel(activeTimeZone)
 
   return <section className="sci-experiment-results-section">
     <div className="sci-experiment-results-section__heading">
@@ -126,14 +128,15 @@ export function PredictionDetailsTable({ rows, sessionsById, subsetLabel = 'Test
     </div>
     {sessionRows.length && !visibleRows.length && <p>Session này không có dự đoán phù hợp với bộ lọc.</p>}
     {visibleRows.length ? <div className="sci-table-wrap sci-experiment-predictions-table"><table className="sci-table"><thead><tr>
-      <th>Mô hình</th><th>Mốc</th><th>Thời điểm dự báo (Athens)</th><th>Thời điểm cần dự báo (Athens)</th>
+      <th>Mô hình</th><th>Mốc</th><th>Thời điểm dự báo ({tzLabel})</th><th>Thời điểm cần dự báo ({tzLabel})</th>
       <th>Thực tế</th><th>Dự báo</th>
     </tr></thead><tbody>{visibleRows.map((row, index) => {
+      const rowTz = row.timezone || activeTimeZone
       return <tr className={`sci-prediction-row sci-prediction-row--h${row.horizon_minutes}`} key={`${row.model}:${row.horizon_minutes}:${row.forecast_origin_time}:${row.target_timestamp}:${index}`}>
       <td><span className={`sci-model-badge sci-model-badge--${String(row.model).toLowerCase()}`}>{row.model}</span></td>
       <td><span className={`sci-horizon-badge sci-horizon-badge--h${row.horizon_minutes}`}>+{row.horizon_minutes} phút</span></td>
-      <td>{formatAthensRecordingDateTime(row.forecast_origin_time)}</td>
-      <td>{formatAthensRecordingDateTime(row.target_timestamp)}</td>
+      <td>{formatDatasetDateTime(row.forecast_origin_time, rowTz)}</td>
+      <td>{formatDatasetDateTime(row.target_timestamp, rowTz)}</td>
       <td>{formatTrafficFlow(row.actual_traffic_flow)}</td>
       <td>{formatTrafficFlow(row.predicted_traffic_flow)}</td>
     </tr>})}</tbody></table></div> : !sessionRows.length && <p>Chưa có dự đoán trên tập {subsetLabel}.</p>}

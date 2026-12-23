@@ -56,6 +56,8 @@ from app.services.recording_time_service import (
     numeric_timestamp,
     recording_start_from_filename,
     recording_timestamp,
+    resolve_dataset_timezone,
+    resolve_session_start,
 )
 from app.services.temporal_aggregation_batch import (
     RecordBatchCursor,
@@ -129,8 +131,14 @@ def create_temporal_aggregation(
         raise HTTPException(403, "Dataset has no approved dataset_file")
     dataset, dataset_file = pair
     history = repo.get_cleaning_history(db, dataset_file.id)
-    if history is None or not (history.parameters or {}).get("is_pneuma"):
-        raise HTTPException(409, "Dataset File has no normalized pNEUMA provenance")
+    params = (history.parameters or {}) if history is not None else {}
+    has_canonical_provenance = bool(
+        params.get("is_pneuma")
+        or params.get("canonical_schema_version")
+        or params.get("source_session_row_counts")
+    )
+    if history is None or not has_canonical_provenance:
+        raise HTTPException(409, "Dataset File has no normalized canonical trajectory provenance")
     # Validate metadata here; S3 download belongs to the background worker.
     if dataset_file.file_format.upper() != 'PARQUET':
         raise HTTPException(409, 'Dataset File must be exported as normalized Parquet')
@@ -143,6 +151,19 @@ def create_temporal_aggregation(
     if active is not None:
         raise HTTPException(409, f"Aggregation is already processing: {active.id}")
 
+    group = getattr(dataset, "group", None)
+    dataset_tz = resolve_dataset_timezone(
+        group=group,
+        dataset=dataset,
+        mapping_config=params,
+        filename=getattr(sessions[0], "original_filename", None) if sessions else None,
+    )
+    dataset_crs = (
+        params.get("coordinate_system")
+        or getattr(dataset, "coordinate_system", None)
+        or getattr(group, "coordinate_system", None)
+        or "wgs84"
+    )
     aggregation_id = uuid4()
     job = TrafficAggregationJob(
         id=aggregation_id,
@@ -163,7 +184,9 @@ def create_temporal_aggregation(
             "group_id": str(payload.group_id),
             "session_ids": [str(session.id) for session in sessions],
             "source": "normalized_parquet",
-            "timezone": "UTC",
+            "timezone": dataset_tz,
+            "coordinate_system": dataset_crs,
+            "speed_unit": params.get("speed_unit"),
             "vehicle_count": "COUNT DISTINCT track_id per session and time bin",
         },
         created_at=datetime.now(UTC),
@@ -197,7 +220,9 @@ def create_group_temporal_aggregation(
     if not datasets:
         raise HTTPException(404, "No Dataset found in this group")
     if payload.counting_line is not None:
-        validate_counting_line(payload.counting_line)
+        group = crud_dataset.get_dataset_group_by_id(db, payload.group_id)
+        group_crs = getattr(group, "coordinate_system", None) or "wgs84"
+        validate_counting_line(payload.counting_line, coordinate_system=group_crs)
         if payload.aggregation_interval != 60:
             raise HTTPException(422, "Traffic Flow yêu cầu khoảng thời gian 60 giây")
     jobs: list[TrafficAggregationJob] = []
@@ -222,7 +247,7 @@ def create_group_temporal_aggregation(
                 "algorithm_version": FLOW_ALGORITHM_VERSION,
                 "direction": "both",
                 "speed_unit": "km/h",
-                "timezone": "Europe/Athens",
+                "timezone": job.job_metadata.get("timezone") or "UTC",
             }
         jobs.append(job)
         results.extend(child_results)
@@ -441,11 +466,29 @@ def _timestamp(value: Any, recording_start: datetime | None) -> datetime:
     return timestamp
 
 
+def _resolve_speed_factor(history: DataCleaningHistory, parquet_file: pq.ParquetFile) -> float:
+    params = getattr(history, "parameters", None) or {}
+    speed_unit = params.get("speed_unit")
+    if not speed_unit and parquet_file.schema_arrow.metadata:
+        raw = parquet_file.schema_arrow.metadata.get(b"speed_unit")
+        if raw:
+            speed_unit = raw.decode("utf-8", errors="ignore")
+    if speed_unit:
+        cleaned = str(speed_unit).strip().lower()
+        if cleaned in {"km/h", "kmh", "kph"}:
+            return 1.0
+        if cleaned in {"m/s", "ms"}:
+            return METERS_PER_SECOND_TO_KMH
+    # Legacy pre-v2 Parquet files without speed_unit metadata retain legacy scaling.
+    return METERS_PER_SECOND_TO_KMH
+
+
 def aggregate_normalized_rows(
     rows: Iterable[tuple[Any, ...]],
     *,
     aggregation_interval: int,
     recording_start: datetime | None,
+    speed_factor: float = METERS_PER_SECOND_TO_KMH,
 ) -> tuple[list[dict[str, Any]], int]:
     """Return observed bins only; track IDs are unique within each session/bin."""
     bins: dict[datetime, dict[str, Any]] = {}
@@ -474,7 +517,7 @@ def aggregate_normalized_rows(
             except (TypeError, ValueError):
                 speed = math.nan
             if math.isfinite(speed) and speed >= 0:
-                group["speed_sum"] += speed * METERS_PER_SECOND_TO_KMH
+                group["speed_sum"] += speed * speed_factor
                 group["speed_count"] += 1
     if not bins:
         raise SessionAggregationError("Recording Session contains no normalized observations")
@@ -580,6 +623,7 @@ def run_temporal_aggregation(*, db_session_factory: Any, aggregation_id: UUID) -
                 db, history, selected_sessions, parquet_file.metadata.num_rows,
             )
             track_column, time_column, speed_column = _normalized_columns(parquet_file)
+            speed_factor = _resolve_speed_factor(history, parquet_file)
             columnar = supports_batch_aggregation(parquet_file.schema_arrow, track_column, time_column, speed_column)
             if columnar:
                 cursor = RecordBatchCursor(parquet_file.iter_batches(batch_size=DEFAULT_BATCH_SIZE,
@@ -595,8 +639,17 @@ def run_temporal_aggregation(*, db_session_factory: Any, aggregation_id: UUID) -
                 result.status = "RUNNING"
                 db.commit()
                 try:
-                    options = {'aggregation_interval': job.aggregation_interval,
-                               'recording_start': recording_start_from_filename(session.original_filename)}
+                    resolved_start, _zone = resolve_session_start(
+                        session,
+                        dataset=dataset,
+                        group=getattr(dataset, "group", None),
+                        mapping_config=getattr(history, "parameters", None) or {},
+                    )
+                    options = {
+                        'aggregation_interval': job.aggregation_interval,
+                        'recording_start': resolved_start,
+                        'speed_factor': speed_factor,
+                    }
                     if columnar:
                         buckets, records_read = aggregate_numeric_batches(session_rows, track_column=track_column,
                             time_column=time_column, speed_column=speed_column, **options)
@@ -674,9 +727,32 @@ def _run_flow_sessions(
     with pq.ParquetFile(path) as file:
         counts = _session_row_counts(db, history, sessions, file.metadata.num_rows)
     line = CountingLine.model_validate(job.job_metadata["counting_line"])
+    params = getattr(history, "parameters", None) or {}
+    try:
+        dataset = crud_dataset.get_dataset_by_id(db, job.dataset_id)
+    except Exception:
+        dataset = None
+    group = getattr(dataset, "group", None) if dataset is not None else None
     offset = 0
     for session, count in zip(sessions, counts, strict=True):
-        source = SessionSource(session.id, "", session.original_filename, str(path), offset, count)
+        tz_name = resolve_dataset_timezone(
+            group=group, dataset=dataset, session=session, mapping_config=params,
+            filename=session.original_filename,
+        )
+        crs = (
+            params.get("coordinate_system")
+            or (getattr(dataset, "coordinate_system", None) if dataset is not None else None)
+            or (getattr(group, "coordinate_system", None) if group is not None else None)
+            or "wgs84"
+        )
+        source = SessionSource(
+            session.id, "", session.original_filename, str(path), offset, count,
+            timezone=tz_name,
+            coordinate_system=crs,
+            scheduled_start=getattr(session, "scheduled_start", None),
+            speed_unit=params.get("speed_unit"),
+            time_representation=params.get("time_representation"),
+        )
         offset += count
         result = results[session.id]
         if result.status in ("COMPLETED", "FAILED"):

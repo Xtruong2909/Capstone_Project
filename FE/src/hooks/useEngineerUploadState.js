@@ -4,12 +4,34 @@ import { useEngineerJob, useEngineerMutation } from './useEngineerData'
 import { useLanguage } from './useLanguage'
 import { MAX_UPLOAD_SIZE_BYTES } from '../features/engineer/utils/engineerHelpers'
 
-const FILENAME_REGEX = /^(?:\d{8}_d\d+_\d{4}_\d{4}|tumdot_muc_part_[1-9][0-9]*)\.csv$/i
+const PNEUMA_REGEX = /^\d{8}_d\d+_\d{4}_\d{4}\.csv$/i
+const TUMDOT_REGEX = /^tumdot_muc_part_[1-9][0-9]*\.csv$/i
+const SUPPORTED_EXT_REGEX = /\.(?:csv|tsv|parquet)$/i
+
+function detectPreset(filename) {
+  if (PNEUMA_REGEX.test(filename)) return 'pneuma'
+  if (TUMDOT_REGEX.test(filename)) return 'tumdot'
+  return 'generic'
+}
+
+function isSafeFilename(filename) {
+  if (!filename || filename.length > 255) return false
+  if (filename.includes('/') || filename.includes('\\') || filename.includes('..')) return false
+  return SUPPORTED_EXT_REGEX.test(filename)
+}
 
 export function useEngineerUploadState() {
   const { t } = useLanguage()
   const [files, setFiles] = useState([])
-  const [metadata, setMetadata] = useState({ group_name: '', source: '', location_name: '', description: '' })
+  const [metadata, setMetadata] = useState({
+    group_name: '',
+    source: '',
+    location_name: '',
+    description: '',
+    timezone: '',
+    coordinate_system: '',
+    sensor_id: '',
+  })
   const [progress, setProgress] = useState(0)
   const [uploadPhase, setUploadPhase] = useState('preparing')
   const [result, setResult] = useState(null)
@@ -35,14 +57,16 @@ export function useEngineerUploadState() {
   }, [mutation.busy])
 
   const analyzedFiles = useMemo(() => files.map((file) => {
-    const error = !FILENAME_REGEX.test(file.name)
-      ? t('File name must match YYYYMMDD_dX_HHMM_HHMM.csv')
+    const preset = detectPreset(file.name)
+    const error = !isSafeFilename(file.name)
+      ? t('Supported formats: .csv, .tsv, .parquet (safe file name without path separators)')
       : file.size === 0 ? t('File is empty (0 bytes)')
         : file.size > MAX_UPLOAD_SIZE_BYTES ? t('File exceeds maximum upload size (2.5 GB)') : null
-    return { file, name: file.name, size: file.size, isValid: !error, error }
+    return { file, name: file.name, size: file.size, preset, isValid: !error, error }
   }), [files, t])
   const invalidFilesCount = analyzedFiles.filter((item) => !item.isValid).length
   const totalValidBytes = analyzedFiles.filter((item) => item.isValid).reduce((sum, item) => sum + item.size, 0)
+  const hasGenericFiles = analyzedFiles.some((item) => item.isValid && item.preset === 'generic')
   const locked = () => busy || pending.current
   const handleSelectFiles = (selected) => {
     if (locked()) return
@@ -67,7 +91,7 @@ export function useEngineerUploadState() {
   }
   const handleRemoveAllInvalid = () => {
     if (locked()) return
-    setFiles((previous) => previous.filter((file) => FILENAME_REGEX.test(file.name)
+    setFiles((previous) => previous.filter((file) => isSafeFilename(file.name)
       && file.size > 0 && file.size <= MAX_UPLOAD_SIZE_BYTES))
     setValidationError('')
   }
@@ -89,7 +113,7 @@ export function useEngineerUploadState() {
     event.preventDefault()
     if (locked()) return
     if (!files.length) {
-      setValidationError(t('Select at least one CSV recording session to upload.'))
+      setValidationError(t('Select at least one CSV, TSV, or Parquet trajectory file to upload.'))
       return
     }
     if (invalidFilesCount) {
@@ -104,7 +128,12 @@ export function useEngineerUploadState() {
     job.track(null)
     try {
       await mutation.run(async () => {
-        const response = await engineerService.upload({ files, ...metadata }, (event) => {
+        const payload = {
+          files,
+          ...metadata,
+          upload_mode: hasGenericFiles ? 'generic' : 'auto',
+        }
+        const response = await engineerService.upload(payload, (event) => {
           if (!mounted.current) return
           setUploadPhase(event.phase || 'local')
           if (event.total) setProgress(Math.round((event.loaded * 100) / event.total))
@@ -116,9 +145,11 @@ export function useEngineerUploadState() {
       }, undefined, '')
     } finally { pending.current = false }
   }
-  return { files, metadata, setMetadata, progress, uploadPhase, validationError,
+  return {
+    files, metadata, setMetadata, progress, uploadPhase, validationError,
     mutation, job, busy, finalResult: result || job.data?.result,
-    analyzedFiles, invalidFilesCount, totalValidBytes, handleSelectFiles, handleRemoveFile,
-    handleRemoveAllInvalid, handleClearAllFiles, handleUploadSubmit, reset }
+    analyzedFiles, invalidFilesCount, totalValidBytes, hasGenericFiles,
+    handleSelectFiles, handleRemoveFile, handleRemoveAllInvalid, handleClearAllFiles,
+    handleUploadSubmit, reset,
+  }
 }
-

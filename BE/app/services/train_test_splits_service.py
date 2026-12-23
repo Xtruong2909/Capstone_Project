@@ -101,6 +101,11 @@ def build_split_plan(
             info["sample_count"] += 1
 
     if split_strategy == "DAY_BASED":
+        if any(info["recording_date"] is None for info in session_info.values()):
+            raise HTTPException(
+                422,
+                "Không thể chia DAY_BASED vì có phiên không có ngày ghi hình (recording_date); hãy chọn SESSION_BASED.",
+            )
         dates = sorted({info["recording_date"] for info in session_info.values()})
         train_count = _train_group_count(len(dates), train_ratio)
         train_dates = set(dates[:train_count])
@@ -136,7 +141,15 @@ def build_split_plan(
         _utc(row.timestamp) - timedelta(minutes=LAG_HISTORY_MINUTES)
         for row, _ in test_rows
     )
-    has_leakage = train_latest_target >= test_earliest_history
+    # Undated relative-time sessions share the synthetic 1970-01-01 anchor; check
+    # session isolation instead of raising a false epoch-overlap leakage error.
+    is_undated_relative = (
+        split_strategy == "SESSION_BASED"
+        and all(info["recording_date"] is None for info in session_info.values())
+        and train_latest_target.year == 1970
+        and test_earliest_history.year == 1970
+    )
+    has_leakage = False if is_undated_relative else (train_latest_target >= test_earliest_history)
     if has_leakage:
         raise HTTPException(422, {
             "code": "TRAIN_TEST_DATA_LEAKAGE",
@@ -166,7 +179,11 @@ def build_split_plan(
         return [{
             "dataset_id": str(session_info[session_id]["dataset_id"]),
             "session_id": str(session_id),
-            "recording_date": session_info[session_id]["recording_date"].isoformat(),
+            "recording_date": (
+                session_info[session_id]["recording_date"].isoformat()
+                if session_info[session_id]["recording_date"] is not None
+                else None
+            ),
             "sample_count": counts[session_id],
         } for session_id in ordered]
 

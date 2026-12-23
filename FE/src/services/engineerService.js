@@ -83,9 +83,21 @@ export const engineerService = {
       get(groupPath(group_id) + '/columns', {}, signal),
       get(groupPath(group_id) + '/column-mappings', {}, signal),
     ])
-    return { ...schema, mappings: mapping.mappings }
+    return {
+      ...schema,
+      mappings: mapping.mappings,
+      config: mapping.config || schema.config || null,
+      readiness: mapping.readiness || schema.readiness || null,
+    }
   },
-  async saveMapping(groupId, mappings) { return (await apiClient.patch(groupPath(groupId) + '/column-mappings', { mappings })).data },
+  async saveMapping(groupId, mappings, config = null) {
+    const body = config ? { mappings, config } : { mappings }
+    return (await apiClient.patch(groupPath(groupId) + '/column-mappings', body)).data
+  },
+  runQualityCheck: async (groupId) => (await apiClient.post(groupPath(groupId) + '/quality-checks')).data,
+  getLatestQualityCheck: ({ group_id }, signal) => get(groupPath(group_id) + '/quality-checks/latest', {}, signal),
+  getQualityIssues: ({ group_id, check_id, ...params }, signal) =>
+    get(`${groupPath(group_id)}/quality-checks/${check_id}/issues`, params, signal),
   async normalize(groupId) { return (await apiClient.post(groupPath(groupId) + '/normalize')).data },
   async exportGroup(groupId) { return (await apiClient.post(groupPath(groupId) + '/export')).data },
   getProcessingJob: ({ group_id, job_id }, signal) => get(groupPath(group_id) + '/processing-jobs/' + job_id, {}, signal),

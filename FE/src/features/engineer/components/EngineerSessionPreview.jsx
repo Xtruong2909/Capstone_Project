@@ -7,7 +7,7 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import { useEngineerPreview } from '../../../hooks/useEngineerPreview'
-import { formatBytes } from '../utils/engineerHelpers'
+import { formatBytes, formatStructureLabel } from '../utils/engineerHelpers'
 
 const TYPE_LABELS = {
   integer: 'Số nguyên', float: 'Số thực', string: 'Văn bản', boolean: 'Luận lý',
@@ -136,6 +136,28 @@ export default function EngineerSessionPreview({ groupId, datasetId, sessionId }
                 </span>
                 {previewData.has_more_columns && <span className="eng-preview__hint">Đang xem {previewData.columns?.length || 0} cột</span>}
               </div>
+              <div className="eng-kv-item">
+                <span className="eng-kv-item__label">Cấu trúc nhận diện</span>
+                <span className="eng-kv-item__value">
+                  {formatStructureLabel(previewData.detected_structure)}
+                </span>
+                <span className="eng-preview__hint">
+                  {(previewData.representation || previewRepresentation) === 'normalized' ? 'Chế độ: Đã chuẩn hóa' : 'Chế độ: Dữ liệu thô'}
+                </span>
+              </div>
+              {(previewData.pagination?.total_rows != null || previewData.row_count_pending) && (
+                <div className="eng-kv-item">
+                  <span className="eng-kv-item__label">Tổng số dòng</span>
+                  <span className="eng-kv-item__value">
+                    {previewData.pagination?.total_rows != null
+                      ? previewData.pagination.total_rows.toLocaleString('vi-VN')
+                      : 'Đang đếm…'}
+                  </span>
+                  <span className="eng-preview__hint">
+                    {previewData.row_count_pending ? 'Đang tính toán nền' : 'Số bản ghi chính xác'}
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Paginated Data Table (column types integrated into header) */}
@@ -241,7 +263,9 @@ export default function EngineerSessionPreview({ groupId, datasetId, sessionId }
                   {previewData.pagination.returned_rows} dòng
                   {previewData.pagination.total_rows != null
                     ? ` / ${previewData.pagination.total_rows.toLocaleString('vi-VN')} bản ghi`
-                    : ''}
+                    : previewData.row_count_pending
+                      ? ' (đang đếm tổng số dòng…)'
+                      : ''}
                 </span>
                 <div style={{ display: 'flex', gap: '0.4rem' }}>
                   <button

@@ -39,8 +39,9 @@ def supports_batch_aggregation(schema: pa.Schema, track: str, time: str, speed: 
     def numeric(kind: pa.DataType) -> bool:
         return pa.types.is_integer(kind) or pa.types.is_floating(kind)
 
+    track_type = schema.field(track).type
     return (
-        pa.types.is_integer(schema.field(track).type)
+        (pa.types.is_integer(track_type) or pa.types.is_string(track_type) or pa.types.is_large_string(track_type))
         and numeric(schema.field(time).type)
         and (
             speed is None
@@ -58,6 +59,7 @@ def aggregate_numeric_batches(
     speed_column: str | None,
     aggregation_interval: int,
     recording_start: datetime | None,
+    speed_factor: float = 3.6,
 ) -> tuple[list[dict[str, Any]], int]:
     """Count distinct tracks across chunks, with observation-weighted mean speed."""
     bins: dict[int, dict[str, Any]] = {}
@@ -99,7 +101,7 @@ def aggregate_numeric_batches(
         if speed_column:
             speeds = pc.cast(batch.column(batch.schema.get_field_index(speed_column)), pa.float64())
             valid = pc.and_(pc.is_finite(speeds), pc.greater_equal(speeds, 0))
-            speeds = pc.if_else(valid, pc.multiply(speeds, 3.6), None)
+            speeds = pc.if_else(valid, pc.multiply(speeds, speed_factor), None)
             summaries = (
                 pa.table({"bucket": buckets, "speed": speeds})
                 .group_by(

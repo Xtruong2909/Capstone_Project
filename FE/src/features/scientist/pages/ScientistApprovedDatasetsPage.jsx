@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { BarChart3, ChevronRight, Database, FlaskConical, FolderOpen, Layers, RefreshCw, Search, ShieldCheck, TrendingUp } from 'lucide-react'
+import { BarChart3, ChevronRight, Database, FlaskConical, FolderOpen, Globe, Layers, MapPin, RefreshCw, Search, ShieldCheck, TrendingUp } from 'lucide-react'
 import { useApprovedGroups, useGroupDatasets } from '../../../hooks/useScientistData'
 import { useLanguage } from '../../../hooks/useLanguage'
 import ScientistBackLink from '../components/ScientistBackLink'
@@ -17,18 +17,38 @@ export default function ScientistApprovedDatasetsPage() {
   const datasetCollections = useMemo(() => {
     const query = search.trim().toLocaleLowerCase()
     const matchesSearch = (item) =>
-      `${item.group_name || ''} ${item.source || ''} ${item.drone_id || ''}`.toLocaleLowerCase().includes(query)
-    const pneumaBatches = groups.filter((item) =>
-      // Batch 03 is stored with the historical source spelling 'pneuam'.
-      ['pneuma', 'pneuam'].includes(item.source?.trim().toLowerCase())
-      && /^Batch (0[1-9]|10)$/i.test(item.group_name?.trim() || ''))
-      .sort((left, right) => left.group_name.trim().localeCompare(right.group_name.trim(), undefined, { numeric: true }))
-    const tumdotBatches = groups.filter((item) => item.source?.trim().toLowerCase() === 'tumdot-muc')
+      `${item.group_name || ''} ${item.source || ''} ${item.drone_id || ''} ${item.timezone || ''}`
+        .toLocaleLowerCase().includes(query)
 
-    return [
-      { name: 'pNEUMA', total: pneumaBatches.length, batches: pneumaBatches.filter(matchesSearch) },
-      { name: 'TUMDOT-MUC', total: tumdotBatches.length, batches: tumdotBatches.filter(matchesSearch) },
-    ].filter((collection) => collection.total > 0)
+    const grouped = new Map()
+    for (const item of groups) {
+      const rawSource = (item.source || '').trim()
+      const lower = rawSource.toLowerCase()
+      // Normalize the historical 'pneuam' typo in Batch 03 into the pNEUMA collection.
+      const label = ['pneuma', 'pneuam'].includes(lower)
+        ? 'pNEUMA'
+        : lower === 'tumdot-muc'
+          ? 'TUMDOT-MUC'
+          : (rawSource || 'Custom Trajectory Datasets')
+      if (!grouped.has(label)) grouped.set(label, [])
+      grouped.get(label).push(item)
+    }
+
+    return [...grouped.entries()]
+      .sort(([left], [right]) => {
+        if (left === 'pNEUMA') return -1
+        if (right === 'pNEUMA') return 1
+        if (left === 'TUMDOT-MUC') return -1
+        if (right === 'TUMDOT-MUC') return 1
+        return left.localeCompare(right, undefined, { numeric: true })
+      })
+      .map(([name, items]) => {
+        const sorted = [...items].sort((a, b) =>
+          (a.group_name || '').trim().localeCompare((b.group_name || '').trim(), undefined, { numeric: true }),
+        )
+        return { name, total: sorted.length, batches: sorted.filter(matchesSearch) }
+      })
+      .filter((collection) => collection.total > 0)
   }, [groups, search])
   const visibleCollections = datasetCollections.filter((collection) => collection.batches.length > 0)
   const visibleDatasets = useMemo(() => datasets.filter((item) =>
@@ -64,7 +84,9 @@ export default function ScientistApprovedDatasetsPage() {
           <span className="sci-overview-row__info"><span className="sci-overview-row__title-line"><span className="sci-overview-row__name">{item.group_name || `Batch ${item.group_id.slice(0, 8)}`}</span>
             <span className="sci-pill sci-pill--approved"><ShieldCheck size={12} /> Đã duyệt</span></span>
             <span className="sci-overview-row__meta"><span className="sci-overview-row__meta-item"><Database size={13} /> {item.approved_datasets} dataset đã duyệt</span>
-              <span className="sci-overview-row__meta-item"><Layers size={13} /> {item.source}</span></span>
+              <span className="sci-overview-row__meta-item"><Layers size={13} /> {item.source}</span>
+              {item.timezone && <span className="sci-overview-row__meta-item"><Globe size={13} /> {item.timezone}</span>}
+              {item.coordinate_system && <span className="sci-overview-row__meta-item"><MapPin size={13} /> {item.coordinate_system === 'local_meters' ? 'Local (m)' : 'WGS84'}</span>}</span>
           </span></Link><span className="sci-batch-actions">
             <span className="sci-mode-switch">
               <Link className="sci-mode-switch__btn sci-mode-switch__btn--train" to={`/scientist/datasets/groups/${item.group_id}/train`}><FlaskConical size={14} /> Huấn luyện</Link>

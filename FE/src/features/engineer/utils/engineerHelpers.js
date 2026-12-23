@@ -1,6 +1,6 @@
 import { readEngineerStorage, writeEngineerStorage } from '../../../services/engineerStorage'
 
-export const ALLOWED_EXTENSIONS = ['.csv', '.json', '.xls', '.xlsx', '.parquet']
+export const ALLOWED_EXTENSIONS = ['.csv', '.tsv', '.json', '.xls', '.xlsx', '.parquet']
 export const MAX_UPLOAD_SIZE_BYTES = 2.5 * 1024 ** 3 // 2.5 GiB, matching the backend default
 export const RECORD_CACHE_STORAGE_KEY = 'pneuma_de_record_counts_v1'
 
@@ -27,8 +27,15 @@ export function formatStructureLabel(structure) {
   switch (structure) {
     case 'pneuma_trajectory':
       return 'Quỹ đạo UAV pNEUMA'
+    case 'tidy_trajectory':
+      return 'Quỹ đạo dạng bảng (Tidy Trajectory)'
+    case 'tabular_parquet':
+      return 'Apache Parquet (Canonical / Tabular)'
     case 'generic_csv':
+    case 'csv_with_header':
       return 'CSV tiêu chuẩn'
+    case 'csv_without_header':
+      return 'CSV không có header'
     case 'generic_parquet':
       return 'Apache Parquet'
     case 'generic_json':

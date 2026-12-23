@@ -20,7 +20,11 @@ from app.models.sharing import (
 from app.models.user import User
 from app.services.dataset_access_service import check_dataset_access
 from app.services.dataset_review_service import list_recording_sessions
-from app.services.recording_time_service import recording_start_from_filename, recording_timestamp
+from app.services.recording_time_service import (
+    recording_start_from_filename,
+    recording_timestamp,
+    resolve_zone,
+)
 from app.services.train_test_splits_service import get_accessible_split
 
 DETAIL_PAGE_SIZE = 20
@@ -40,10 +44,11 @@ def _not_found() -> HTTPException:
     return _error("SHARE_NOT_FOUND", "Không tìm thấy kết quả đã chia sẻ", 404)
 
 
-def _athens_iso(value: datetime) -> str:
-    """Match the recording clock shown by scientist experiment and forecast views."""
+def _athens_iso(value: datetime, tz_name: str | None = None) -> str:
+    """Format timestamp in the dataset's configured recording timezone."""
+    zone = resolve_zone(tz_name, fallback="Europe/Athens") if tz_name else ATHENS
     instant = value if value.tzinfo else value.replace(tzinfo=UTC)
-    return instant.astimezone(ATHENS).isoformat()
+    return instant.astimezone(zone).isoformat()
 
 
 def require_owner(share: SharedReport, user: User) -> None:

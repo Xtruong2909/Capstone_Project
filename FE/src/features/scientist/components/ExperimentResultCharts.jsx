@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { CartesianGrid, LabelList, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { formatAthensRecordingDateTime, formatTrafficFlow } from '../utils/formatters'
+import { formatDatasetDateTime, formatTrafficFlow } from '../utils/formatters'
 
 const HORIZONS = [1, 3, 5]
 
@@ -60,7 +60,7 @@ export function ForecastHorizonErrorChart({ metrics }) {
   </section>
 }
 
-export function ActualPredictedChart({ predictions = [], sessionsById = {}, subsetLabel = 'Test' }) {
+export function ActualPredictedChart({ predictions = [], sessionsById = {}, subsetLabel = 'Test', timeZone }) {
   const [horizon, setHorizon] = useState(1)
   const [selectedSessionId, setSelectedSessionId] = useState('')
   const sessionSeries = useMemo(() => {
@@ -77,9 +77,10 @@ export function ActualPredictedChart({ predictions = [], sessionsById = {}, subs
         })
       })
     return [...grouped].map(([sessionId, rows]) => {
+      const sessionTz = timeZone || sessionsById?.[sessionId]?.timezone || 'Europe/Athens'
       const data = rows.filter((row) => row.timestamp && Number.isFinite(row.actual) && Number.isFinite(row.predicted))
         .sort((left, right) => new Date(left.timestamp) - new Date(right.timestamp))
-        .map((row) => ({ ...row, timeLabel: formatAthensRecordingDateTime(row.timestamp) }))
+        .map((row) => ({ ...row, timeLabel: formatDatasetDateTime(row.timestamp, sessionTz) }))
       return {
         sessionId,
         sessionName: sessionsById[sessionId]?.original_filename || (sessionId === 'unknown' ? 'Session chưa xác định' : `Session ${sessionId.slice(0, 8)}`),
@@ -89,7 +90,7 @@ export function ActualPredictedChart({ predictions = [], sessionsById = {}, subs
       }
     }).filter((session) => session.data.length > 0)
       .sort((left, right) => new Date(left.data[0].timestamp) - new Date(right.data[0].timestamp))
-  }, [horizon, predictions, sessionsById])
+  }, [horizon, predictions, sessionsById, timeZone])
   const sessionId = sessionSeries.some((session) => session.sessionId === selectedSessionId)
     ? selectedSessionId : sessionSeries[0]?.sessionId || ''
   const visibleSessionSeries = sessionSeries.filter((session) => session.sessionId === sessionId)

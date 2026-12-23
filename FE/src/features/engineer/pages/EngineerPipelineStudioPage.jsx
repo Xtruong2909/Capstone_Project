@@ -9,6 +9,7 @@ import { EngineerBadge, EngineerFeedback, EngineerHeader, EngineerJob, EngineerS
 import EngineerMapping from '../components/EngineerMapping'
 import EngineerBatchBrowser from '../components/EngineerBatchBrowser'
 import EngineerNormalizationPanel from '../components/EngineerNormalizationPanel'
+import EngineerQualityPanel from '../components/EngineerQualityPanel'
 import '../EngineerData.css'
 
 const STEPS = ['Standardize Column Names', 'Normalize Data', 'Export File', 'Submit for Review']
@@ -35,6 +36,7 @@ function Pipeline({ groupId }) {
     </section>
     <EngineerFeedback mutation={mutation} />
     <div hidden={step !== 1}><EngineerMapping mapping={mapping} busy={busy} onDirty={workflow.markDirty} /></div>
+    {step === 2 && <EngineerQualityPanel groupId={groupId} />}
     {(step === 2 || step === 3) && <>
       <section className="admin-card">
         <EngineerHeader title={STEPS[step - 1]} />

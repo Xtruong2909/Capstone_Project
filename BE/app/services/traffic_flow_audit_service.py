@@ -23,32 +23,37 @@ from app.schemas.traffic_flow_preview import (
     TimedGeoPoint,
 )
 from app.services.dataset_preview_service import resolve_stored_file_path
-from app.services.recording_time_service import recording_start_from_filename
 from app.services.traffic_flow_preview_service import (
     FLOW_ALGORITHM_VERSION,
+    _coordinate_scales,
     _data,
+    _meta_from_data,
     _public,
+    _resolve_flow_clock,
     _source,
     calculate_preview,
     crossing_events,
 )
 
 
-def reference_crossings(data: pd.DataFrame, line: CountingLine) -> list[tuple[str, float, str]]:
+def reference_crossings(
+    data: pd.DataFrame,
+    line: CountingLine,
+    *,
+    coordinate_system: str = "wgs84",
+) -> list[tuple[str, float, str]]:
     """Scalar segment geometry, independently implemented without production event flags."""
-    x_scale = 111_320 * math.cos(math.radians(line.a.lat))
-    bx = (line.b.lng-line.a.lng)*x_scale
-    by = (line.b.lat-line.a.lat)*111_320
+    x_scale, y_scale = _coordinate_scales(line.a.lat, coordinate_system)
+    bx = (line.b.lng - line.a.lng) * x_scale
+    by = (line.b.lat - line.a.lat) * y_scale
     length = math.hypot(bx, by)
     if not 2 <= length <= 1000:
         raise HTTPException(422, "Đường đếm phải dài từ 2 đến 1.000 m")
     found: list[tuple[str, float, str]] = []
-    # Sort within each track; adjacent confirmed positions on opposite sides
-    # define one potential passage. Small movements inside the dead band stay neutral.
     for track, points in data.groupby("track_id", sort=False):
         previous: tuple[float, float, float, float] | None = None
         for stamp, lat, lng in points.sort_values("time")[["time", "lat", "lon"]].itertuples(index=False, name=None):
-            x, y = (lng-line.a.lng)*x_scale, (lat-line.a.lat)*111_320
+            x, y = (lng - line.a.lng) * x_scale, (lat - line.a.lat) * y_scale
             side = (bx*y-by*x)/length
             if abs(side) <= .5:
                 continue
@@ -74,22 +79,23 @@ def get_flow_audit(
     if source is None:
         _, source = _source(db, payload.session_id)
     data, _ = _data(source)
+    meta = _meta_from_data(source, data)
+    crs = meta.get("coordinate_system", "wgs84")
     preview = calculate_preview(db, payload.session_id, payload.line, source=source)
     minute_epoch = payload.minute.timestamp()
     minute = next((item for item in preview.minutes
         if abs(datetime.fromisoformat(item.timestamp).timestamp()-minute_epoch) < .001), None)
     if minute is None:
         raise HTTPException(404, "Phút được chọn không có dữ liệu trong phiên")
-    start = recording_start_from_filename(source.filename)
-    if start is None:
-        raise HTTPException(422, "Không xác định được thời gian bắt đầu session")
-    base = start.timestamp() if data.time.max() < 86400 else 0
-    lower, upper = minute_epoch-base, minute_epoch-base+60
-    # Two-second context covers every segment accepted by the continuity guard.
-    window = data.loc[data.time.between(lower-2, upper+2)].copy()
-    events, _ = crossing_events(window, payload.line)
+    start, base, _tz_name = _resolve_flow_clock(source, data, meta)
+    lower, upper = minute_epoch - base, minute_epoch - base + 60
+    window = data.loc[data.time.between(lower - 2, upper + 2)].copy()
+    events, _ = crossing_events(window, payload.line, coordinate_system=crs)
     events = events.loc[events.time.ge(lower) & events.time.lt(upper)]
-    reference = [item for item in reference_crossings(window, payload.line) if lower <= item[1] < upper]
+    reference = [
+        item for item in reference_crossings(window, payload.line, coordinate_system=crs)
+        if lower <= item[1] < upper
+    ]
     actual = sorted([(str(row.track_id), float(row.time), row.direction) for row in events.itertuples()],
         key=lambda item: (item[1], item[0]))
     matches = len(reference) == len(actual) and all(
@@ -101,8 +107,9 @@ def get_flow_audit(
 
     # A rectangular review window includes tracks that do NOT trigger the counter,
     # allowing a reviewer to look for missed passages rather than only true positives.
-    padding_lat = 20/111_320
-    padding_lng = 20/(111_320*math.cos(math.radians(payload.line.a.lat)))
+    x_scale, y_scale = _coordinate_scales(payload.line.a.lat, crs)
+    padding_lat = 20 / y_scale
+    padding_lng = 20 / x_scale
     bounds = CountingLine(
         a=GeoPoint(lat=min(payload.line.a.lat, payload.line.b.lat)-padding_lat,
                    lng=min(payload.line.a.lng, payload.line.b.lng)-padding_lng),
@@ -123,7 +130,7 @@ def get_flow_audit(
         TimedGeoPoint(lat=float(row.lat), lng=float(row.lon), seconds=float(row.time-lower))
         for row in points.itertuples()]) for track, points in near.groupby("track_id", sort=False)]
     examples = [CrossingExample(track_id=str(row.track_id),
-        timestamp=start.fromtimestamp(float(row.time)+base, tz=start.tzinfo).isoformat(),
+        timestamp=datetime.fromtimestamp(float(row.time)+base, tz=start.tzinfo).isoformat(),
         direction=row.direction, position=GeoPoint(lat=row.lat, lng=row.lng),
         speed_kmh=float(row.speed_kmh) if math.isfinite(row.speed_kmh) else None)
         for row in events.itertuples()]

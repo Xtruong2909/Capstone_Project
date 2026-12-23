@@ -12,8 +12,26 @@ import {
 import { formatBytes } from "../utils/engineerHelpers";
 import "../EngineerData.css";
 
-const DEFAULT_SOURCE = "pNEUMA UAV Swarm";
-const DEFAULT_LOCATION = "Athens Central Business District, Greece";
+const DEFAULT_SOURCE = "pNEUMA / TUMDOT-MUC / Custom Trajectory";
+const DEFAULT_LOCATION = "City / Corridor name (optional)";
+const TIMEZONE_PRESETS = [
+  { value: "", label: "Auto-detect" },
+  { value: "UTC", label: "UTC" },
+  { value: "Asia/Ho_Chi_Minh", label: "Asia/Ho_Chi_Minh (ICT +07:00)" },
+  { value: "Europe/Athens", label: "Europe/Athens (EET/EEST)" },
+  { value: "Europe/Berlin", label: "Europe/Berlin (CET/CEST)" },
+  { value: "Europe/London", label: "Europe/London (GMT/BST)" },
+  { value: "Asia/Bangkok", label: "Asia/Bangkok (+07:00)" },
+  { value: "Asia/Singapore", label: "Asia/Singapore (+08:00)" },
+  { value: "Asia/Tokyo", label: "Asia/Tokyo (+09:00)" },
+  { value: "America/New_York", label: "America/New_York (ET)" },
+  { value: "America/Los_Angeles", label: "America/Los_Angeles (PT)" },
+];
+const PRESET_LABELS = {
+  pneuma: { text: "pNEUMA", className: "adm-badge adm-badge--blue" },
+  tumdot: { text: "TUMDOT-MUC", className: "adm-badge adm-badge--purple" },
+  generic: { text: "Generic", className: "adm-badge adm-badge--slate" },
+};
 
 export default function EngineerUploadPage() {
   const { t } = useLanguage();
@@ -61,21 +79,21 @@ export default function EngineerUploadPage() {
               <Upload size={28} />
             </div>
             <strong style={{ fontSize: "15px", color: "#0f172a" }}>
-              {t("Select or drop multiple CSV recording files")}
+              {t("Select or drop trajectory files (.csv, .tsv, .parquet)")}
             </strong>
             <span style={{ fontSize: "12px", color: "#64748b" }}>
               {t(
-                "Each file represents an individual UAV recording flight (e.g. 20181024_d1_0830_0900.csv)",
+                "Supports pNEUMA, TUMDOT-MUC, and any custom trajectory dataset with track_id, time, coordinates, and optional speed/type",
               )}
             </span>
             <input
               ref={fileInputRef}
               type="file"
-              accept=".csv"
+              accept=".csv,.tsv,.parquet"
               multiple
               disabled={busy}
               style={{ display: "none" }}
-              aria-label={t("Select CSV files")}
+              aria-label={t("Select trajectory files")}
               onChange={(e) => handleSelectFiles(e.target.files)}
             />
           </label>
@@ -185,6 +203,11 @@ export default function EngineerUploadPage() {
                       >
                         {item.name}
                       </span>
+                      {item.isValid && item.preset && PRESET_LABELS[item.preset] && (
+                        <span className={PRESET_LABELS[item.preset].className}>
+                          {PRESET_LABELS[item.preset].text}
+                        </span>
+                      )}
                       {!item.isValid && (
                         <small
                           style={{
@@ -287,6 +310,57 @@ export default function EngineerUploadPage() {
                 disabled={busy}
                 onChange={(e) =>
                   setMetadata({ ...metadata, description: e.target.value })
+                }
+              />
+            </label>
+
+            <label className="form-field">
+              <span>{t("Timezone (IANA)")}</span>
+              <select
+                className="admin-input"
+                aria-label={t("Timezone (IANA)")}
+                value={metadata.timezone}
+                disabled={busy}
+                onChange={(e) =>
+                  setMetadata({ ...metadata, timezone: e.target.value })
+                }
+              >
+                {TIMEZONE_PRESETS.map((tz) => (
+                  <option key={tz.value || "auto"} value={tz.value}>
+                    {tz.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="form-field">
+              <span>{t("Coordinate System")}</span>
+              <select
+                className="admin-input"
+                aria-label={t("Coordinate System")}
+                value={metadata.coordinate_system}
+                disabled={busy}
+                onChange={(e) =>
+                  setMetadata({ ...metadata, coordinate_system: e.target.value })
+                }
+              >
+                <option value="">{t("Auto-detect")}</option>
+                <option value="wgs84">WGS84 (lat / lon degrees)</option>
+                <option value="local_meters">Local Cartesian (x / y meters)</option>
+              </select>
+            </label>
+
+            <label className="form-field">
+              <span>{t("Sensor / Camera ID")}</span>
+              <input
+                className="admin-input"
+                type="text"
+                maxLength={32}
+                placeholder={t("Optional (e.g. d1, cam01, lidar_a)")}
+                value={metadata.sensor_id}
+                disabled={busy}
+                onChange={(e) =>
+                  setMetadata({ ...metadata, sensor_id: e.target.value })
                 }
               />
             </label>

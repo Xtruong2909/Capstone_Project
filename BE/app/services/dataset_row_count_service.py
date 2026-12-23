@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from threading import Lock
 
+from app.services.dataset_preview_service import _csv_dialect
 from app.services.storage_service import open_dataset_csv
 
 logger = logging.getLogger(__name__)
@@ -26,7 +27,10 @@ def count_csv_rows(stored_path: str, size: int, *, upload_root: Path) -> int:
     """Count nonblank data records, excluding the header, and cache on disk."""
     cache_path = _count_path(stored_path, size, upload_root)
     with open_dataset_csv(stored_path, upload_root=upload_root) as source:
-        reader = csv.reader(source, strict=True)
+        first_line = source.readline(64 * 1024)
+        dialect = _csv_dialect(first_line)
+        source.seek(0)
+        reader = csv.reader(source, dialect, strict=True)
         next(reader, None)
         count = sum(1 for values in reader if any(value.strip() for value in values))
 

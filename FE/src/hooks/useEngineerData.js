@@ -90,7 +90,15 @@ export function useEngineerPipeline(groupId) {
 export function useEngineerMapping(groupId, onSaved) {
   const resource = useAdminResource(engineerService.getMapping, { group_id: groupId }, Boolean(groupId))
   const mutation = useAdminMutation()
-  return { resource, mutation, save: (mappings) => mutation.run(() => engineerService.saveMapping(groupId, mappings), () => { resource.reload(); onSaved?.() }) }
+  return {
+    resource,
+    mutation,
+    save: (mappings, config = null) =>
+      mutation.run(() => engineerService.saveMapping(groupId, mappings, config), () => {
+        resource.reload()
+        onSaved?.()
+      }),
+  }
 }
 
 export function useEngineerWizard(groupId) {

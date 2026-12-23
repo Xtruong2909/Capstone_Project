@@ -1,4 +1,4 @@
-import { formatAthensRecordingDateTime, formatRecordingDateTime, formatTrafficFlow } from '../../scientist/utils/formatters'
+import { formatDatasetDateTime, formatRecordingDateTime, formatTimezoneLabel, formatTrafficFlow } from '../../scientist/utils/formatters'
 
 const LABELS = {
   dataset_id: 'Dataset', dataset_name: 'Tên dataset', dataset_file_id: 'dữ liệu dataset',
@@ -53,7 +53,13 @@ const METRIC_FIELDS = new Set(['mae', 'rmse', 'mse', 'mape', 'absolute_error', '
 const COUNT_FIELDS = new Set(['total_records', 'session_count', 'total_sessions', 'total_samples', 'train_sample_count', 'test_sample_count', 'sample_count', 'train', 'test', 'total'])
 const FORECAST_SECTIONS = new Set(['forecast_results', 'forecast_chart'])
 
-function label(key) {
+function label(key, timeZone = 'Europe/Athens') {
+  if (ATHENS_TIMES.has(key)) {
+    const tzLabel = formatTimezoneLabel(timeZone)
+    if (key === 'input_timestamp') return `Thời gian gốc (${tzLabel})`
+    if (key === 'forecast_timestamp') return `Thời điểm dự báo (${tzLabel})`
+    if (key === 'actual_timestamp') return `Thời điểm thực tế (${tzLabel})`
+  }
   if (LABELS[key]) return LABELS[key]
   if (/^h?\d+$/.test(key)) return `+${key.replace(/^h/, '')} phút`
   if (/^(traffic_flow_)?lag_\d+$/.test(key)) return `Lưu lượng trễ ${key.match(/\d+$/)[0]} phút`
@@ -64,7 +70,7 @@ function number(value, digits = 0) {
   return new Intl.NumberFormat('vi-VN', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(Number(value))
 }
 
-function valueText(value, key = '') {
+function valueText(value, key = '', timeZone = 'Europe/Athens') {
   if (value == null || value === '') return '—'
   if (typeof value === 'boolean') return value ? 'Có' : 'Không'
   if (key === 'session_id' || key === 'dataset_id' || key === 'dataset_file_id' || key === 'split_id' || key === 'experiment_id' || key === 'forecast_id' || key === 'feature_generation_id' || key === 'model_id') return String(value).slice(0, 8)
@@ -72,7 +78,7 @@ function valueText(value, key = '') {
     const [year, month, day] = value.split('-')
     return `${day}/${month}/${year}`
   }
-  if (ATHENS_TIMES.has(key)) return formatAthensRecordingDateTime(value)
+  if (ATHENS_TIMES.has(key)) return formatDatasetDateTime(value, timeZone)
   if (RECORDING_TIMES.has(key)) return formatRecordingDateTime(value)
   if (key === 'created_at') return new Date(value).toLocaleString('vi-VN')
   if (key === 'horizon') return `+${String(value).replace(/^h/, '')} phút`
@@ -90,40 +96,41 @@ function valueText(value, key = '') {
   return LABELS[value] || String(value)
 }
 
-function DataValue({ value, field = '', depth = 0 }) {
+function DataValue({ value, field = '', depth = 0, timeZone = 'Europe/Athens' }) {
   if (value == null) return <span className="biz-muted">—</span>
   if (Array.isArray(value)) {
     if (!value.length) return <span className="biz-muted">Chưa có dữ liệu.</span>
     if (field === 'forecast_horizons') return <div className="biz-value-list">{value.map((horizon) => <span className="biz-value-chip" key={horizon}>+{horizon} phút</span>)}</div>
-    if (value.every((item) => item && typeof item === 'object' && !Array.isArray(item))) return <DataTable rows={value} section={field} depth={depth + 1} />
-    return <div className="biz-value-list">{value.map((item, index) => <span className="biz-value-chip" key={index}>{valueText(item, field)}</span>)}</div>
+    if (value.every((item) => item && typeof item === 'object' && !Array.isArray(item))) return <DataTable rows={value} section={field} depth={depth + 1} timeZone={timeZone} />
+    return <div className="biz-value-list">{value.map((item, index) => <span className="biz-value-chip" key={index}>{valueText(item, field, timeZone)}</span>)}</div>
   }
   if (typeof value === 'object') {
     if (!Object.keys(value).length) return <span className="biz-muted">Chưa có dữ liệu.</span>
     if (depth > 5) return <span className="biz-muted">Dữ liệu quá nhiều cấp.</span>
+    const nestedTz = value.timezone || value.timestamp_timezone || timeZone
     return <div className="biz-nested-facts">{Object.entries(value).map(([key, item]) => (
       <div className="biz-nested-facts__item" key={key}>
-        <span className="biz-nested-facts__label">{label(key)}</span>
-        <DataValue value={item} field={key} depth={depth + 1} />
+        <span className="biz-nested-facts__label">{label(key, nestedTz)}</span>
+        <DataValue value={item} field={key} depth={depth + 1} timeZone={nestedTz} />
       </div>
     ))}</div>
   }
-  return <span title={typeof value === 'string' && value.length > 24 ? value : undefined}>{valueText(value, field)}</span>
+  return <span title={typeof value === 'string' && value.length > 24 ? value : undefined}>{valueText(value, field, timeZone)}</span>
 }
 
-function timestampParts(value, field) {
+function timestampParts(value, field, timeZone = 'Europe/Athens') {
   if (!value || !(ATHENS_TIMES.has(field) || RECORDING_TIMES.has(field))) return null
-  const [date, time] = valueText(value, field).split(/,\s*/)
+  const [date, time] = valueText(value, field, timeZone).split(/,\s*/)
   return time ? { date, time } : null
 }
 
-function TableValue({ value, field, depth, dateContext }) {
-  const parts = dateContext && timestampParts(value, field)
-  if (parts && parts.date === dateContext) return <span title={valueText(value, field)}>{parts.time}</span>
-  return <DataValue value={value} field={field} depth={depth} />
+function TableValue({ value, field, depth, dateContext, timeZone = 'Europe/Athens' }) {
+  const parts = dateContext && timestampParts(value, field, timeZone)
+  if (parts && parts.date === dateContext) return <span title={valueText(value, field, timeZone)}>{parts.time}</span>
+  return <DataValue value={value} field={field} depth={depth} timeZone={timeZone} />
 }
 
-function DataTable({ rows, section = '', depth = 0, hiddenFields = [], dateContext }) {
+function DataTable({ rows, section = '', depth = 0, hiddenFields = [], dateContext, timeZone = 'Europe/Athens' }) {
   if (!rows.length) return <p className="biz-empty-text">Chưa có dữ liệu.</p>
   const keys = [...new Set(rows.flatMap((row) => Object.keys(row)))]
   const hasNames = keys.includes('session_name') && rows.some((row) => row.session_name)
@@ -134,25 +141,29 @@ function DataTable({ rows, section = '', depth = 0, hiddenFields = [], dateConte
     ? [...COLUMN_ORDER[section].filter((key) => visibleKeys.includes(key)), ...visibleKeys.filter((key) => !COLUMN_ORDER[section].includes(key))]
     : visibleKeys
   return <div className="sci-table-wrap biz-data-table-wrap"><table className="sci-table biz-data-table">
-    <thead><tr>{ordered.map((key) => <th key={key} data-field={key}>{label(key)}</th>)}</tr></thead>
-    <tbody>{rows.map((row, index) => <tr key={`${row.session_id || row.timestamp || 'row'}-${index}`}>{ordered.map((key) => (
-      <td key={key} data-field={key} title={key === 'session_name' ? row.session_id : undefined}>
-        <TableValue value={row[key]} field={key} depth={depth + 1} dateContext={dateContext} />
-      </td>
-    ))}</tr>)}</tbody>
+    <thead><tr>{ordered.map((key) => <th key={key} data-field={key}>{label(key, timeZone)}</th>)}</tr></thead>
+    <tbody>{rows.map((row, index) => {
+      const rowTz = row.timezone || row.timestamp_timezone || timeZone
+      return <tr key={`${row.session_id || row.timestamp || 'row'}-${index}`}>{ordered.map((key) => (
+        <td key={key} data-field={key} title={key === 'session_name' ? row.session_id : undefined}>
+          <TableValue value={row[key]} field={key} depth={depth + 1} dateContext={dateContext} timeZone={rowTz} />
+        </td>
+      ))}</tr>
+    })}</tbody>
   </table></div>
 }
 
-function SessionDataTables({ rows, section }) {
+function SessionDataTables({ rows, section, timeZone = 'Europe/Athens' }) {
   if (!rows.length) return <p className="biz-empty-text">Chưa có dữ liệu.</p>
   const groups = new Map()
   for (const row of rows) {
     const id = row.session_id || row.session_name || 'unknown'
+    const rowTz = row.timezone || row.timestamp_timezone || timeZone
     const timeField = ['input_timestamp', 'timestamp', 'forecast_timestamp'].find((field) => row[field])
-    const date = timestampParts(row[timeField], timeField)?.date
+    const date = timestampParts(row[timeField], timeField, rowTz)?.date
     const key = JSON.stringify([id, date])
     if (!groups.has(key)) groups.set(key, {
-      sessionId: id, date, isAthens: ATHENS_TIMES.has(timeField),
+      sessionId: id, date, timeZone: rowTz, isLocalWallClock: ATHENS_TIMES.has(timeField),
       name: row.session_name || row.session_id || 'Chưa xác định session', rows: [],
     })
     groups.get(key).rows.push(row)
@@ -163,11 +174,11 @@ function SessionDataTables({ rows, section }) {
         <div>
           <span>Thông tin phiên ghi hình</span>
           <h5 title={group.sessionId}>{group.name}</h5>
-          {group.date && <p className="biz-session-traffic__date">Ngày: <strong>{group.date}</strong>{group.isAthens ? ' · Giờ Athens' : ''}</p>}
+          {group.date && <p className="biz-session-traffic__date">Ngày: <strong>{group.date}</strong>{group.isLocalWallClock ? ` · Giờ ${formatTimezoneLabel(group.timeZone)}` : ''}</p>}
         </div>
         <small>{group.rows.length} bản ghi trên trang này</small>
       </header>
-      <DataTable rows={group.rows} section={section} hiddenFields={['session_id', 'session_name', 'actual_timestamp']} dateContext={group.date} />
+      <DataTable rows={group.rows} section={section} hiddenFields={['session_id', 'session_name', 'actual_timestamp']} dateContext={group.date} timeZone={group.timeZone} />
     </section>
   ))}</div>
 }
@@ -220,19 +231,20 @@ function EvaluationMetrics({ section, value }) {
   return <DataTable rows={rows} section="evaluation_metrics" />
 }
 
-export default function SharedResultDataSection({ section, value, groupBySession = false }) {
+export default function SharedResultDataSection({ section, value, groupBySession = false, timeZone }) {
+  const activeTimeZone = timeZone || value?.timezone || value?.timestamp_timezone || 'Europe/Athens'
   if (section === 'train_test_counts') return <SampleCounts value={value} />
   if (section === 'session_distribution') return <SessionDistribution value={value} />
   if (section === 'lag_features') return <SessionSnapshots rows={value} field="lag_features" />
   if (section === 'historical') return <SessionSnapshots rows={value} field="points" />
   if (['evaluation_metrics', 'baseline_comparison', 'horizon_comparison'].includes(section)) return <EvaluationMetrics section={section} value={value} />
   const rows = Array.isArray(value) ? value : Array.isArray(value?.data) ? value.data : null
-  if (rows && groupBySession) return <SessionDataTables rows={rows} section={section} />
-  if (rows) return <DataTable rows={rows} section={section} />
+  if (rows && groupBySession) return <SessionDataTables rows={rows} section={section} timeZone={activeTimeZone} />
+  if (rows) return <DataTable rows={rows} section={section} timeZone={activeTimeZone} />
   if (value && typeof value === 'object') {
     return <dl className="biz-facts">{Object.entries(value).map(([key, entry]) => <div key={key} className="biz-facts__item">
-      <dt>{label(key)}</dt><dd><DataValue value={entry} field={key} /></dd>
+      <dt>{label(key, activeTimeZone)}</dt><dd><DataValue value={entry} field={key} timeZone={activeTimeZone} /></dd>
     </div>)}</dl>
   }
-  return <p className="biz-value-text">{valueText(value)}</p>
+  return <p className="biz-value-text">{valueText(value, '', activeTimeZone)}</p>
 }

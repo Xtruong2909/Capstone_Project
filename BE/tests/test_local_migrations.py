@@ -29,3 +29,12 @@ def test_failed_script_rolls_back_and_releases_lock(tmp_path: Path) -> None:
         apply_local_migrations(engine, tmp_path)
     assert connection.exec_driver_sql.call_args.args == ("ROLLBACK",)
     assert 'pg_advisory_unlock' in str(connection.execute.call_args.args[0])
+
+
+def test_real_local_migrations_have_no_raw_percent_placeholders() -> None:
+    migrations_dir = Path(__file__).resolve().parents[1] / "migrations"
+    for name in LOCAL_MIGRATIONS:
+        script = (migrations_dir / name).read_text(encoding="utf-8-sig")
+        assert "%" not in script, (
+            f"{name} contains raw '%' which breaks psycopg exec_driver_sql placeholder parsing"
+        )

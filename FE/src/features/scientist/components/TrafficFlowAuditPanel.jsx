@@ -1,14 +1,15 @@
 import { useTrafficFlowAudit } from '../../../hooks/useTrafficFlowAudit'
+import { formatDatasetTime, formatTimezoneLabel } from '../utils/formatters'
 import TrafficFlowAuditMap from './TrafficFlowAuditMap'
 
-const clock = (value) => new Date(value).toLocaleTimeString('vi-VN', { timeZone: 'Europe/Athens', hour12: false })
-
-export default function TrafficFlowAuditPanel({ result, groupId }) {
+export default function TrafficFlowAuditPanel({ result, groupId, timeZone }) {
   const view = useTrafficFlowAudit(result, groupId)
   const { audit } = view
+  const activeTimeZone = audit?.timezone || result?.timezone || timeZone || 'UTC'
+  const clock = (value) => formatDatasetTime(value, activeTimeZone, { includeSeconds: true })
   return <section className="flow-preview-table-card flow-audit-panel" id="flow-count-audit">
     <div className="flow-preview-section-title"><div><h2>Đối chiếu phép đếm từ quỹ đạo</h2></div><span className={audit?.reference_matches ? 'flow-complete' : 'flow-partial'}>{audit ? audit.reference_matches ? 'Khớp đối chiếu hình học' : 'Cần kiểm tra chênh lệch' : 'Đang kiểm tra'}</span></div>
-    <label className="flow-audit-minute">Phút cần kiểm chứng<select value={view.minute} onChange={(event) => view.setMinute(event.target.value)}>
+    <label className="flow-audit-minute">Phút cần kiểm chứng ({formatTimezoneLabel(activeTimeZone)})<select value={view.minute} onChange={(event) => view.setMinute(event.target.value)}>
       {result.minutes.map((row) => <option key={row.timestamp} value={row.timestamp}>{clock(row.timestamp)}{row.complete ? '' : ' · Chưa đủ phút'}</option>)}
     </select></label>
     {view.loading && <div className="flow-preview-loading" role="status">Đang lấy toàn bộ điểm gần đường đếm và kiểm tra bằng thuật toán đối chiếu…</div>}

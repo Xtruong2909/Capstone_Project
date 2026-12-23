@@ -220,14 +220,14 @@ def resubmit_group_files_endpoint(
 
 @upload_router.get(
     "", response_model=UploadedDatasetListResponse, response_model_exclude_none=True,
-    summary="Danh sách nhóm Dataset pNEUMA đã upload",
+    summary="Danh sách nhóm Dataset giao thông đã upload",
 )
 def list_uploaded_dataset_groups(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
     search: str | None = None,
     group_id: UUID | None = None,
-    drone_id: Annotated[str | None, Query(pattern=r"^[dD][0-9]+$")] = None,
+    drone_id: Annotated[str | None, Query(pattern=r"^[A-Za-z0-9_-]{1,32}$")] = None,
     recording_date_from: date | None = None,
     recording_date_to: date | None = None,
     db: Session = Depends(get_db),
@@ -309,11 +309,11 @@ def preview_dataset(
     summary="Tải dataset giao thông lên",
     openapi_extra={"requestBody": {"required": True, "content": {"multipart/form-data": {
         "schema": {"type": "object", "required": ["files"], "properties": {
-            "group_name": {"type": "string", "maxLength": 128, "example": "", "description": "Tên chung cho các Dataset của cùng một drone (tùy chọn)"},
+            "group_name": {"type": "string", "maxLength": 128, "example": "", "description": "Tên chung cho nhóm Dataset (tùy chọn)"},
             "files": {"type": "array", "items": {"type": "string", "format": "binary"},
-                      "description": "Kéo thả nhiều file CSV vào vùng phía trên hoặc bấm vào đó để chọn nhiều file cùng lúc"},
-            "source": {"type": "string", "example": "", "description": "Nguồn dữ liệu; để trống dùng pNEUMA"},
-            "location_name": {"type": "string", "example": "", "description": "Địa điểm; để trống dùng Athens, Greece"},
+                      "description": "Kéo thả nhiều file CSV/TSV/Parquet quỹ đạo"},
+            "source": {"type": "string", "example": "", "description": "Nguồn dữ liệu (pNEUMA, TUMDOT-MUC, hoặc dataset tùy biến)"},
+            "location_name": {"type": "string", "example": "", "description": "Địa điểm ghi hình"},
             "description": {"type": "string", "example": "", "description": "Mô tả Dataset (tùy chọn)"},
         }},
     }}}},
@@ -375,8 +375,15 @@ async def _finish_dataset_upload_form(
     location_name = form.get("location_name")
     description = form.get("description")
     capture_date_value = form.get("capture_date")
+    timezone_value = form.get("timezone")
+    coordinate_system_value = form.get("coordinate_system")
+    sensor_id_value = form.get("sensor_id")
+    upload_mode_value = form.get("upload_mode")
     if any(value is not None and not isinstance(value, str)
-           for value in (name, group_name, source, location_name, description, capture_date_value)):
+           for value in (
+               name, group_name, source, location_name, description, capture_date_value,
+               timezone_value, coordinate_system_value, sensor_id_value, upload_mode_value,
+           )):
         raise HTTPException(status_code=422, detail="Metadata multipart không hợp lệ")
     source = source.strip() or None if source is not None else None
     group_name = group_name.strip() or None if group_name is not None else None
@@ -384,6 +391,20 @@ async def _finish_dataset_upload_form(
         raise HTTPException(status_code=422, detail="group_name tối đa 128 ký tự")
     location_name = location_name.strip() or None if location_name is not None else None
     description = description.strip() or None if description is not None else None
+    timezone_name = timezone_value.strip() or None if timezone_value is not None else None
+    coordinate_system = (
+        coordinate_system_value.strip().lower() or None
+        if coordinate_system_value is not None else None
+    )
+    if coordinate_system is not None and coordinate_system not in {"wgs84", "local_meters"}:
+        raise HTTPException(status_code=422, detail="coordinate_system phải là wgs84 hoặc local_meters")
+    sensor_id = sensor_id_value.strip() or None if sensor_id_value is not None else None
+    upload_mode = (
+        upload_mode_value.strip().lower() or "auto"
+        if upload_mode_value is not None else "auto"
+    )
+    if upload_mode not in {"auto", "pneuma", "generic"}:
+        raise HTTPException(status_code=422, detail="upload_mode phải là auto, pneuma hoặc generic")
     if source is not None and len(source) > 255 or location_name is not None and len(location_name) > 255:
         raise HTTPException(status_code=422, detail="source/location_name tối đa 255 ký tự")
     try:
@@ -394,12 +415,25 @@ async def _finish_dataset_upload_form(
         raise HTTPException(status_code=422, detail="Cần cung cấp file hoặc files")
     if form.getlist("files") or len(selected_files) > 1 or name is None or source is None or location_name is None:
         upload_files = [(item.filename or "", item.file) for item in selected_files]
+        has_extended_options = bool(
+            timezone_name or coordinate_system or sensor_id or upload_mode != "auto"
+        )
         if sum(item.size or 0 for item in selected_files) >= ASYNC_DATASET_UPLOAD_THRESHOLD_BYTES:
             try:
-                prepared = await run_in_threadpool(
-                    prepare_pneuma_batch, upload_files, name, source, location_name,
-                    capture_date, description, group_name,
-                )
+                if has_extended_options:
+                    prepared = await run_in_threadpool(
+                        prepare_pneuma_batch, upload_files, name, source, location_name,
+                        capture_date, description, group_name,
+                        timezone_name=timezone_name,
+                        coordinate_system=coordinate_system,
+                        sensor_id=sensor_id,
+                        upload_mode=upload_mode,
+                    )
+                else:
+                    prepared = await run_in_threadpool(
+                        prepare_pneuma_batch, upload_files, name, source, location_name,
+                        capture_date, description, group_name,
+                    )
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
             job_id = uuid4()
@@ -428,6 +462,10 @@ async def _finish_dataset_upload_form(
                 name=name, source=source, location_name=location_name,
                 capture_date=capture_date, description=description,
                 group_name=group_name,
+                timezone_name=timezone_name,
+                coordinate_system=coordinate_system,
+                sensor_id=sensor_id,
+                upload_mode=upload_mode,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc

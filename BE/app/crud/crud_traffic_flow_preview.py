@@ -1,6 +1,7 @@
 """Read-only source selection for the local Batch 01 preview."""
 
 from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -12,6 +13,7 @@ from app.models.dataset import (
     DatasetGroup,
     RecordingSession,
 )
+from app.services.recording_time_service import resolve_dataset_timezone
 
 
 @dataclass(frozen=True)
@@ -22,6 +24,11 @@ class SessionSource:
     stored_path: str
     offset: int
     count: int
+    timezone: str | None = None
+    coordinate_system: str | None = None
+    scheduled_start: datetime | None = None
+    speed_unit: str | None = None
+    time_representation: str | None = None
 
 
 def sources_for_file(db: Session, dataset: Dataset, file: DatasetFile) -> list[SessionSource]:
@@ -40,13 +47,40 @@ def sources_for_file(db: Session, dataset: Dataset, file: DatasetFile) -> list[S
         return []
     if sum(int(counts[str(key)]) for key in ids) != file.total_records:
         return []
+    group = getattr(dataset, "group", None)
+    crs = (
+        parameters.get("coordinate_system")
+        or getattr(dataset, "coordinate_system", None)
+        or getattr(group, "coordinate_system", None)
+        or "wgs84"
+    )
+    speed_unit = parameters.get("speed_unit")
+    time_rep = parameters.get("time_representation")
     result: list[SessionSource] = []
     offset = 0
     for key in ids:
         session = by_id[str(key)]
         count = int(counts[str(key)])
-        result.append(SessionSource(session.id, dataset.name, session.original_filename,
-            file.parquet_file_path or file.data_file_path, offset, count))
+        tz_name = resolve_dataset_timezone(
+            group=group,
+            dataset=dataset,
+            session=session,
+            mapping_config=parameters,
+            filename=session.original_filename,
+        )
+        result.append(SessionSource(
+            session.id,
+            dataset.name,
+            session.original_filename,
+            file.parquet_file_path or file.data_file_path,
+            offset,
+            count,
+            timezone=tz_name,
+            coordinate_system=crs,
+            scheduled_start=getattr(session, "scheduled_start", None),
+            speed_unit=speed_unit,
+            time_representation=time_rep,
+        ))
         offset += count
     return result
 

@@ -158,6 +158,8 @@ def _infer_value_type(values: list[Any]) -> str:
         return "date"
 
     text_values = [str(value).strip() for value in observed]
+    if all(v.lower() in {"true", "false"} for v in text_values):
+        return "boolean"
     if all(INTEGER_PATTERN.fullmatch(value) for value in text_values):
         return "integer"
     try:
@@ -170,6 +172,13 @@ def _infer_value_type(values: list[Any]) -> str:
         for value in text_values:
             date.fromisoformat(value)
         return "date"
+    except ValueError:
+        pass
+    try:
+        for value in text_values:
+            normalized = value[:-1] + "+00:00" if value.endswith("Z") else value
+            datetime.fromisoformat(normalized)
+        return "datetime"
     except ValueError:
         return "string"
 
@@ -232,9 +241,9 @@ def _columns_for_records(
 
 def _csv_dialect(first_line: str) -> csv.Dialect:
     try:
-        return csv.Sniffer().sniff(first_line, delimiters=",;\t")
+        return csv.Sniffer().sniff(first_line, delimiters=",;\t|")
     except csv.Error:
-        delimiter = max((",", ";", "\t"), key=first_line.count)
+        delimiter = max((",", ";", "\t", "|"), key=first_line.count)
         dialect = csv.excel()
         dialect.delimiter = delimiter if first_line.count(delimiter) else ","
         return dialect
@@ -913,7 +922,7 @@ def _read_preview_rows(
     representation: str,
 ) -> DatasetPreviewData:
     suffix = path.suffix.lower()
-    if suffix == ".csv" or file_format.lower() == "csv":
+    if suffix in {".csv", ".tsv"} or file_format.lower() in {"csv", "tsv"}:
         return _read_csv(
             path,
             offset=offset,

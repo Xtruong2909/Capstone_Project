@@ -33,6 +33,7 @@ from app.schemas.dataset import (
 )
 from app.services.audit_log_service import record_audit_event
 from app.services.dataset_multipart_service import StreamedUploadFile
+from app.services.recording_time_service import resolve_zone, validate_timezone
 from app.services.storage_service import (
     StorageUnavailableError,
     cleanup_failed_file,
@@ -45,8 +46,13 @@ FILENAME_PATTERN = re.compile(
     r"^(?P<day>\d{8})_(?P<drone>d\d+)_(?P<start>\d{4})_(?P<end>\d{4})\.csv$",
     re.IGNORECASE,
 )
+TUMDOT_PATTERN = re.compile(r"^tumdot_muc_part_[1-9][0-9]*\.csv$", re.IGNORECASE)
+GENERIC_PART_SUFFIX = re.compile(r"(?:[_-]part[_-]?\d+|[_-]\d{4}[_-]\d{4})$", re.IGNORECASE)
+GENERIC_DATE_TOKEN = re.compile(r"(?<!\d)(?P<year>20\d{2}|19\d{2})-?(?P<month>0[1-9]|1[0-2])-?(?P<day>0[1-9]|[12]\d|3[01])(?!\d)")
+SUPPORTED_UPLOAD_EXTENSIONS = frozenset({".csv", ".tsv", ".parquet"})
 CHUNK_SIZE = 1024 * 1024
 ATHENS_TIMEZONE = ZoneInfo("Europe/Athens")
+BERLIN_TIMEZONE = ZoneInfo("Europe/Berlin")
 logger = logging.getLogger(__name__)
 
 
@@ -57,6 +63,10 @@ class RecordingMetadata:
     drone_id: str
     scheduled_start: datetime | None
     scheduled_end: datetime | None
+    file_format: str = "CSV"
+    timezone: str = "UTC"
+    coordinate_system: str = "wgs84"
+    dataset_profile: str = "generic"
 
 
 @dataclass
@@ -80,6 +90,10 @@ class PreparedBatch:
     location_name: str | None = None
     description: str | None = None
     group_name: str | None = None
+    timezone: str | None = None
+    coordinate_system: str | None = None
+    sensor_id: str | None = None
+    upload_mode: str = "auto"
 
     def cleanup(self) -> None:
         for item in self.staged_files:
@@ -87,36 +101,113 @@ class PreparedBatch:
                 item.path.unlink(missing_ok=True)
 
 
-def parse_recording_filename(filename: str) -> RecordingMetadata:
-    if not filename or len(filename) > 255 or "/" in filename or "\\" in filename:
-        raise ValueError("Tên file không an toàn hoặc không hợp lệ")
-    if re.fullmatch(r"tumdot_muc_part_[1-9][0-9]*\.csv", filename, re.IGNORECASE):
-        return RecordingMetadata("TUMDOT-MUC", None, "muc", None, None)
-    match = FILENAME_PATTERN.fullmatch(filename)
+def _sanitize_identifier(raw: str | None, fallback: str, max_len: int = 32) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9_-]+", "_", (raw or "").strip()).strip("_-")
+    return (cleaned or fallback)[:max_len]
+
+
+def _extract_optional_date(stem: str) -> date | None:
+    match = GENERIC_DATE_TOKEN.search(stem)
     if match is None:
-        raise ValueError("Tên file phải theo mẫu YYYYMMDD_dX_HHMM_HHMM.csv")
+        return None
     try:
-        recording_date = date(int(match["day"][:4]), int(match["day"][4:6]),
-                              int(match["day"][6:]))
-        start_hour, start_minute = int(match["start"][:2]), int(match["start"][2:])
-        end_hour, end_minute = int(match["end"][:2]), int(match["end"][2:])
-        start = datetime.combine(recording_date, datetime.min.time(), ATHENS_TIMEZONE).replace(
-            hour=start_hour, minute=start_minute,
+        return date(int(match["year"]), int(match["month"]), int(match["day"]))
+    except ValueError:
+        return None
+
+
+def parse_recording_filename(
+    filename: str,
+    *,
+    allow_generic: bool = False,
+    group_name: str | None = None,
+    source: str | None = None,
+    sensor_id: str | None = None,
+    timezone_name: str | None = None,
+    coordinate_system: str | None = None,
+) -> RecordingMetadata:
+    if not filename or len(filename) > 255 or "/" in filename or "\\" in filename or ".." in filename:
+        raise ValueError("Tên file không an toàn hoặc không hợp lệ")
+    if TUMDOT_PATTERN.fullmatch(filename):
+        tz_name = validate_timezone(timezone_name, default="Europe/Berlin")
+        crs = (coordinate_system or "local_meters").strip().lower()
+        return RecordingMetadata(
+            dataset_name="TUMDOT-MUC",
+            recording_date=None,
+            drone_id="muc",
+            scheduled_start=None,
+            scheduled_end=None,
+            file_format="CSV",
+            timezone=tz_name,
+            coordinate_system=crs if crs in {"wgs84", "local_meters"} else "local_meters",
+            dataset_profile="tumdot",
         )
-        end = datetime.combine(recording_date, datetime.min.time(), ATHENS_TIMEZONE).replace(
-            hour=end_hour, minute=end_minute,
+    match = FILENAME_PATTERN.fullmatch(filename)
+    if match is not None:
+        tz_name = validate_timezone(timezone_name, default="Europe/Athens")
+        zone = resolve_zone(tz_name, fallback="Europe/Athens")
+        try:
+            recording_date = date(
+                int(match["day"][:4]), int(match["day"][4:6]), int(match["day"][6:]),
+            )
+            start_hour, start_minute = int(match["start"][:2]), int(match["start"][2:])
+            end_hour, end_minute = int(match["end"][:2]), int(match["end"][2:])
+            start = datetime.combine(recording_date, datetime.min.time(), zone).replace(
+                hour=start_hour, minute=start_minute,
+            )
+            end = datetime.combine(recording_date, datetime.min.time(), zone).replace(
+                hour=end_hour, minute=end_minute,
+            )
+        except ValueError as exc:
+            raise ValueError("Ngày hoặc giờ ghi hình trong tên file không hợp lệ") from exc
+        if end <= start:
+            raise ValueError("Giờ kết thúc phải sau giờ bắt đầu trong cùng ngày")
+        drone_id = match["drone"].lower()
+        crs = (coordinate_system or "wgs84").strip().lower()
+        return RecordingMetadata(
+            dataset_name=f"{match['day']}-{drone_id}",
+            recording_date=recording_date,
+            drone_id=drone_id,
+            scheduled_start=start,
+            scheduled_end=end,
+            file_format="CSV",
+            timezone=tz_name,
+            coordinate_system=crs if crs in {"wgs84", "local_meters"} else "wgs84",
+            dataset_profile="pneuma",
         )
-    except ValueError as exc:
-        raise ValueError("Ngày hoặc giờ ghi hình trong tên file không hợp lệ") from exc
-    if end <= start:
-        raise ValueError("Giờ kết thúc phải sau giờ bắt đầu trong cùng ngày")
-    drone_id = match["drone"].lower()
+
+    suffix = Path(filename).suffix.lower()
+    is_non_csv_supported = suffix in {".tsv", ".parquet"}
+    if not (allow_generic or is_non_csv_supported):
+        raise ValueError("Tên file phải theo mẫu YYYYMMDD_dX_HHMM_HHMM.csv")
+    if suffix not in SUPPORTED_UPLOAD_EXTENSIONS:
+        raise ValueError(
+            f"Định dạng không được hỗ trợ '{suffix or filename}'. "
+            "Hỗ trợ: .csv, .tsv, .parquet"
+        )
+
+    stem = Path(filename).stem
+    base_name = GENERIC_PART_SUFFIX.sub("", stem).strip("_- ") or stem
+    rec_date = _extract_optional_date(stem)
+    if group_name and group_name.strip():
+        dataset_label = _sanitize_identifier(group_name, "dataset", max_len=96)
+    elif source and source.strip():
+        dataset_label = _sanitize_identifier(f"{source.strip()}-{base_name}", "dataset", max_len=96)
+    else:
+        dataset_label = _sanitize_identifier(base_name, "dataset", max_len=96)
+    effective_sensor = _sanitize_identifier(sensor_id, "generic", max_len=32).lower()
+    tz_name = validate_timezone(timezone_name, default="UTC")
+    crs = (coordinate_system or "wgs84").strip().lower()
     return RecordingMetadata(
-        dataset_name=f"{match['day']}-{drone_id}",
-        recording_date=recording_date,
-        drone_id=drone_id,
-        scheduled_start=start,
-        scheduled_end=end,
+        dataset_name=dataset_label,
+        recording_date=rec_date,
+        drone_id=effective_sensor,
+        scheduled_start=None,
+        scheduled_end=None,
+        file_format=suffix.lstrip(".").upper(),
+        timezone=tz_name,
+        coordinate_system=crs if crs in {"wgs84", "local_meters"} else "wgs84",
+        dataset_profile="generic",
     )
 
 
@@ -134,23 +225,32 @@ def stage_recording(stream: BinaryIO, metadata: RecordingMetadata, filename: str
         )
     staging_dir = DATASET_UPLOAD_DIR / ".staging"
     staging_dir.mkdir(parents=True, exist_ok=True)
+    suffix = Path(filename).suffix.lower()
+    if suffix not in SUPPORTED_UPLOAD_EXTENSIONS:
+        suffix = ".csv"
+    is_text = suffix in {".csv", ".tsv"}
     digest = hashlib.sha256()
     size = 0
+    magic_head = b""
     path: Path | None = None
     try:
-        with NamedTemporaryFile(mode="wb", prefix="upload-", suffix=".csv",
+        with NamedTemporaryFile(mode="wb", prefix="upload-", suffix=suffix,
                                 dir=staging_dir, delete=False) as target:
             path = Path(target.name)
             while chunk := stream.read(CHUNK_SIZE):
                 size += len(chunk)
                 if size > MAX_DATASET_UPLOAD_BYTES:
                     raise ValueError(f"File vượt quá {MAX_DATASET_UPLOAD_BYTES} byte")
-                if b"\x00" in chunk:
-                    raise ValueError("Nội dung không phải CSV văn bản")
+                if len(magic_head) < 4:
+                    magic_head += chunk[: 4 - len(magic_head)]
+                if is_text and b"\x00" in chunk:
+                    raise ValueError("Nội dung không phải CSV/TSV văn bản")
                 digest.update(chunk)
                 target.write(chunk)
         if size == 0:
-            raise ValueError("File CSV trống")
+            raise ValueError("File dữ liệu trống")
+        if suffix == ".parquet" and magic_head != b"PAR1":
+            raise ValueError("Nội dung không phải tệp Parquet hợp lệ (thiếu magic PAR1)")
         return StagedRecording(
             metadata=metadata, filename=filename, path=path, size=size,
             checksum=digest.hexdigest(),
@@ -180,10 +280,12 @@ def _persist_group(
         crud_dataset.lock_dataset_upload(db, name)
         dataset = crud_dataset.get_dataset_by_name(db, name)
         metadata = staged[0].metadata
-        is_tumdot = metadata.dataset_name == "TUMDOT-MUC"
-        default_source = "TUMDOT-MUC" if is_tumdot else "pNEUMA"
-        default_location = "Munich, Germany" if is_tumdot else "Athens, Greece"
+        is_tumdot = metadata.dataset_profile == "tumdot"
+        is_pneuma = metadata.dataset_profile == "pneuma"
+        default_source = "TUMDOT-MUC" if is_tumdot else ("pNEUMA" if is_pneuma else metadata.dataset_name)
+        default_location = "Munich, Germany" if is_tumdot else ("Athens, Greece" if is_pneuma else "Unspecified")
         effective_source = dataset.source if dataset is not None else (source or default_source)
+        effective_zone = resolve_zone(metadata.timezone, fallback="UTC")
         group = None
         if group_name is not None:
             group_name = group_name.strip()
@@ -203,6 +305,12 @@ def _persist_group(
                     )
                 if group.name is None:
                     group.name = group_name
+        if hasattr(group, "timezone"):
+            group.timezone = metadata.timezone
+        if hasattr(group, "coordinate_system"):
+            group.coordinate_system = metadata.coordinate_system
+        if hasattr(group, "dataset_profile"):
+            group.dataset_profile = metadata.dataset_profile
         # The same recording may exist in separate named batches. Keep catalog
         # names unique without changing the original uploaded filename.
         if dataset is None or dataset.group_id != group.id:
@@ -229,6 +337,8 @@ def _persist_group(
                 description=description,
                 capture_date=metadata.recording_date,
                 recording_date=metadata.recording_date, drone_id=metadata.drone_id,
+                timezone=metadata.timezone,
+                coordinate_system=metadata.coordinate_system,
                 group_id=group.id,
                 created_by=creator_id,
             )
@@ -236,6 +346,10 @@ def _persist_group(
             db.flush()
         else:
             dataset.group_id = group.id
+            if hasattr(dataset, "timezone") and not getattr(dataset, "timezone", None):
+                dataset.timezone = metadata.timezone
+            if hasattr(dataset, "coordinate_system") and not getattr(dataset, "coordinate_system", None):
+                dataset.coordinate_system = metadata.coordinate_system
         existing = crud_dataset.get_recording_sessions(db, dataset.id)
         by_name = {item.original_filename: item for item in existing}
         by_checksum = {item.checksum: item for item in existing if item.checksum is not None}
@@ -283,7 +397,10 @@ def _persist_group(
                     file_processed()
                 continue
             session_id = uuid4()
-            relative_path = f"{name}/{session_id}.csv"
+            ext = Path(item.filename).suffix.lower()
+            if ext not in SUPPORTED_UPLOAD_EXTENSIONS:
+                ext = ".csv"
+            relative_path = f"{name}/{session_id}{ext}"
             session = RecordingSession(
                 id=session_id, dataset_id=dataset.id, original_filename=item.filename,
                 drone_id=item.metadata.drone_id,
@@ -291,6 +408,8 @@ def _persist_group(
                 scheduled_start=item.metadata.scheduled_start,
                 scheduled_end=item.metadata.scheduled_end,
                 file_path=relative_path, file_size=item.size,
+                file_format=item.metadata.file_format,
+                timezone=item.metadata.timezone,
                 checksum=item.checksum, upload_status="UPLOADED",
             )
             by_name[item.filename] = session
@@ -320,13 +439,17 @@ def _persist_group(
             first = pending[0][1]
             session_count = len(existing) + len(pending)
             single_file_path = first.file_path if session_count == 1 else None
+            effective_format = metadata.file_format if session_count == 1 else (
+                "PARQUET" if all(getattr(s, "file_format", "CSV") == "PARQUET" for _, s in pending) and not existing
+                else metadata.file_format
+            )
             dataset_file = current_file or DatasetFile(id=file_id, dataset_id=dataset.id)
             for field, value in {
-                "csv_file_path": single_file_path,
+                "csv_file_path": single_file_path if effective_format == "CSV" else None,
                 "data_file_path": single_file_path,
-                "parquet_file_path": None,
+                "parquet_file_path": single_file_path if effective_format == "PARQUET" else None,
                 "original_filename": first.original_filename if session_count == 1 else None,
-                "file_format": "CSV", "file_size_bytes": (
+                "file_format": effective_format, "file_size_bytes": (
                     sum(session.file_size for session in existing)
                     + sum(session.file_size for _, session in pending)
                 ),
@@ -351,7 +474,11 @@ def _persist_group(
                 if file_processed is not None:
                     file_processed()
             if session_count == 1:
-                dataset_file.csv_file_path = dataset_file.data_file_path = first.file_path
+                dataset_file.data_file_path = first.file_path
+                if effective_format == "CSV":
+                    dataset_file.csv_file_path = first.file_path
+                elif effective_format == "PARQUET":
+                    dataset_file.parquet_file_path = first.file_path
             db.flush()
             crud_dataset.link_file_sessions(
                 db, file_id, [session.id for session in existing]
@@ -378,7 +505,12 @@ def _persist_group(
             )
         all_sessions = sorted(
             [*existing, *(session for _, session in pending)],
-            key=lambda session: (session.scheduled_start, session.id),
+            key=lambda session: (
+                session.scheduled_start is None,
+                session.scheduled_start.timestamp() if session.scheduled_start is not None else 0.0,
+                session.original_filename,
+                str(session.id),
+            ),
         )
         pending_ids = {session.id for _, session in pending}
         session_count = len(all_sessions)
@@ -390,8 +522,8 @@ def _persist_group(
             sessions=[UploadedRecordingSession(
                 session_id=session.id,
                 original_filename=session.original_filename,
-                scheduled_start=session.scheduled_start.astimezone(ATHENS_TIMEZONE) if session.scheduled_start else None,
-                scheduled_end=session.scheduled_end.astimezone(ATHENS_TIMEZONE) if session.scheduled_end else None,
+                scheduled_start=session.scheduled_start.astimezone(effective_zone) if session.scheduled_start else None,
+                scheduled_end=session.scheduled_end.astimezone(effective_zone) if session.scheduled_end else None,
                 status="UPLOADED" if session.id in pending_ids else "EXISTING",
             ) for session in all_sessions],
         )
@@ -411,14 +543,35 @@ def prepare_pneuma_batch(
     source: str | None = None, location_name: str | None = None,
     capture_date: date | None = None, description: str | None = None,
     group_name: str | None = None,
+    *,
+    timezone_name: str | None = None,
+    coordinate_system: str | None = None,
+    sensor_id: str | None = None,
+    upload_mode: str = "auto",
 ) -> PreparedBatch:
     """Validate, hash, and stage files using bounded memory."""
+    allow_generic = (
+        upload_mode == "generic"
+        or bool(timezone_name)
+        or bool(coordinate_system)
+        or bool(sensor_id)
+    )
+    if timezone_name:
+        validate_timezone(timezone_name)
     # A batch may contain several dates or drones. In that case each filename
     # defines its own Dataset; the legacy single-Dataset hints cannot apply.
     parsed_metadata: list[RecordingMetadata | None] = []
     for filename, _stream in files:
         try:
-            parsed_metadata.append(parse_recording_filename(filename))
+            parsed_metadata.append(parse_recording_filename(
+                filename,
+                allow_generic=allow_generic,
+                group_name=group_name,
+                source=source,
+                sensor_id=sensor_id,
+                timezone_name=timezone_name,
+                coordinate_system=coordinate_system,
+            ))
         except ValueError:
             parsed_metadata.append(None)
     multiple_datasets = len({
@@ -435,8 +588,16 @@ def prepare_pneuma_batch(
     try:
         for (filename, stream), parsed in zip(files, parsed_metadata, strict=True):
             try:
-                metadata = parsed or parse_recording_filename(filename)
-                if not multiple_datasets and (
+                metadata = parsed or parse_recording_filename(
+                    filename,
+                    allow_generic=allow_generic,
+                    group_name=group_name,
+                    source=source,
+                    sensor_id=sensor_id,
+                    timezone_name=timezone_name,
+                    coordinate_system=coordinate_system,
+                )
+                if not multiple_datasets and metadata.dataset_profile == "pneuma" and (
                     (name is not None and name != metadata.dataset_name)
                     or (capture_date is not None and capture_date != metadata.recording_date)
                 ):
@@ -453,8 +614,14 @@ def prepare_pneuma_batch(
                 results.append(RecordingUploadResult(
                     original_filename=filename, status="ERROR", error_message=str(exc),
                 ))
-        return PreparedBatch(len(files), results, groups, staged_files,
-                             source, location_name, description, group_name)
+        return PreparedBatch(
+            len(files), results, groups, staged_files,
+            source, location_name, description, group_name,
+            timezone=timezone_name,
+            coordinate_system=coordinate_system,
+            sensor_id=sensor_id,
+            upload_mode=upload_mode,
+        )
     except Exception:
         for item in staged_files:
             item.path.unlink(missing_ok=True)
@@ -534,10 +701,21 @@ def upload_pneuma_batch(
     source: str | None = None, location_name: str | None = None,
     capture_date: date | None = None, description: str | None = None,
     group_name: str | None = None,
+    *,
+    timezone_name: str | None = None,
+    coordinate_system: str | None = None,
+    sensor_id: str | None = None,
+    upload_mode: str = "auto",
 ) -> DatasetBatchUploadResponse:
     """Synchronous path for small batches."""
-    prepared = prepare_pneuma_batch(files, name, source, location_name, capture_date,
-                                    description, group_name)
+    prepared = prepare_pneuma_batch(
+        files, name, source, location_name, capture_date,
+        description, group_name,
+        timezone_name=timezone_name,
+        coordinate_system=coordinate_system,
+        sensor_id=sensor_id,
+        upload_mode=upload_mode,
+    )
     return finish_pneuma_batch(db, prepared, creator_id, ip_address)
 
 

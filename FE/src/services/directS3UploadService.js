@@ -7,6 +7,13 @@ const basePath = '/datasets/direct-upload'
 const MAX_CONCURRENT_PARTS = 4
 const PART_URL_BATCH_SIZE = 16
 
+function contentTypeForFile(filename) {
+  const lower = (filename || '').toLowerCase()
+  if (lower.endsWith('.parquet')) return 'application/octet-stream'
+  if (lower.endsWith('.tsv')) return 'text/tab-separated-values'
+  return 'text/csv'
+}
+
 export async function uploadDirectToS3(files, metadata, onProgress) {
   const cleanMetadata = Object.fromEntries(Object.entries(metadata)
     .filter(([, value]) => value?.trim()).map(([key, value]) => [key, value.trim()]))
@@ -57,7 +64,7 @@ export async function uploadDirectToS3(files, metadata, onProgress) {
             try {
               const url = await partUrl(partIndex, attempt > 0)
               const response = await s3Client.put(url, body, {
-                signal: controller.signal, headers: { 'Content-Type': 'text/csv' },
+                signal: controller.signal, headers: { 'Content-Type': contentTypeForFile(file.name) },
                 onUploadProgress: (event) => {
                   transferred[partIndex] = Math.min(body.size, event.loaded)
                   updateProgress()

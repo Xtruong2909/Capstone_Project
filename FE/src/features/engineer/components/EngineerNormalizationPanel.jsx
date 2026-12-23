@@ -32,15 +32,25 @@ export default function EngineerNormalizationPanel({ groupId, workflow }) {
 
     <div className="de-normalization__flow" aria-label="Quy trình chuẩn hóa dữ liệu">
       {[
-        ['Đọc tệp nguồn', 'Đọc các tệp CSV trong từng tập dữ liệu.'],
-        ['Áp dụng ánh xạ cột', 'Sử dụng tên cột đã lưu ở bước trước.'],
-        ['Chuyển đổi cấu trúc', 'Tách điểm quỹ đạo với dữ liệu pNEUMA; giữ cấu trúc bảng với CSV thông thường.'],
-        ['Tạo kết quả chuẩn hóa', 'Lưu kết quả để xem trước và chuyển sang bước xuất tệp.'],
+        ['Đọc tệp nguồn', 'Đọc các tệp CSV, TSV hoặc Parquet trong từng tập dữ liệu.'],
+        ['Áp dụng ánh xạ & đơn vị', 'Sử dụng tên cột, hệ tọa độ, đơn vị tốc độ/thời gian và múi giờ đã lưu.'],
+        ['Chuyển đổi cấu trúc (Canonical v2)', 'Tách điểm quỹ đạo pNEUMA hoặc chuẩn hóa bảng tidy; quy đổi speed → km/h, time → giây, khử trùng (track_id, time).'],
+        ['Tạo Canonical Parquet', 'Ghi tệp Parquet kèm metadata nguồn gốc và ranh giới session chính xác.'],
       ].map(([title, description], index) => <div key={title}>
         <span className="de-normalization__number">{index + 1}</span><h4>{title}</h4><p>{description}</p>
         {index < 3 && <ArrowRight size={17} className="de-normalization__arrow" />}
       </div>)}
     </div>
+
+    {mapping?.config && (
+      <div className="de-summary" style={{ flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+        <span className="adm-badge adm-badge--blue">Canonical Parquet v2</span>
+        <span className="adm-badge adm-badge--slate">CRS: {mapping.config.coordinate_system || 'wgs84'}</span>
+        <span className="adm-badge adm-badge--slate">TZ: {mapping.config.timezone || 'UTC'}</span>
+        <span className="adm-badge adm-badge--green">speed: {mapping.config.source_speed_unit || 'km/h'} → km/h</span>
+        <span className="adm-badge adm-badge--slate">time: {mapping.config.source_time_unit || 'auto'} → s</span>
+      </div>
+    )}
 
     {mapping?.columns?.length > 0 && <div className="de-normalization__schema">
       <h4>Ánh xạ cột đang áp dụng</h4>
@@ -67,7 +77,7 @@ export default function EngineerNormalizationPanel({ groupId, workflow }) {
         <td>{count(row.before)}</td><td>{count(row.after)}</td>
       </tr>)}</tbody>
     </table></div>
-    <p className="de-normalization__note">Với pNEUMA, dòng đầu vào chứa thông tin phương tiện và nhiều thời điểm; mỗi dòng đầu ra là một điểm quỹ đạo. Số dòng có thể tăng sau khi tách.</p>
+    <p className="de-normalization__note">Với pNEUMA dạng rộng, số dòng có thể tăng sau khi tách từng điểm quỹ đạo. Với dữ liệu bảng tidy (TUMDOT, HighD, GPS...), số dòng có thể giảm nhẹ nếu khử bản ghi lỗi hoặc trùng (track_id, time).</p>
 
     <div className="de-normalization__preview">
       <div className="de-normalization__preview-heading"><div><h4>Xem trước kết quả chuẩn hóa</h4><p>Tối đa 10 dòng thực tế từ kết quả xử lý.</p></div>

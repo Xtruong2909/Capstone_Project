@@ -18,10 +18,21 @@ def s3_errors() -> Any:
         raise StorageUnavailableError('Không thể kết nối S3. Vui lòng thử lại.') from exc
 
 
-def create_transfer(key: str, job_id: str) -> str:
+def _content_type_for_key(key: str) -> str:
+    lower = key.lower()
+    if lower.endswith('.parquet'):
+        return 'application/octet-stream'
+    if lower.endswith('.tsv'):
+        return 'text/tab-separated-values'
+    return 'text/csv'
+
+
+def create_transfer(key: str, job_id: str, *, content_type: str | None = None) -> str:
     with s3_errors():
         return get_s3_client().create_multipart_upload(
-            Bucket=config.S3_BUCKET_NAME, Key=key, ContentType='text/csv',
+            Bucket=config.S3_BUCKET_NAME,
+            Key=key,
+            ContentType=content_type or _content_type_for_key(key),
             Metadata={'upload-job': job_id},
         )['UploadId']
 

@@ -6,6 +6,7 @@ from app.api.v1.endpoints import (
     auth,
     batch_traffic_flow,
     browser_session,
+    data_quality,
     dataset_access,
     dataset_batches,
     dataset_mapping,
@@ -19,6 +20,7 @@ from app.api.v1.endpoints import (
 
 api_router = APIRouter()
 api_router.include_router(eda.router, prefix="/eda", tags=["EDA"])
+api_router.include_router(data_quality.router, prefix="/datasets", tags=["Data Quality Audit"])
 api_router.include_router(experiment_statistics.router, prefix="/admin/experiment-statistics", tags=["Administration"])
 api_router.include_router(batch_traffic_flow.router, prefix="/ds/traffic-flow", tags=["Batch Traffic Flow"])
 api_router.include_router(traffic_flow_preview.router, prefix="/local/traffic-flow", tags=["Local Preview"])

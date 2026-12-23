@@ -29,14 +29,21 @@ from app.schemas.dataset_normalization import (
     DatasetNormalizeResult,
     ProcessingReportResponse,
 )
+from app.services.canonical_normalization_batch import write_canonical_parquet
 from app.services.dataset_file_service import get_file_source_context
 from app.services.normalization_batch import write_pneuma_parquet
+from app.services.recording_time_service import resolve_dataset_timezone
 from app.services.storage_service import (
     cleanup_failed_file,
     discard_local_file,
     persist_dataset_file,
     resolve_dataset_file,
     resolve_dataset_files,
+)
+from app.services.trajectory_schema_service import (
+    CANONICAL_SCHEMA_VERSION,
+    CANONICAL_SPEED_UNIT,
+    detect_trajectory_layout,
 )
 
 PNEUMA_HEADERS = (
@@ -177,38 +184,71 @@ def normalize_dataset_structure_service(
         for item in (getattr(mapping_record, "mappings", []) if mapping_record else [])
         if item.get("source_column") and item.get("target_column")
     }
+    saved_config = dict(getattr(mapping_record, "config", None) or {})
+    dataset_group = getattr(_dataset, "group", None)
+    effective_tz = resolve_dataset_timezone(
+        group=dataset_group,
+        dataset=_dataset,
+        mapping_config=saved_config,
+        filename=sources[0][1] if sources else None,
+    )
+    effective_crs = (
+        saved_config.get("coordinate_system")
+        or getattr(_dataset, "coordinate_system", None)
+        or getattr(dataset_group, "coordinate_system", None)
+        or "wgs84"
+    )
+    effective_config = {
+        **saved_config,
+        "timezone": effective_tz,
+        "coordinate_system": effective_crs,
+    }
+    dataset_profile = getattr(dataset_group, "dataset_profile", None) or "generic"
 
     # Validate every source header before creating the staging output.
     prepared_sources: list[tuple[UUID | None, str, Path, str]] = []
     source_columns: list[str] = []
     is_pneuma: bool | None = None
     for session_id, filename, source_path in sources:
-        if source_path.suffix.lower() != ".csv":
+        suffix = source_path.suffix.lower()
+        if suffix not in {".csv", ".tsv", ".parquet"}:
             raise HTTPException(
                 status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-                detail=f"Chỉ hỗ trợ chuẩn hóa CSV; file không hợp lệ: {filename}",
+                detail=f"Chỉ hỗ trợ chuẩn hóa CSV/TSV/Parquet; file không hợp lệ: {filename}",
             )
-        try:
-            with source_path.open(
-                "r", encoding="utf-8-sig", errors="replace", newline=""
-            ) as infile:
-                first_line = infile.readline()
-        except OSError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail=f"Không đọc được file {filename}.",
-            ) from exc
-        if not first_line:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail=f"File CSV rỗng: {filename}",
-            )
-        delimiter = _csv_delimiter(first_line)
-        headers = [
-            str(value).strip()
-            for value in next(csv.reader([first_line], delimiter=delimiter))
-        ]
-        pneuma_header = _is_pneuma_header(headers)
+        if suffix == ".parquet":
+            try:
+                with pq.ParquetFile(source_path) as pf:
+                    headers = list(pf.schema_arrow.names)
+            except Exception as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail=f"Không đọc được schema Parquet của {filename}.",
+                ) from exc
+            delimiter = ""
+            pneuma_header = False
+        else:
+            try:
+                with source_path.open(
+                    "r", encoding="utf-8-sig", errors="replace", newline=""
+                ) as infile:
+                    first_line = infile.readline()
+            except OSError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail=f"Không đọc được file {filename}.",
+                ) from exc
+            if not first_line:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail=f"File CSV/TSV rỗng: {filename}",
+                )
+            delimiter = "\t" if suffix == ".tsv" and "\t" in first_line else _csv_delimiter(first_line)
+            headers = [
+                str(value).strip()
+                for value in next(csv.reader([first_line], delimiter=delimiter))
+            ]
+            pneuma_header = _is_pneuma_header(headers)
         if not source_columns:
             source_columns = headers
             is_pneuma = pneuma_header
@@ -225,6 +265,11 @@ def normalize_dataset_structure_service(
     staging_meta_path = staging_dir / f"{staging_id}.json"
     records_before = 0
     records_after = 0
+    dropped_invalid_rows = 0
+    dropped_duplicate_rows = 0
+    source_speed_unit = str(effective_config.get("source_speed_unit") or "km/h")
+    time_representation = "relative_seconds"
+    source_layout = "pneuma_trajectory" if is_pneuma else detect_trajectory_layout(source_columns)
     source_session_row_counts: dict[str, int] = {}
     normalized_columns: list[str] = []
     parquet_file: pq.ParquetFile | None = None
@@ -254,48 +299,36 @@ def normalize_dataset_structure_service(
                         source_session_row_counts[str(_session_id)] = point_count
 
             records_before, records_after = write_pneuma_parquet(
-                pneuma_rows(), staging_file_path, rename_map, _parse_number,
+                pneuma_rows(),
+                staging_file_path,
+                rename_map,
+                _parse_number,
+                timezone_name=effective_tz,
+                coordinate_system="wgs84",
             )
+            effective_crs = "wgs84"
+            source_speed_unit = "km/h"
+            time_representation = "relative_seconds"
+            dataset_profile = "pneuma"
         else:
-            normalized_columns = [rename_map.get(col.lower(), col) for col in source_columns]
-            parquet_writer: pq.ParquetWriter | None = None
-            batch: list[dict[str, Any]] = []
-            for _session_id, _filename, source_path, delimiter in prepared_sources:
-                with source_path.open(
-                    "r", encoding="utf-8-sig", errors="replace", newline=""
-                ) as infile:
-                    first_line = infile.readline()
-                    raw_headers = [
-                        str(value).strip()
-                        for value in next(csv.reader([first_line], delimiter=delimiter))
-                    ]
-                    for row in csv.DictReader(infile, fieldnames=raw_headers, delimiter=delimiter):
-                        if row is None or not any(value is not None for value in row.values()):
-                            continue
-                        records_before += 1
-                        batch.append({
-                            rename_map.get(key.lower(), key): value
-                            for key, value in row.items()
-                            if key
-                        })
-                        records_after += 1
-                        if len(batch) >= 20_000:
-                            table = pa.Table.from_pylist(batch)
-                            if parquet_writer is None:
-                                parquet_writer = pq.ParquetWriter(
-                                    staging_file_path, table.schema, compression="snappy"
-                                )
-                            parquet_writer.write_table(table)
-                            batch.clear()
-            if batch:
-                table = pa.Table.from_pylist(batch)
-                if parquet_writer is None:
-                    parquet_writer = pq.ParquetWriter(
-                        staging_file_path, table.schema, compression="snappy"
-                    )
-                parquet_writer.write_table(table)
-            if parquet_writer is not None:
-                parquet_writer.close()
+            stats = write_canonical_parquet(
+                prepared_sources,
+                staging_file_path,
+                source_columns=source_columns,
+                rename_map=rename_map,
+                config=effective_config,
+                dataset_profile=dataset_profile,
+            )
+            records_before = stats.records_before
+            records_after = stats.records_after
+            dropped_invalid_rows = stats.dropped_invalid_rows
+            dropped_duplicate_rows = stats.dropped_duplicate_rows
+            normalized_columns = stats.normalized_columns
+            source_session_row_counts = stats.source_session_row_counts
+            source_speed_unit = stats.source_speed_unit
+            time_representation = stats.time_representation
+            effective_crs = stats.coordinate_system
+            effective_tz = stats.timezone
 
         parquet_file = pq.ParquetFile(staging_file_path)
         preview_offset = (page - 1) * page_size
@@ -331,6 +364,12 @@ def normalize_dataset_structure_service(
     except HTTPException:
         staging_file_path.unlink(missing_ok=True)
         raise
+    except ValueError as exc:
+        staging_file_path.unlink(missing_ok=True)
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
     except Exception as exc:
         if staging_file_path.exists():
             staging_file_path.unlink(missing_ok=True)
@@ -355,10 +394,20 @@ def normalize_dataset_structure_service(
         "staging_file_path": str(staging_file_path),
         "records_before": records_before,
         "records_after": records_after,
+        "dropped_invalid_rows": dropped_invalid_rows,
+        "dropped_duplicate_rows": dropped_duplicate_rows,
         "source_columns": source_columns,
         "normalized_columns": normalized_columns,
         "applied_mappings": rename_map,
         "is_pneuma": bool(is_pneuma),
+        "canonical_schema_version": CANONICAL_SCHEMA_VERSION,
+        "source_layout": source_layout,
+        "coordinate_system": effective_crs,
+        "speed_unit": CANONICAL_SPEED_UNIT,
+        "source_speed_unit": source_speed_unit,
+        "time_representation": time_representation,
+        "timezone": effective_tz,
+        "dataset_profile": dataset_profile,
         "created_at": datetime.now(UTC).isoformat(),
     }
     try:
@@ -539,6 +588,16 @@ def export_normalized_dataset_service(
                 "export_format": format_upper,
                 "applied_mappings": staging_meta.get("applied_mappings", {}),
                 "is_pneuma": staging_meta.get("is_pneuma", True),
+                "canonical_schema_version": staging_meta.get("canonical_schema_version", CANONICAL_SCHEMA_VERSION),
+                "source_layout": staging_meta.get("source_layout"),
+                "coordinate_system": staging_meta.get("coordinate_system", "wgs84"),
+                "speed_unit": staging_meta.get("speed_unit", CANONICAL_SPEED_UNIT),
+                "source_speed_unit": staging_meta.get("source_speed_unit", "km/h"),
+                "time_representation": staging_meta.get("time_representation", "relative_seconds"),
+                "timezone": staging_meta.get("timezone", "UTC"),
+                "dataset_profile": staging_meta.get("dataset_profile", "generic"),
+                "dropped_invalid_rows": int(staging_meta.get("dropped_invalid_rows", 0)),
+                "dropped_duplicate_rows": int(staging_meta.get("dropped_duplicate_rows", 0)),
             },
         )
         commit_started = True

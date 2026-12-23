@@ -32,12 +32,14 @@ from app.services.dataset_preview_service import (
     DatasetPreviewReadError,
     _csv_dialect,
     _detect_csv_header,
+    _infer_value_type,
     _read_csv,
+    _read_parquet,
     resolve_stored_file_path,
 )
-
 from app.services.dataset_row_count_service import get_csv_row_count
 from app.services.storage_service import open_dataset_csv
+from app.services.trajectory_schema_service import detect_trajectory_layout
 
 MAX_PREVIEW_COLUMNS = 512
 MAX_PREVIEW_PHYSICAL_LINE_BYTES = 16 * 1024 * 1024
@@ -57,17 +59,26 @@ TUMDOT_COLUMN_TYPES = {
 
 
 def _is_recording_dataset(dataset: Dataset | None) -> bool:
-    return dataset is not None and dataset.drone_id is not None and (dataset.recording_date is not None or dataset.drone_id == "muc")
+    return dataset is not None and dataset.drone_id is not None and (
+        getattr(dataset, "group_id", None) is not None
+        or dataset.recording_date is not None
+        or dataset.drone_id == "muc"
+    )
 
 
 def _summary(dataset: Dataset, dataset_file: DatasetFile, count: int) -> UploadedDatasetSummary:
+    group = getattr(dataset, "group", None)
+    tz_name = getattr(dataset, "timezone", None) or getattr(group, "timezone", None)
+    crs = getattr(dataset, "coordinate_system", None) or getattr(group, "coordinate_system", None)
     return UploadedDatasetSummary(
         dataset_id=dataset.id, group_id=dataset.group_id,
-        group_name=dataset.group.name if dataset.group is not None else None,
+        group_name=group.name if group is not None else None,
         name=dataset.name, file_id=dataset_file.id,
         drone_id=dataset.drone_id,
         recording_date=dataset.recording_date, total_sessions=count,
         approval_status=dataset_file.approval_status,
+        timezone=tz_name,
+        coordinate_system=crs,
     )
 
 
@@ -185,6 +196,15 @@ def list_uploaded_datasets(
             approval_status=(next(iter(approval_counts[key])) if len(approval_counts.get(key, {})) == 1
                              else "MIXED" if approval_counts.get(key) else "UNKNOWN"),
             approval_counts=approval_counts.get(key, {}),
+            timezone=(
+                getattr(getattr(first_dataset[key], "group", None), "timezone", None)
+                or getattr(first_dataset[key], "timezone", None)
+            ),
+            coordinate_system=(
+                getattr(getattr(first_dataset[key], "group", None), "coordinate_system", None)
+                or getattr(first_dataset[key], "coordinate_system", None)
+            ),
+            dataset_profile=getattr(getattr(first_dataset[key], "group", None), "dataset_profile", None),
             datasets=items if group_id is not None else None,
         ) for key, items in grouped.items()],
         total=total, page=page, page_size=page_size,
@@ -409,8 +429,16 @@ def _read_raw_csv_page(stored_path: str, *, page: int, page_size: int,
             f"từ vị trí {column_offset + 1}. Dùng column_offset để xem tiếp."
         )
     detected_structure = "csv_with_header" if has_header else "csv_without_header"
-    return ([DatasetPreviewColumn(name=name, type="string") for name in names],
-            selected[:page_size], width, rows_read, len(selected) > page_size,
+    page_rows = selected[:page_size]
+    inferred_columns = [
+        DatasetPreviewColumn(
+            name=name,
+            type=_infer_value_type([row.get(name) for row in page_rows]),
+        )
+        for name in names
+    ]
+    return (inferred_columns,
+            page_rows, width, rows_read, len(selected) > page_size,
             detected_structure, warnings)
 
 
@@ -419,15 +447,75 @@ def preview_recording_session(
     *, page: int, limit: int, column_offset: int = 0,
     representation: str = "normalized",
 ) -> RecordingSessionPreviewResponse:
+    import pyarrow.parquet as pq
+
     session = _get_recording_session_for_file(
         db, dataset_id, file_id, session_id,
     )
     if session is None:
         raise DatasetPreviewNotFoundError("Không tìm thấy Recording Session trong dữ liệu")
     dataset = crud_dataset.get_dataset_by_id(db, dataset_id)
-    if not session.original_filename.lower().endswith(".csv"):
-        raise DatasetPreviewFormatError("Recording Session không phải file CSV")
+    lower_name = session.original_filename.lower()
+    if lower_name.endswith(".parquet"):
+        file_ext = "parquet"
+    elif lower_name.endswith(".tsv"):
+        file_ext = "tsv"
+    elif lower_name.endswith(".csv"):
+        file_ext = "csv"
+    else:
+        raise DatasetPreviewFormatError(
+            "Định dạng Recording Session không được hỗ trợ để preview (chỉ CSV, TSV, Parquet)"
+        )
+
     row_count_pending = False
+    warnings: list[str] = []
+    if file_ext == "parquet":
+        try:
+            path = resolve_stored_file_path(session.file_path)
+            columns, rows, has_more = _read_parquet(
+                path, offset=(page - 1) * limit, page_size=limit,
+            )
+            with pq.ParquetFile(path) as parquet_file:
+                total_rows = int(parquet_file.metadata.num_rows)
+            total_columns = len(columns)
+            if column_offset >= max(total_columns, 1):
+                raise DatasetPreviewReadError("column_offset vượt số cột của Parquet")
+            if column_offset:
+                columns = columns[column_offset : column_offset + MAX_PREVIEW_COLUMNS]
+                shown = {col.name for col in columns}
+                rows = [{k: v for k, v in row.items() if k in shown} for row in rows]
+            layout = detect_trajectory_layout([c.name for c in columns])
+            detected_structure = (
+                layout if layout != "generic_tabular" else "tabular_parquet"
+            )
+            rows_read = (page - 1) * limit + len(rows) + int(has_more)
+            actual_representation = "normalized"
+        except FileNotFoundError as exc:
+            raise DatasetPreviewNotFoundError(str(exc)) from exc
+        except DatasetPreviewReadError:
+            raise
+        except Exception as exc:
+            raise DatasetPreviewReadError(f"Không đọc được Parquet của Recording Session: {exc}") from exc
+        response = RecordingSessionPreviewResponse(
+            session_id=session.id, dataset_id=dataset_id, file_id=file_id,
+            dataset_file_id=file_id, dataset_name=dataset.name,
+            original_filename=session.original_filename, columns=columns,
+            file_format="parquet", file_size=session.file_size, status=session.upload_status,
+            detected_structure=detected_structure,
+            representation=actual_representation,
+            total_columns=total_columns, column_offset=column_offset,
+            has_more_columns=total_columns > column_offset + len(columns),
+            rows=rows, rows_read=rows_read,
+            pagination=DatasetPreviewPagination(
+                page=page, page_size=limit, returned_rows=len(rows), has_more=has_more,
+                total_rows=total_rows, row_count_pending=False,
+            ),
+            warnings=warnings,
+        )
+        mapped = apply_saved_column_mappings(db, dataset_id=dataset_id, preview=response)
+        mapped.mapping_applied = [c.name for c in mapped.columns] != [c.name for c in response.columns]
+        return mapped
+
     is_tumdot = dataset.drone_id == "muc" and dataset.recording_date is None
     if is_tumdot:
         representation = "raw"
@@ -441,17 +529,29 @@ def preview_recording_session(
                 resolve_stored_file_path(session.file_path), offset=(page - 1) * limit,
                 page_size=limit, representation="normalized", build_index=False,
             )
-            if preview.representation != "normalized":
-                raise DatasetPreviewReadError(
-                    "Session không đúng cấu trúc pNEUMA để xem dạng chuẩn hóa; "
-                    "dùng representation=raw để xem CSV gốc"
+            if preview.representation == "normalized":
+                columns, rows = preview.columns, preview.rows
+                total_columns = len(columns)
+                has_more = preview.has_more
+                detected_structure, warnings = preview.detected_structure, preview.warnings
+                total_rows = preview.total_rows
+                rows_read = (page - 1) * limit + len(rows) + int(has_more)
+            else:
+                # Non-pNEUMA tidy CSV/TSV: gracefully return typed tabular preview instead of 422.
+                (columns, rows, total_columns, rows_read, has_more,
+                 detected_structure, warnings) = _read_raw_csv_page(
+                    session.file_path, page=page, page_size=limit, column_offset=0,
                 )
-            columns, rows = preview.columns, preview.rows
-            total_columns = len(columns)
-            has_more = preview.has_more
-            detected_structure, warnings = preview.detected_structure, preview.warnings
-            total_rows = preview.total_rows
-            rows_read = (page - 1) * limit + len(rows) + int(has_more)
+                representation = "raw"
+                if detected_structure == "csv_with_header":
+                    layout = detect_trajectory_layout([col.name for col in columns])
+                    if layout == "tidy_trajectory":
+                        detected_structure = "tidy_trajectory"
+                total_rows = rows_read if not has_more else None
+                if total_rows is None and detected_structure in {"csv_with_header", "tidy_trajectory"}:
+                    total_rows, row_count_pending = get_csv_row_count(
+                        session.file_path, session.file_size, upload_root=DATASET_UPLOAD_DIR,
+                    )
         else:
             (columns, rows, total_columns, rows_read, has_more,
              detected_structure, warnings) = _read_raw_csv_page(
@@ -460,13 +560,14 @@ def preview_recording_session(
             total_rows = None
             if not has_more:
                 total_rows = rows_read
-            if is_tumdot and detected_structure == "csv_with_header":
-                if total_rows is None:
+            if detected_structure == "csv_with_header":
+                if total_rows is None and is_tumdot:
                     total_rows, row_count_pending = get_csv_row_count(
                         session.file_path, session.file_size, upload_root=DATASET_UPLOAD_DIR,
                     )
-                for column in columns:
-                    column.type = TUMDOT_COLUMN_TYPES.get(column.name, column.type)
+                if is_tumdot:
+                    for column in columns:
+                        column.type = TUMDOT_COLUMN_TYPES.get(column.name, column.type)
     except FileNotFoundError as exc:
         raise DatasetPreviewNotFoundError(str(exc)) from exc
     except DatasetPreviewReadError:
@@ -477,7 +578,7 @@ def preview_recording_session(
         session_id=session.id, dataset_id=dataset_id, file_id=file_id,
         dataset_file_id=file_id, dataset_name=dataset.name,
         original_filename=session.original_filename, columns=columns,
-        file_format="csv", file_size=session.file_size, status=session.upload_status,
+        file_format=file_ext, file_size=session.file_size, status=session.upload_status,
         detected_structure=detected_structure,
         representation=representation,
         total_columns=total_columns, column_offset=column_offset,

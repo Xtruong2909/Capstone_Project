@@ -62,10 +62,21 @@ def select_batch_source(sources: list[SessionSource], session_id: UUID) -> Sessi
     return source
 
 
-def validate_counting_line(line: CountingLine) -> None:
-    # Geographic inputs use explicit lat/lng, never positional coordinate arrays.
-    length = math.hypot((line.b.lat-line.a.lat)*111_320,
-        (line.b.lng-line.a.lng)*111_320*math.cos(math.radians(line.a.lat)))
+def validate_counting_line(
+    line: CountingLine,
+    *,
+    coordinate_system: str = "wgs84",
+) -> None:
+    if (coordinate_system or "wgs84").lower() == "local_meters":
+        length = math.hypot(line.b.lng - line.a.lng, line.b.lat - line.a.lat)
+    else:
+        if not (-90 <= line.a.lat <= 90 and -90 <= line.b.lat <= 90):
+            raise HTTPException(422, "Vĩ độ đường đếm phải nằm trong [-90, 90]")
+        if not (-180 <= line.a.lng <= 180 and -180 <= line.b.lng <= 180):
+            raise HTTPException(422, "Kinh độ đường đếm phải nằm trong [-180, 180]")
+        # Geographic inputs use explicit lat/lng, never positional coordinate arrays.
+        length = math.hypot((line.b.lat-line.a.lat)*111_320,
+            (line.b.lng-line.a.lng)*111_320*math.cos(math.radians(line.a.lat)))
     if not 2 <= length <= 1000:
         raise HTTPException(422, "Đường đếm phải dài từ 2 đến 1.000 m")
 

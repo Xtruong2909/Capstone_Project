@@ -436,18 +436,18 @@ def _open_records(
 ]:
     suffix = path.suffix.lower()
     format_name = file_format.lower()
-    if suffix == ".csv" or format_name == "csv":
+    if suffix in {".csv", ".tsv"} or format_name in {"csv", "tsv"}:
         try:
             source = path.open("r", encoding="utf-8-sig", newline="")
             first_line = source.readline(64 * 1024)
             source.seek(0)
             try:
-                dialect = csv.Sniffer().sniff(first_line, delimiters=",;\t")
+                dialect = csv.Sniffer().sniff(first_line, delimiters=",;\t|")
             except csv.Error:
                 dialect = csv.excel()
-                dialect.delimiter = max((",", ";", "\t"), key=first_line.count)
+                dialect.delimiter = max((",", ";", "\t", "|"), key=first_line.count)
                 if not first_line.count(dialect.delimiter):
-                    dialect.delimiter = ","
+                    dialect.delimiter = "\t" if suffix == ".tsv" else ","
             reader = csv.reader(source, dialect, strict=True)
             try:
                 raw_headers = next(reader)
@@ -1828,7 +1828,11 @@ def run_data_quality_check(
                 seen_checksums.setdefault(session.checksum, session)
             seen_filenames.setdefault(session.original_filename.casefold(), session)
 
-        chronological = sorted(sessions, key=lambda item: (item.scheduled_start, item.scheduled_end))
+        scheduled_sessions = [
+            item for item in sessions
+            if item.scheduled_start is not None and item.scheduled_end is not None
+        ]
+        chronological = sorted(scheduled_sessions, key=lambda item: (item.scheduled_start, item.scheduled_end))
         for position, session in enumerate(chronological):
             for other in chronological[:position]:
                 if other.scheduled_end > session.scheduled_start:

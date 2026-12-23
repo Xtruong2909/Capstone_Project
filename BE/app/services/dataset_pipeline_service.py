@@ -14,11 +14,34 @@ from app.models.dataset import Dataset, DatasetGroupProcessingJob
 from app.schemas.dataset_normalization import GroupProcessingJobResponse
 from app.schemas.dataset_pipeline import (
     GroupPipelineState,
+    GroupQualitySummary,
     PipelineGroupListResponse,
     PipelineGroupSummary,
 )
 from app.services.dataset_group_file_service import raw_review_files
 from app.services.storage_service import dataset_file_exists
+
+
+def _quality_summary(db: Session, group_id: UUID, owner_id: UUID) -> GroupQualitySummary | None:
+    if db is None:
+        return None
+    try:
+        from app.services.group_data_quality_service import get_latest_group_quality_report
+
+        report = get_latest_group_quality_report(db, group_id=group_id, owner_id=owner_id)
+        if not report:
+            return None
+        return GroupQualitySummary(
+            check_id=UUID(report["check_id"]) if report.get("check_id") else None,
+            validation_status=report.get("validation_status"),
+            total_rows=int(report.get("total_rows") or 0),
+            total_errors=int(report.get("total_errors") or 0),
+            total_warnings=int(report.get("total_warnings") or 0),
+            clean_ratio=report.get("clean_ratio"),
+            completed_at=report.get("completed_at"),
+        )
+    except Exception:
+        return None
 
 
 def _after(value: datetime | None, baseline: datetime | None) -> bool:
@@ -46,10 +69,11 @@ def build_group_pipeline_state(
         session_ids = {str(item.id) for item in sessions}
         mapping = crud_dataset.get_dataset_column_mapping(db, dataset.id, current.id)
         mappings = mapping.mappings if mapping is not None else []
+        mapping_config = getattr(mapping, "config", None) if mapping is not None else None
         mapped = mapped and bool(mappings)
         source_parts.append({"dataset": str(dataset.id), "file": str(current.id),
             "sessions": sorted((str(item.id), item.checksum) for item in sessions),
-            "mappings": mappings})
+            "mappings": mappings, "config": mapping_config})
         history = crud_dataset.get_cleaning_history_by_file(db, current.id)
         export_dates.append(history.created_at if history is not None else None)
         parameters = history.parameters if history is not None else {}
@@ -89,6 +113,7 @@ def build_group_pipeline_state(
     return GroupPipelineState(
         group_id=group_id, source_key=source_key, step=step, mapped=mapped,
         normalized=normalized, exported=exported, completed=completed,
+        quality_summary=_quality_summary(db, group_id, owner_id),
         job=_job_response(job) if job else None,
     )
 

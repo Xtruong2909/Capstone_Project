@@ -33,6 +33,9 @@ def write_pneuma_parquet(
     rename_map: dict[str, str],
     parse_number: Callable,
     batch_size: int = NORMALIZE_BATCH_SIZE,
+    *,
+    timezone_name: str = "Europe/Athens",
+    coordinate_system: str = "wgs84",
 ) -> tuple[int, int]:
     """Return source/output counts; cap expanded buffers even for long tracks."""
     if batch_size < 1:
@@ -40,7 +43,16 @@ def write_pneuma_parquet(
     types = [pa.int64(), pa.string()] + [pa.float64()] * 8
     # Mapping collisions retain the old dict behavior: the last value wins.
     indices = {rename_map.get(name, name): i for i, name in enumerate(FIELDS)}
-    schema = pa.schema([(name, types[i]) for name, i in indices.items()])
+    metadata = {
+        b"canonical_schema_version": b"2.0",
+        b"coordinate_system": coordinate_system.encode("utf-8"),
+        b"speed_unit": b"km/h",
+        b"source_speed_unit": b"km/h",
+        b"time_representation": b"relative_seconds",
+        b"timezone": timezone_name.encode("utf-8"),
+        b"dataset_profile": b"pneuma",
+    }
+    schema = pa.schema([(name, types[i]) for name, i in indices.items()], metadata=metadata)
     columns: list[list] = [[] for _ in FIELDS]
     buffered = before = after = 0
 

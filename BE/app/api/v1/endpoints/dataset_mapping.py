@@ -66,7 +66,11 @@ def update_group_column_mappings(
 ) -> GroupDatasetMappingsResponse:
     try:
         return patch_group_dataset_mappings(
-            db, group_id=group_id, requested_mappings=payload.mappings, user=current_user,
+            db,
+            group_id=group_id,
+            requested_mappings=payload.mappings,
+            user=current_user,
+            config=payload.config,
         )
     except DatasetMappingNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -149,6 +153,7 @@ def update_dataset_column_mappings(
             dataset_id=dataset_id,
             requested_mappings=payload.mappings,
             user=current_user,
+            config=payload.config,
         )
     except DatasetMappingNotFoundError as exc:
         raise HTTPException(

@@ -1,4 +1,5 @@
 from collections import Counter
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -8,6 +9,9 @@ from app.models.dataset import Dataset, DatasetColumnMapping, DatasetFile
 from app.models.user import User
 from app.schemas.dataset import DatasetPreviewResponse
 from app.schemas.dataset_mapping import (
+    CanonicalFieldSpec,
+    CanonicalMappingConfig,
+    CanonicalReadinessSummary,
     DatasetColumnInfo,
     DatasetColumnMappingInput,
     DatasetColumnMappingItem,
@@ -22,11 +26,20 @@ from app.services.dataset_preview_service import (
     DatasetPreviewFormatError,
     DatasetPreviewNotFoundError,
     DatasetPreviewReadError,
-    _read_csv,
     get_dataset_preview,
     resolve_stored_file_path,
 )
-from app.services.dataset_schema_service import read_remote_recording_columns
+from app.services.dataset_schema_service import (
+    read_local_schema_and_sample,
+    read_remote_recording_columns,
+    read_remote_schema_and_sample,
+)
+from app.services.recording_time_service import resolve_dataset_timezone
+from app.services.trajectory_schema_service import (
+    canonical_field_specs,
+    evaluate_canonical_readiness,
+    suggest_canonical_mapping,
+)
 
 
 class DatasetMappingNotFoundError(FileNotFoundError):
@@ -45,10 +58,29 @@ class DatasetMappingConflictError(ValueError):
     """Raised when group members already have different mappings."""
 
 
-def _dataset_schema(
+def _sample_values(sample_rows: list[dict[str, Any]], column_name: str, limit: int = 3) -> list[str]:
+    values: list[str] = []
+    for row in sample_rows:
+        raw = row.get(column_name)
+        if raw is None or raw == "":
+            continue
+        text = str(raw)
+        if text not in values:
+            values.append(text[:48])
+        if len(values) >= limit:
+            break
+    return values
+
+
+def _mapping_config(mapping: DatasetColumnMapping | None) -> dict[str, Any] | None:
+    raw = getattr(mapping, "config", None) if mapping is not None else None
+    return dict(raw) if isinstance(raw, dict) else None
+
+
+def _dataset_schema_with_samples(
     db: Session,
     dataset_id: UUID,
-) -> tuple[DatasetFile, list[dict[str, str]], int]:
+) -> tuple[DatasetFile, list[dict[str, str]], int, list[dict[str, Any]], str | None]:
     dataset_file = crud_dataset.get_dataset_latest_file(db, dataset_id)
     if dataset_file is None:
         raise DatasetMappingNotFoundError(
@@ -56,17 +88,28 @@ def _dataset_schema(
         )
     _, dataset_file = dataset_file
     sessions = get_file_recording_sessions(db, dataset_file)
+    sample_rows: list[dict[str, Any]] = []
+    sample_filename: str | None = None
     if sessions:
         columns: list[dict[str, str]] | None = None
         reference_filename = ""
         for session in sessions:
             try:
                 if session.file_path.startswith('s3://'):
-                    session_columns = read_remote_recording_columns(session.file_path)
+                    if columns is None:
+                        session_columns, sample_rows = read_remote_schema_and_sample(session.file_path)
+                        sample_filename = session.original_filename
+                    else:
+                        session_columns = read_remote_recording_columns(session.file_path)
                 else:
                     path = resolve_stored_file_path(session.file_path)
-                    preview = _read_csv(path, offset=0, page_size=1, representation="raw")
-                    session_columns = [{"name": column.name, "type": column.type} for column in preview.columns]
+                    if columns is None:
+                        session_columns, sample_rows = read_local_schema_and_sample(path)
+                        sample_filename = session.original_filename
+                    else:
+                        session_columns, _ = read_local_schema_and_sample(
+                            path, sample_limit=1,
+                        )
             except (DatasetPreviewNotFoundError, FileNotFoundError) as exc:
                 raise DatasetMappingNotFoundError(
                     f"Không tìm thấy file session {session.original_filename}: {exc}"
@@ -110,7 +153,7 @@ def _dataset_schema(
                 dataset_id=dataset_id,
                 dataset_file_id=dataset_file.id,
                 page=1,
-                page_size=1,
+                page_size=20,
                 representation="raw",
             )
         except DatasetPreviewNotFoundError as exc:
@@ -121,9 +164,21 @@ def _dataset_schema(
             {"name": column.name, "type": column.type}
             for column in preview.columns
         ]
+        sample_rows = list(preview.rows[:20])
+        sample_filename = preview.original_filename
         session_count = 1
     if not columns:
         raise DatasetMappingReadError("Dataset không có header/cột hợp lệ")
+    return dataset_file, columns, session_count, sample_rows, sample_filename
+
+
+def _dataset_schema(
+    db: Session,
+    dataset_id: UUID,
+) -> tuple[DatasetFile, list[dict[str, str]], int]:
+    dataset_file, columns, session_count, _samples, _filename = _dataset_schema_with_samples(
+        db, dataset_id,
+    )
     return dataset_file, columns, session_count
 
 
@@ -239,14 +294,52 @@ def get_group_dataset_columns(
     db: Session, group_id: UUID, *, owner_id: UUID | None = None,
 ) -> GroupDatasetColumnsResponse:
     schemas = _group_schemas(db, group_id, owner_id)
+    group = crud_dataset.get_dataset_group_by_id(db, group_id)
+    first_dataset, first_file, first_columns, _ = schemas[0]
+    try:
+        _, _, _, sample_rows, sample_filename = _dataset_schema_with_samples(db, first_dataset.id)
+    except Exception:
+        sample_rows, sample_filename = [], None
+    saved_mapping = _mapping_for_file(db, first_dataset.id, first_file.id)
+    saved_map = _mapping_dict(saved_mapping)
+    if set(saved_map) - {column["name"] for column in first_columns}:
+        saved_map = {}
+    saved_cfg_dict = _mapping_config(saved_mapping)
+    current_tz = resolve_dataset_timezone(
+        group=group, dataset=first_dataset, mapping_config=saved_cfg_dict, filename=sample_filename,
+    )
+    analysis = suggest_canonical_mapping(
+        first_columns, sample_rows, filename=sample_filename, current_timezone=current_tz,
+    )
+    suggestions = analysis["suggestions"]
+    suggested_cfg_dict = analysis["suggested_config"]
+    effective_cfg = saved_cfg_dict or suggested_cfg_dict
+    readiness = evaluate_canonical_readiness(
+        [col["name"] for col in first_columns], saved_map, effective_cfg,
+    )
     return GroupDatasetColumnsResponse(
-        group_id=group_id, dataset_count=len(schemas),
+        group_id=group_id,
+        dataset_count=len(schemas),
         session_count=sum(count for _, _, _, count in schemas),
+        detected_layout=analysis["detected_layout"],
         datasets=_group_dataset_items(schemas),
-        columns=[DatasetColumnInfo(
-            source_column=column["name"], data_type=column["type"],
-            mapped_column=None, is_mapped=False,
-        ) for column in schemas[0][2]],
+        columns=[
+            DatasetColumnInfo(
+                source_column=column["name"],
+                data_type=column["type"],
+                mapped_column=saved_map.get(column["name"]),
+                is_mapped=column["name"] in saved_map,
+                suggested_column=(suggestions.get(column["name"]) or {}).get("suggested_column"),
+                suggestion_confidence=(suggestions.get(column["name"]) or {}).get("confidence"),
+                suggestion_reason=(suggestions.get(column["name"]) or {}).get("reason"),
+                sample_values=_sample_values(sample_rows, column["name"]),
+            )
+            for column in first_columns
+        ],
+        config=CanonicalMappingConfig(**saved_cfg_dict) if saved_cfg_dict else None,
+        suggested_config=CanonicalMappingConfig(**suggested_cfg_dict),
+        canonical_fields=[CanonicalFieldSpec(**item) for item in canonical_field_specs()],
+        readiness=CanonicalReadinessSummary(**readiness),
     )
 
 
@@ -255,18 +348,26 @@ def get_group_dataset_mappings(
 ) -> GroupDatasetMappingsResponse:
     schemas = _group_schemas(db, group_id, owner_id)
     shared = _shared_group_mapping(db, schemas)
+    first_dataset, first_file, first_columns, _ = schemas[0]
+    saved_cfg = _mapping_config(_mapping_for_file(db, first_dataset.id, first_file.id))
+    readiness = evaluate_canonical_readiness(
+        [col["name"] for col in first_columns], shared, saved_cfg,
+    )
     return GroupDatasetMappingsResponse(
         group_id=group_id, dataset_count=len(schemas),
         session_count=sum(count for _, _, _, count in schemas),
         datasets=_group_dataset_items(schemas),
         mappings=[DatasetColumnMappingItem(source_column=source, target_column=target)
                   for source, target in shared.items()],
+        config=CanonicalMappingConfig(**saved_cfg) if saved_cfg else None,
+        readiness=CanonicalReadinessSummary(**readiness),
     )
 
 
 def patch_group_dataset_mappings(
     db: Session, *, group_id: UUID,
     requested_mappings: list[DatasetColumnMappingInput], user: User,
+    config: CanonicalMappingConfig | None = None,
 ) -> GroupDatasetMappingsResponse:
     # Validate every dataset and session before writing any mapping.
     schemas = _group_schemas(db, group_id, user.id)
@@ -290,18 +391,27 @@ def patch_group_dataset_mappings(
         else:
             merged[item.source_column] = item.target_column
     _validate_mappings(source_columns, merged)
+    config_dict = config.model_dump(mode="json") if config is not None else None
     updates = [(
         dataset.id, dataset_file.id,
         [{"source_column": source, "target_column": target}
          for source, target in merged.items()],
     ) for dataset, dataset_file, _, _ in schemas]
-    crud_dataset.save_group_column_mappings(db, updates=updates, user_id=user.id)
+    if config_dict is not None:
+        crud_dataset.save_group_column_mappings(
+            db, updates=updates, user_id=user.id, config=config_dict,
+        )
+    else:
+        crud_dataset.save_group_column_mappings(db, updates=updates, user_id=user.id)
+    readiness = evaluate_canonical_readiness(source_columns, merged, config_dict)
     return GroupDatasetMappingsResponse(
         group_id=group_id, dataset_count=len(schemas),
         session_count=sum(count for _, _, _, count in schemas),
         datasets=_group_dataset_items(schemas),
         mappings=[DatasetColumnMappingItem(source_column=source, target_column=target)
                   for source, target in merged.items()],
+        config=config,
+        readiness=CanonicalReadinessSummary(**readiness),
     )
 
 
@@ -363,6 +473,7 @@ def patch_dataset_column_mappings(
     dataset_id: UUID,
     requested_mappings: list[DatasetColumnMappingInput],
     user: User,
+    config: CanonicalMappingConfig | None = None,
 ) -> DatasetColumnMappingsResponse:
     dataset_file, source_profile, session_count = _dataset_schema(db, dataset_id)
     source_columns = [column["name"] for column in source_profile]
@@ -394,16 +505,19 @@ def patch_dataset_column_mappings(
             mapping_by_source[item.source_column] = item.target_column
 
     _validate_mappings(source_columns, mapping_by_source)
-    stored_mapping = crud_dataset.save_dataset_column_mapping(
-        db,
-        dataset_id=dataset_id,
-        dataset_file_id=dataset_file.id,
-        mappings=[
+    config_dict = config.model_dump(mode="json") if config is not None else None
+    save_kwargs: dict[str, Any] = {
+        "dataset_id": dataset_id,
+        "dataset_file_id": dataset_file.id,
+        "mappings": [
             {"source_column": source_column, "target_column": target_column}
             for source_column, target_column in mapping_by_source.items()
         ],
-        user_id=user.id,
-    )
+        "user_id": user.id,
+    }
+    if config_dict is not None:
+        save_kwargs["config"] = config_dict
+    stored_mapping = crud_dataset.save_dataset_column_mapping(db, **save_kwargs)
     return _response(
         dataset_id,
         stored_mapping.dataset_file_id,

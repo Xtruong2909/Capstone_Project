@@ -16,6 +16,7 @@ LOCAL_MIGRATIONS = (
     "20261127_validation_studies.sql",
     "20261128_comparison_history.sql",
     "20261221_optional_recording_schedule.sql",
+    "20261223_multidataset_pipeline_metadata.sql",
 )
 
 

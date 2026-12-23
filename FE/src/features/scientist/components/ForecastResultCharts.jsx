@@ -3,18 +3,19 @@ import {
   Bar, BarChart, CartesianGrid, LabelList,
   ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
-import { formatAthensRecordingDateTime, formatRecordingTime, formatTrafficFlow } from '../utils/formatters'
+import { formatDatasetDateTime, formatRecordingTime, formatTrafficFlow } from '../utils/formatters'
 
-function HorizonTooltip({ active, payload }) {
+function HorizonTooltip({ active, payload, timeZone }) {
   if (!active || !payload?.length) return null
   const point = payload[0].payload
   return <div className="sci-experiment-chart-tooltip">
-    <strong>+{point.horizon} phút · {formatAthensRecordingDateTime(point.timestamp)}</strong>
+    <strong>+{point.horizon} phút · {formatDatasetDateTime(point.timestamp, timeZone)}</strong>
     <span>Lưu lượng dự báo: <b>{formatTrafficFlow(point.predicted)} xe/phút</b></span>
   </div>
 }
 
-export default function ForecastResultCharts({ chart }) {
+export default function ForecastResultCharts({ chart, timeZone }) {
+  const activeTimeZone = timeZone || chart?.timezone || 'Europe/Athens'
   const { horizonData, lastObserved } = useMemo(() => {
     const historical = [...(chart?.historical || [])]
       .filter((point) => point.timestamp && point.traffic_flow != null && Number.isFinite(Number(point.traffic_flow)))
@@ -59,7 +60,7 @@ export default function ForecastResultCharts({ chart }) {
             <CartesianGrid stroke="#dce8f6" strokeDasharray="4 4" vertical={false} />
             <XAxis dataKey="horizon" tickFormatter={(horizon) => `+${horizon} phút`} tick={{ fontSize: 11 }} />
             <YAxis width={48} tick={{ fontSize: 11 }} tickFormatter={formatTrafficFlow} allowDecimals={false} domain={[0, (dataMax) => Math.ceil(Math.max(dataMax, lastObserved ?? 0) * 1.15)]} />
-            <Tooltip content={<HorizonTooltip />} />
+            <Tooltip content={<HorizonTooltip timeZone={activeTimeZone} />} />
             {lastObserved != null && <ReferenceLine y={lastObserved} stroke="#2563eb" strokeDasharray="5 4" label={{ value: `Quan sát: ${formatTrafficFlow(lastObserved)}`, fill: '#2563eb', fontSize: 11, position: 'insideTopRight' }} />}
             <Bar dataKey="predicted" name="Lưu lượng dự báo" fill="#f59e0b" radius={[6, 6, 0, 0]} maxBarSize={68} isAnimationActive={false}>
               <LabelList dataKey="predicted" position="top" formatter={formatTrafficFlow} fill="#7c4a03" fontSize={11} />

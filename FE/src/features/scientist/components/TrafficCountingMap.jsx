@@ -4,12 +4,13 @@ const PAD = 42
 
 export default function TrafficCountingMap({ source, line, anchor, isDrawing, onPoint }) {
   const { a, b } = source.bounds
-  const cosLat = Math.cos((a.lat + b.lat) / 2 * Math.PI / 180)
+  const isLocalMeters = (source.coordinate_system || 'wgs84') === 'local_meters'
+  const cosLat = isLocalMeters ? 1 : Math.cos((a.lat + b.lat) / 2 * Math.PI / 180)
   const scale = Math.min((WIDTH - 2 * PAD) / ((b.lng - a.lng) * cosLat || 1),
     (HEIGHT - 2 * PAD) / (b.lat - a.lat || 1))
   const usedWidth = (b.lng - a.lng) * cosLat * scale
   const usedHeight = (b.lat - a.lat) * scale
-  // All points use named lat/lng fields. X is longitude; north points upward.
+  // All points use named lat/lng fields (representing y/x meters when local_meters).
   const project = ({ lat, lng }) => ({
     x: (WIDTH - usedWidth) / 2 + (lng - a.lng) * cosLat * scale,
     y: (HEIGHT - usedHeight) / 2 + (b.lat - lat) * scale,
@@ -43,7 +44,7 @@ export default function TrafficCountingMap({ source, line, anchor, isDrawing, on
       </g>)}
     </g>}
     {selected && <circle cx={selected.x} cy={selected.y} r="12" fill="#70e0bc" />}
-    <text x="28" y="40" fill="#b7d2e8" fontSize="18">BẮC ↑ · Tọa độ thực · Không phải bản đồ nền</text>
+    <text x="28" y="40" fill="#b7d2e8" fontSize="18">{isLocalMeters ? 'Hệ mét cục bộ X / Y (m) · Tọa độ thực' : 'BẮC ↑ · Tọa độ thực · Không phải bản đồ nền'}</text>
     <text x="28" y={HEIGHT - 24} fill="#b7d2e8" fontSize="17">Hiển thị {source.trajectories.length} quỹ đạo mẫu · Phép đếm dùng toàn bộ session</text>
   </svg>
 }

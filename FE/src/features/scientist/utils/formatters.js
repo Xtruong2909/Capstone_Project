@@ -68,16 +68,51 @@ export function formatRecordingDateTime(value) {
       })
 }
 
-// Experiment predictions are stored as UTC instants. pNEUMA recordings use
-// Europe/Athens wall time, whose UTC offset changes with daylight saving.
-export function formatAthensRecordingDateTime(value) {
+// Resolve a safe IANA timezone, falling back to UTC if an unknown value is supplied.
+export function resolveSafeTimeZone(timeZone) {
+  const candidate = typeof timeZone === 'string' && timeZone.trim() ? timeZone.trim() : 'UTC'
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone: candidate }).format(new Date(0))
+    return candidate
+  } catch {
+    return 'UTC'
+  }
+}
+
+export function formatTimezoneLabel(timeZone) {
+  const safe = resolveSafeTimeZone(timeZone)
+  if (safe === 'UTC') return 'UTC'
+  const parts = safe.split('/')
+  return parts[parts.length - 1].replaceAll('_', ' ')
+}
+
+export function formatDatasetDateTime(value, timeZone = 'UTC') {
   if (!value) return '—'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return String(value)
   return new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Europe/Athens', day: '2-digit', month: '2-digit', year: 'numeric',
+    timeZone: resolveSafeTimeZone(timeZone), day: '2-digit', month: '2-digit', year: 'numeric',
     hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   }).format(date)
+}
+
+export function formatDatasetTime(value, timeZone = 'UTC', { includeSeconds = true } = {}) {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return String(value)
+  return new Intl.DateTimeFormat('vi-VN', {
+    timeZone: resolveSafeTimeZone(timeZone),
+    hour: '2-digit',
+    minute: '2-digit',
+    ...(includeSeconds ? { second: '2-digit' } : {}),
+    hour12: false,
+  }).format(date)
+}
+
+// Experiment predictions are stored as UTC instants. pNEUMA recordings use
+// Europe/Athens wall time, whose UTC offset changes with daylight saving.
+export function formatAthensRecordingDateTime(value) {
+  return formatDatasetDateTime(value, 'Europe/Athens')
 }
 
 export function formatDate(iso) {

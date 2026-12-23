@@ -1,6 +1,6 @@
 import { Clock3, RefreshCw, ChevronDown } from 'lucide-react'
 import { useAdminForecastOrigins } from '../../../hooks/useAdminForecastOrigins'
-import { formatAthensRecordingDateTime } from '../../scientist/utils/formatters'
+import { formatDatasetDateTime, formatTimezoneLabel } from '../../scientist/utils/formatters'
 import AdminForecastOriginResults from '../components/AdminForecastOriginResults'
 import '../ExperimentStatistics.css'
 import '../ForecastOrigins.css'
@@ -19,6 +19,8 @@ export default function AdminForecastOriginsPage() {
   const busy = catalog.loading || catalog.refreshing || analysis.loading || analysis.refreshing
   const error = catalog.error || analysis.error
   const sessions = data?.sessions || []
+  const activeTimeZone = data?.timezone || data?.timestamp_timezone || 'Europe/Athens'
+  const tzLabel = formatTimezoneLabel(activeTimeZone)
   return <div className="adm-page exp-stat-page origin-page">
     <section className="exp-stat-hero">
       <div className="exp-stat-heading"><div className="adm-panel__icon adm-tone--blue"><Clock3 size={24} /></div>
@@ -46,9 +48,9 @@ export default function AdminForecastOriginsPage() {
           {!sessions.length && <option value="">Chưa có phiên Test hợp lệ</option>}
           {sessions.map(row => <option key={row.session_id} value={row.session_id}>{row.filename}</option>)}
         </OriginFilter>
-        <OriginFilter title="Thời gian gốc (Athens)" value={data?.selected_origin_time || ''} onChange={state.selectOrigin} disabled={!data?.origins?.length || analysis.loading}>
+        <OriginFilter title={`Thời gian gốc (${tzLabel})`} value={data?.selected_origin_time || ''} onChange={state.selectOrigin} disabled={!data?.origins?.length || analysis.loading}>
           {!data?.origins?.length && <option value="">Chưa có thời gian gốc</option>}
-          {(data?.origins || []).map(time => <option key={time} value={time}>{formatAthensRecordingDateTime(time)}</option>)}
+          {(data?.origins || []).map(time => <option key={time} value={time}>{formatDatasetDateTime(time, activeTimeZone)}</option>)}
         </OriginFilter>
       </div>
     </section>

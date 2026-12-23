@@ -4,7 +4,7 @@ import { adminService } from '../../../services/adminService'
 import { useAdminMutation, useAdminPage } from '../../../hooks/useAdminData'
 import { useAdminSessionPreview } from '../../../hooks/useAdminSessionPreview'
 import { useLanguage } from '../../../hooks/useLanguage'
-import { formatAthensRecordingDateTime } from '../../scientist/utils/formatters'
+import { formatDatasetDateTime, formatTimezoneLabel } from '../../scientist/utils/formatters'
 import { AdminFeedback, AdminModal, AdminPagination, AdminState } from './AdminUi'
 import AdminBatchGrantDialog from './AdminBatchGrantDialog'
 import AdminBatchList from './AdminBatchList'
@@ -39,10 +39,14 @@ function DatasetSessions({ dataset, onClose }) {
   const [session, setSession] = useState(null)
   const [previewCache] = useState(() => new Map())
   const sessions = useAdminPage(adminService.getDatasetSessions, { dataset_id: dataset.dataset_id, file_id: dataset.id })
+  const activeTimeZone = dataset?.timezone || sessions.items?.[0]?.timezone || 'Europe/Athens'
+  const tzLabel = formatTimezoneLabel(activeTimeZone)
+  const startLabel = activeTimeZone === 'Europe/Athens' ? t('Start (Athens)') : `Bắt đầu (${tzLabel})`
+  const endLabel = activeTimeZone === 'Europe/Athens' ? t('End (Athens)') : `Kết thúc (${tzLabel})`
   return <AdminModal title={dataset.dataset_name} onClose={onClose} className="admin-dataset-dialog">
     {session ? <SessionPreview key={session.session_id} dataset={dataset} session={session} cache={previewCache} onBack={() => setSession(null)} /> : <>
-      <h4>{t('Recording Sessions')}</h4><AdminState resource={sessions}><div className="admin-table-scroll"><table className="admin-table"><thead><tr>{['Session', 'Start (Athens)', 'End (Athens)', 'Status', 'Action'].map((label) => <th key={label}>{t(label)}</th>)}</tr></thead><tbody>{sessions.items.map((item) => <tr key={item.session_id}>
-        <td><strong>{item.original_filename}</strong></td><td>{formatAthensRecordingDateTime(item.scheduled_start)}</td><td>{formatAthensRecordingDateTime(item.scheduled_end)}</td><td>{item.validation_status || item.upload_status}</td><td><button className="btn-secondary" onClick={() => setSession(item)}>{t('Preview')}</button></td>
+      <h4>{t('Recording Sessions')}</h4><AdminState resource={sessions}><div className="admin-table-scroll"><table className="admin-table"><thead><tr>{[t('Session'), startLabel, endLabel, t('Status'), t('Action')].map((label) => <th key={label}>{label}</th>)}</tr></thead><tbody>{sessions.items.map((item) => <tr key={item.session_id}>
+        <td><strong>{item.original_filename}</strong></td><td>{formatDatasetDateTime(item.scheduled_start, item.timezone || activeTimeZone)}</td><td>{formatDatasetDateTime(item.scheduled_end, item.timezone || activeTimeZone)}</td><td>{item.validation_status || item.upload_status}</td><td><button className="btn-secondary" onClick={() => setSession(item)}>{t('Preview')}</button></td>
       </tr>)}</tbody></table></div></AdminState><AdminPagination {...sessions} />
     </>}
   </AdminModal>

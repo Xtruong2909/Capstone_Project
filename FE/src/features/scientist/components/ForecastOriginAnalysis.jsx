@@ -3,7 +3,7 @@ import {
   ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
 import { useForecastOriginAnalysis } from '../../../hooks/useForecastOriginAnalysis'
-import { formatAthensRecordingDateTime, formatTrafficFlow } from '../utils/formatters'
+import { formatDatasetDateTime, formatTimezoneLabel, formatTrafficFlow } from '../utils/formatters'
 
 const formatValue = (value) => Number(value).toFixed(2)
 const horizonLabel = (value) => `+${value} phút`
@@ -22,6 +22,8 @@ function ErrorTooltip({ active, payload }) {
 export default function ForecastOriginAnalysis({ experimentId }) {
   const { data, loading, error, selectSession, selectOrigin } = useForecastOriginAnalysis(experimentId)
   const predictions = data?.predictions || []
+  const activeTimeZone = data?.timezone || data?.timestamp_timezone || 'Europe/Athens'
+  const tzLabel = formatTimezoneLabel(activeTimeZone)
   const errorData = predictions.map((row) => ({ ...row, horizonLabel: horizonLabel(row.horizon_minutes) }))
 
   return <section className="sci-experiment-chart-card sci-origin-analysis" aria-labelledby="sci-origin-analysis-title">
@@ -37,9 +39,9 @@ export default function ForecastOriginAnalysis({ experimentId }) {
             {(data?.sessions || []).map((session) => <option value={session.session_id} key={session.session_id}>{session.filename}</option>)}
         </select>
       </label>
-      <label>Thời gian gốc (Athens)
+      <label>Thời gian gốc ({tzLabel})
         <select value={data?.selected_origin_time || ''} onChange={(event) => selectOrigin(event.target.value)} disabled={loading || !data?.origins?.length}>
-          {(data?.origins || []).map((origin) => <option value={origin} key={origin}>{formatAthensRecordingDateTime(origin)}</option>)}
+          {(data?.origins || []).map((origin) => <option value={origin} key={origin}>{formatDatasetDateTime(origin, activeTimeZone)}</option>)}
         </select>
       </label>
     </div>
@@ -48,13 +50,13 @@ export default function ForecastOriginAnalysis({ experimentId }) {
     {!loading && !error && data?.message && <p className="sci-state" role="status">{data.message}</p>}
     {!loading && !error && predictions.length > 0 && <>
       <div className="sci-origin-analysis__panel">
-        <h4>Dự báo từ {formatAthensRecordingDateTime(data.selected_origin_time)}</h4>
+        <h4>Dự báo từ {formatDatasetDateTime(data.selected_origin_time, activeTimeZone)}</h4>
         <div className="sci-table-wrap"><table className="sci-table">
-          <thead><tr><th>Mốc dự báo</th><th>Thời gian gốc (Athens)</th><th>Thời điểm cần dự báo (Athens)</th><th>Thực tế (xe/phút)</th><th>Dự báo (xe/phút)</th><th>MAE (xe/phút)</th></tr></thead>
+          <thead><tr><th>Mốc dự báo</th><th>Thời gian gốc ({tzLabel})</th><th>Thời điểm cần dự báo ({tzLabel})</th><th>Thực tế (xe/phút)</th><th>Dự báo (xe/phút)</th><th>MAE (xe/phút)</th></tr></thead>
           <tbody>{predictions.map((row) => <tr key={row.horizon_minutes} className={`sci-forecast-row sci-forecast-row--h${row.horizon_minutes}`}>
             <td><span className={`sci-horizon-badge sci-horizon-badge--h${row.horizon_minutes}`}>{horizonLabel(row.horizon_minutes)}</span></td>
-            <td>{formatAthensRecordingDateTime(row.origin_time)}</td>
-            <td>{formatAthensRecordingDateTime(row.target_time)}</td>
+            <td>{formatDatasetDateTime(row.origin_time, activeTimeZone)}</td>
+            <td>{formatDatasetDateTime(row.target_time, activeTimeZone)}</td>
             <td>{formatTrafficFlow(row.actual)}</td><td>{formatTrafficFlow(row.predicted)}</td><td>{formatValue(row.absolute_error)}</td>
           </tr>)}</tbody>
         </table></div>

@@ -160,6 +160,8 @@ class UploadedDatasetSummary(BaseModel):
     recording_date: date | None
     total_sessions: int
     approval_status: str
+    timezone: str | None = None
+    coordinate_system: str | None = None
 
 
 class UploadedDatasetGroupSummary(BaseModel):
@@ -171,6 +173,9 @@ class UploadedDatasetGroupSummary(BaseModel):
     total_sessions: int
     approval_status: str = "UNKNOWN"
     approval_counts: dict[str, int] = Field(default_factory=dict)
+    timezone: str | None = None
+    coordinate_system: str | None = None
+    dataset_profile: str | None = None
     # Owner may delete an unsubmitted draft or a batch whose files are all rejected.
     can_delete: bool = False
     datasets: list[UploadedDatasetSummary] | None = None
@@ -211,6 +216,8 @@ class RecordingSessionDetail(BaseModel):
     scheduled_duration_seconds: int | None
     actual_duration_seconds: int | None = None
     checksum: str | None = None
+    file_format: str | None = None
+    timezone: str | None = None
     upload_status: str
     validation_status: str | None = None
     validation_message: str = "Chưa có kết quả xác minh ở cấp Recording Session"

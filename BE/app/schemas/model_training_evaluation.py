@@ -35,7 +35,7 @@ class HorizonMetrics(BaseModel):
 class EvaluationPage(BaseModel):
     experiment_id: UUID
     timestamp_timezone: Literal["UTC"] = "UTC"
-    display_timezone: Literal["Europe/Athens"] = "Europe/Athens"
+    display_timezone: str = "Europe/Athens"
     horizon: Horizon | None
     model: ModelName | None
     session_id: UUID | None
@@ -64,7 +64,7 @@ class RandomForestBaselineDifference(BaseModel):
 class ModelEvaluationSummary(BaseModel):
     experiment_id: UUID
     timestamp_timezone: Literal["UTC"] = "UTC"
-    display_timezone: Literal["Europe/Athens"] = "Europe/Athens"
+    display_timezone: str = "Europe/Athens"
     baseline_configuration: dict[str, str]
     historical_average_train_target_means: dict[str, float]
     metrics: list[ModelEvaluationMetric]

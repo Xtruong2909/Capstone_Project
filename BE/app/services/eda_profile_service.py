@@ -233,8 +233,17 @@ def analyze_session(
             fields = {target: FieldSpec(canonical[target].type, canonical[target].meaning,
                                         canonical[target].group)
                       for target in mapped_columns.values() if target in canonical}
-            profile = Profile(fields, track="track_id", category="category")
-            # A renamed timestamp cannot prove seconds, time origin or coordinate units.
+            mapped_targets = set(mapped_columns.values())
+            time_field = next((t for t in ("time", "timestamp") if t in mapped_targets), None)
+            cat_field = next((c for c in ("vehicle_type", "type", "category") if c in mapped_targets), None)
+            axes_fields: tuple[str, ...] = ()
+            if {"lat", "lon"} <= mapped_targets:
+                axes_fields = ("lat", "lon")
+            elif {"x", "y"} <= mapped_targets:
+                axes_fields = ("x", "y")
+            elif {"translation_x", "translation_y"} <= mapped_targets:
+                axes_fields = ("translation_x", "translation_y")
+            profile = Profile(fields, time=time_field, track="track_id", category=cat_field, axes=axes_fields)
         specs = {name: fields[name_alias] for name, name_alias in aliases.items() if name_alias in fields}
         semantic = {
             target: next((name for name, label in aliases.items() if label == target and name in specs), None)

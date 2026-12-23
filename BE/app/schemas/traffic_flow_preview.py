@@ -7,8 +7,10 @@ from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 class GeoPoint(BaseModel):
     # Explicit fields prevent GeoJSON [lng, lat] / map [lat, lng] confusion.
-    lat: float = Field(ge=-90, le=90, allow_inf_nan=False)
-    lng: float = Field(ge=-180, le=180, allow_inf_nan=False)
+    # Accepts finite values so local Cartesian metric datasets (x/y meters) can reuse
+    # the counting-line contract; WGS84 bounds are enforced at runtime when crs='wgs84'.
+    lat: float = Field(allow_inf_nan=False)
+    lng: float = Field(allow_inf_nan=False)
 
 
 class CountingLine(BaseModel):
@@ -40,6 +42,8 @@ class TrajectoryPreview(BaseModel):
 
 class FlowPreviewSource(BaseModel):
     batch_name: str
+    coordinate_system: str = "wgs84"
+    timezone: str = "UTC"
     sessions: list[PreviewSession]
     session: PreviewSession
     observation_count: int
@@ -77,6 +81,8 @@ class CrossingExample(BaseModel):
 class FlowPreviewResult(BaseModel):
     session_id: UUID
     algorithm_version: str
+    coordinate_system: str = "wgs84"
+    timezone: str = "UTC"
     line: CountingLine
     line_intersects_observed_extent: bool
     minutes: list[FlowMinute]

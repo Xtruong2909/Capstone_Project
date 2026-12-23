@@ -1,9 +1,50 @@
 import re
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.services.recording_time_service import validate_timezone
+
 COLUMN_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
+
+
+class CanonicalMappingConfig(BaseModel):
+    timezone: str = "UTC"
+    coordinate_system: Literal["wgs84", "local_meters"] = "wgs84"
+    source_speed_unit: Literal[
+        "km/h", "m/s", "mph", "ft/s", "derived_ms", "derived_kmh"
+    ] = "km/h"
+    source_time_unit: Literal[
+        "auto", "seconds", "milliseconds", "microseconds", "nanoseconds", "frame", "iso"
+    ] = "auto"
+    frame_rate_fps: float | None = Field(default=None, gt=0)
+    velocity_x_column: str | None = Field(default=None, max_length=256)
+    velocity_y_column: str | None = Field(default=None, max_length=256)
+    default_recording_start: str | None = Field(default=None, max_length=64)
+    preserve_extra_columns: bool = True
+
+    @field_validator("timezone")
+    @classmethod
+    def check_timezone(cls, value: str) -> str:
+        return validate_timezone(value, default="UTC")
+
+
+class CanonicalFieldSpec(BaseModel):
+    name: str
+    data_type: str
+    unit: str | None = None
+    required: bool = False
+    group: str
+    description: str
+
+
+class CanonicalReadinessSummary(BaseModel):
+    ready_for_normalization: bool = False
+    ready_for_flow: bool = False
+    missing_required: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    resolved_roles: dict[str, str | None] = Field(default_factory=dict)
 
 
 class DatasetColumnInfo(BaseModel):
@@ -11,6 +52,10 @@ class DatasetColumnInfo(BaseModel):
     data_type: str
     mapped_column: str | None
     is_mapped: bool
+    suggested_column: str | None = None
+    suggestion_confidence: float | None = None
+    suggestion_reason: str | None = None
+    sample_values: list[str] = Field(default_factory=list)
 
 
 class DatasetColumnsResponse(BaseModel):
@@ -19,7 +64,12 @@ class DatasetColumnsResponse(BaseModel):
     session_count: int = Field(ge=0, description="Số recording session dùng chung cấu trúc cột này")
     mapping_scope: str = "all_sessions_with_matching_columns"
     mapping_reused: bool = False
+    detected_layout: str | None = None
     columns: list[DatasetColumnInfo]
+    config: CanonicalMappingConfig | None = None
+    suggested_config: CanonicalMappingConfig | None = None
+    canonical_fields: list[CanonicalFieldSpec] = Field(default_factory=list)
+    readiness: CanonicalReadinessSummary | None = None
 
 
 class DatasetColumnMappingInput(BaseModel):
@@ -52,6 +102,7 @@ class DatasetColumnMappingInput(BaseModel):
 
 class DatasetColumnMappingsPatch(BaseModel):
     mappings: list[DatasetColumnMappingInput] = Field(max_length=512)
+    config: CanonicalMappingConfig | None = None
 
 
 class DatasetColumnMappingItem(BaseModel):
@@ -66,6 +117,8 @@ class DatasetColumnMappingsResponse(BaseModel):
     mapping_scope: str = "all_sessions_with_matching_columns"
     mapping_reused: bool = False
     mappings: list[DatasetColumnMappingItem] = Field(default_factory=list)
+    config: CanonicalMappingConfig | None = None
+    readiness: CanonicalReadinessSummary | None = None
 
 
 class GroupMappingDataset(BaseModel):
@@ -78,8 +131,13 @@ class GroupDatasetColumnsResponse(BaseModel):
     group_id: UUID
     dataset_count: int = Field(ge=0)
     session_count: int = Field(ge=0)
+    detected_layout: str | None = None
     datasets: list[GroupMappingDataset]
     columns: list[DatasetColumnInfo]
+    config: CanonicalMappingConfig | None = None
+    suggested_config: CanonicalMappingConfig | None = None
+    canonical_fields: list[CanonicalFieldSpec] = Field(default_factory=list)
+    readiness: CanonicalReadinessSummary | None = None
 
 
 class GroupDatasetMappingsResponse(BaseModel):
@@ -88,3 +146,5 @@ class GroupDatasetMappingsResponse(BaseModel):
     session_count: int = Field(ge=0)
     datasets: list[GroupMappingDataset]
     mappings: list[DatasetColumnMappingItem]
+    config: CanonicalMappingConfig | None = None
+    readiness: CanonicalReadinessSummary | None = None

@@ -78,7 +78,7 @@ class PredictionSessionsResponse(BaseModel):
     total_records: int
     page: int
     page_size: int
-    timestamp_timezone: Literal["Europe/Athens"] = "Europe/Athens"
+    timestamp_timezone: str = "Europe/Athens"
 
 
 class ForecastPrediction(TrafficFlowPrediction):
@@ -102,8 +102,8 @@ class ForecastResponse(TrafficFlowContract):
     experiment_id: UUID
     experiment_name: str
     status: str
-    timestamp_timezone: Literal["Europe/Athens"] = "Europe/Athens"
-    display_timezone: Literal["Europe/Athens"] = "Europe/Athens"
+    timestamp_timezone: str = "Europe/Athens"
+    display_timezone: str = "Europe/Athens"
     results_by_session: list[ForecastSessionResult]
     session_errors: list[dict] = Field(default_factory=list)
     prediction_time_ms: float
@@ -131,7 +131,7 @@ class ForecastHistoryResponse(BaseModel):
     total_records: int
     page: int
     page_size: int
-    timestamp_timezone: Literal["Europe/Athens"] = "Europe/Athens"
+    timestamp_timezone: str = "Europe/Athens"
 
 
 class ForecastDetail(TrafficFlowContract):
@@ -145,8 +145,8 @@ class ForecastDetail(TrafficFlowContract):
     prediction_time_ms: float
     status: str
     created_at: datetime
-    timestamp_timezone: Literal["Europe/Athens"] = "Europe/Athens"
-    display_timezone: Literal["Europe/Athens"] = "Europe/Athens"
+    timestamp_timezone: str = "Europe/Athens"
+    display_timezone: str = "Europe/Athens"
 
 
 class ForecastResultRow(TrafficFlowPrediction):
@@ -165,8 +165,8 @@ class ForecastResultsResponse(TrafficFlowContract):
     total_records: int
     page: int
     page_size: int
-    timestamp_timezone: Literal["Europe/Athens"] = "Europe/Athens"
-    display_timezone: Literal["Europe/Athens"] = "Europe/Athens"
+    timestamp_timezone: str = "Europe/Athens"
+    display_timezone: str = "Europe/Athens"
 
 
 class ForecastChart(TrafficFlowContract):
@@ -174,5 +174,5 @@ class ForecastChart(TrafficFlowContract):
     session_id: UUID
     historical: list[dict]
     forecast: list[dict]
-    timestamp_timezone: Literal["Europe/Athens"] = "Europe/Athens"
-    display_timezone: Literal["Europe/Athens"] = "Europe/Athens"
+    timestamp_timezone: str = "Europe/Athens"
+    display_timezone: str = "Europe/Athens"

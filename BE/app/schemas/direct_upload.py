@@ -17,8 +17,12 @@ class DirectUploadRequest(BaseModel):
     source: str | None = Field(default=None, max_length=255)
     location_name: str | None = Field(default=None, max_length=255)
     description: str | None = Field(default=None, max_length=10000)
+    timezone: str | None = Field(default=None, max_length=64)
+    coordinate_system: Literal['wgs84', 'local_meters'] | None = None
+    sensor_id: str | None = Field(default=None, max_length=32)
+    upload_mode: Literal['auto', 'pneuma', 'generic'] = 'auto'
 
-    @field_validator('group_name', 'source', 'location_name', 'description', mode='before')
+    @field_validator('group_name', 'source', 'location_name', 'description', 'timezone', 'sensor_id', mode='before')
     @classmethod
     def trim_optional_metadata(cls, value: str | None) -> str | None:
         return (value.strip() or None) if isinstance(value, str) else value

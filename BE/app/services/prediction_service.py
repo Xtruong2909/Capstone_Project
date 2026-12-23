@@ -46,6 +46,7 @@ from app.services.ds_temporal_aggregation_service import (
 )
 from app.services.lag_feature_model_service import _load_forest
 from app.services.lag_window_service import MINUTE, VehicleObservation, latest_lags
+from app.services.recording_time_service import resolve_zone
 from app.services.scientist_ownership_service import require_scientist_owner
 from app.services.train_test_splits_service import get_accessible_split
 
@@ -68,13 +69,14 @@ def _utc(value: datetime) -> datetime:
     return (value if value.tzinfo else value.replace(tzinfo=UTC)).astimezone(UTC)
 
 
-def _display_time(value: datetime) -> datetime:
-    """Convert a stored UTC instant to the recording's Athens wall time."""
-    return _utc(value).astimezone(ATHENS)
+def _display_time(value: datetime, tz_name: str | None = None) -> datetime:
+    """Convert a stored UTC instant to the recording's configured timezone."""
+    zone = resolve_zone(tz_name, fallback="Europe/Athens") if tz_name else ATHENS
+    return _utc(value).astimezone(zone)
 
 
-def _display_iso(value: str) -> str:
-    return _display_time(datetime.fromisoformat(value)).isoformat()
+def _display_iso(value: str, tz_name: str | None = None) -> str:
+    return _display_time(datetime.fromisoformat(value), tz_name).isoformat()
 
 
 def _experiment_scope(

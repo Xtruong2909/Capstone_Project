@@ -29,6 +29,9 @@ class DatasetGroup(Base):
     source = Column(String(255), nullable=False)
     drone_id = Column(String(32), nullable=False)
     upload_scope = Column(String(64), nullable=False, default="", server_default="")
+    timezone = Column(String(64), nullable=False, default="UTC", server_default="UTC")
+    coordinate_system = Column(String(32), nullable=False, default="wgs84", server_default="wgs84")
+    dataset_profile = Column(String(32), nullable=False, default="generic", server_default="generic")
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
     first_submitted_at = Column(DateTime(timezone=True), nullable=True)
 
@@ -46,6 +49,8 @@ class Dataset(Base):
     capture_date = Column(Date, nullable=True)
     recording_date = Column(Date, nullable=True)
     drone_id = Column(String(32), nullable=True)
+    timezone = Column(String(64), nullable=True)
+    coordinate_system = Column(String(32), nullable=True)
     group_id = Column(UUID(as_uuid=True), ForeignKey("dataset_groups.id", ondelete="SET NULL"), nullable=True, index=True)
     location_name = Column(String(255), nullable=False)
     created_by = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
@@ -100,6 +105,8 @@ class RecordingSession(Base):
     scheduled_end = Column(DateTime(timezone=True), nullable=True)
     file_path = Column(String(512), nullable=False)
     file_size = Column(BigInteger, nullable=False)
+    file_format = Column(String(16), nullable=False, default="CSV", server_default="CSV")
+    timezone = Column(String(64), nullable=True)
     checksum = Column(String(64), nullable=True)
     upload_status = Column(String(32), nullable=False, default="UPLOADED")
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
@@ -169,6 +176,7 @@ class DatasetColumnMapping(Base):
         nullable=False,
     )
     mappings = Column(JSONB, nullable=False)
+    config = Column(JSONB, nullable=True)
     updated_by = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     updated_at = Column(
         DateTime(timezone=True),

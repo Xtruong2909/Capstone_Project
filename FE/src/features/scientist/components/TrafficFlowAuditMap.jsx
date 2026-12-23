@@ -21,11 +21,12 @@ function positionAt(points, seconds) {
 
 export default function TrafficFlowAuditMap({ audit, seconds, trackId, onTrack }) {
   const { a, b } = audit.bounds
-  const cosLat = Math.cos((a.lat + b.lat) / 2 * Math.PI / 180)
-  const scale = Math.min((WIDTH-2*PAD)/((b.lng-a.lng)*cosLat), (HEIGHT-2*PAD)/(b.lat-a.lat))
+  const isLocalMeters = (audit.coordinate_system || 'wgs84') === 'local_meters'
+  const cosLat = isLocalMeters ? 1 : Math.cos((a.lat + b.lat) / 2 * Math.PI / 180)
+  const scale = Math.min((WIDTH-2*PAD)/(((b.lng-a.lng)*cosLat) || 1), (HEIGHT-2*PAD)/((b.lat-a.lat) || 1))
   const originX = (WIDTH-(b.lng-a.lng)*cosLat*scale)/2
   const originY = (HEIGHT-(b.lat-a.lat)*scale)/2
-  // Named geographic fields: X uses longitude; Y increases toward south.
+  // Named coordinate fields: X uses longitude/x; Y increases toward south.
   const project = (point) => ({ x: originX+(point.lng-a.lng)*cosLat*scale, y: originY+(b.lat-point.lat)*scale })
   const start = project(audit.line.a)
   const end = project(audit.line.b)
@@ -50,7 +51,7 @@ export default function TrafficFlowAuditMap({ audit, seconds, trackId, onTrack }
     })}
     <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke="#ffdf7a" strokeWidth="4" strokeDasharray="9 4" />
     {[['A', start], ['B', end]].map(([label, point]) => <g key={label}><circle cx={point.x} cy={point.y} r="7" fill="#ffdf7a" /><text x={point.x+10} y={point.y-10} fill="#ffdf7a" fontSize="20">{label}</text></g>)}
-    <text x="24" y="30" fill="#c4ddeb" fontSize="16">Quỹ đạo gốc gần đường đếm · Không lấy mẫu · BẮC ↑</text>
+    <text x="24" y="30" fill="#c4ddeb" fontSize="16">{isLocalMeters ? 'Quỹ đạo gốc gần đường đếm · Không lấy mẫu · Hệ mét cục bộ X / Y (m)' : 'Quỹ đạo gốc gần đường đếm · Không lấy mẫu · BẮC ↑'}</text>
     <text x="24" y={HEIGHT-20} fill="#c4ddeb" fontSize="15">{audit.trajectories.length} xe ứng viên · Không nối chuyển động qua khoảng trống &gt; 2 giây</text>
   </svg>
 }

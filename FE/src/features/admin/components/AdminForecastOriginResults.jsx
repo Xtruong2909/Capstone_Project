@@ -1,5 +1,5 @@
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { formatAthensRecordingDateTime } from '../../scientist/utils/formatters'
+import { formatDatasetDateTime, formatTimezoneLabel } from '../../scientist/utils/formatters'
 
 const score = value => Number.isFinite(Number(value)) && value != null
   ? Number(value).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'
@@ -7,6 +7,8 @@ const score = value => Number.isFinite(Number(value)) && value != null
 export default function AdminForecastOriginResults({ data }) {
   const predictions = data.predictions || []
   const session = data.sessions.find(row => row.session_id === data.selected_session_id)
+  const activeTimeZone = data?.timezone || data?.timestamp_timezone || session?.timezone || 'Europe/Athens'
+  const tzLabel = formatTimezoneLabel(activeTimeZone)
   const chartData = predictions.map(row => ({ ...row, label: `+${row.horizon_minutes} phút` }))
   if (!predictions.length) return <div className="adm-panel exp-stat-empty" role="status">{data.message || 'Phiên này chưa có thời gian gốc Test hợp lệ.'}</div>
   return <>
@@ -15,10 +17,10 @@ export default function AdminForecastOriginResults({ data }) {
         <p>{session?.filename} · {data.origins.length} thời gian gốc hợp lệ · Đơn vị: xe/phút.</p>
       </div><span className="exp-stat-test">RANDOM FOREST</span></header>
       <div className="exp-stat-table-wrap"><table className="exp-stat-table origin-table">
-        <thead><tr><th>Mốc dự báo</th><th>Thời gian gốc (Athens)</th><th>Thời điểm cần dự báo (Athens)</th><th className="exp-stat-number">Thực tế</th><th className="exp-stat-number">Dự báo</th><th className="exp-stat-number">Sai số tuyệt đối</th></tr></thead>
+        <thead><tr><th>Mốc dự báo</th><th>Thời gian gốc ({tzLabel})</th><th>Thời điểm cần dự báo ({tzLabel})</th><th className="exp-stat-number">Thực tế</th><th className="exp-stat-number">Dự báo</th><th className="exp-stat-number">Sai số tuyệt đối</th></tr></thead>
         <tbody>{predictions.map(row => <tr key={row.horizon_minutes}>
           <td><span className={`exp-stat-horizon exp-stat-horizon--${row.horizon_minutes}`}>+{row.horizon_minutes} phút</span></td>
-          <td>{formatAthensRecordingDateTime(row.origin_time)}</td><td>{formatAthensRecordingDateTime(row.target_time)}</td>
+          <td>{formatDatasetDateTime(row.origin_time, activeTimeZone)}</td><td>{formatDatasetDateTime(row.target_time, activeTimeZone)}</td>
           <td className="exp-stat-number">{score(row.actual)}</td><td className="exp-stat-number">{score(row.predicted)}</td><td className="exp-stat-number">{score(row.absolute_error)}</td>
         </tr>)}</tbody>
       </table></div>
