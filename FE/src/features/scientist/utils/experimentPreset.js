@@ -10,7 +10,8 @@ export function experimentConfiguration(source) {
     max_depth: source.max_depth == null ? '' : String(source.max_depth),
     min_samples_split: String(source.min_samples_split),
     min_samples_leaf: String(source.min_samples_leaf),
-    max_features: source.max_features == null ? 'all' : String(source.max_features),
+    // New manual experiments always consider all features, even with an old preset.
+    max_features: 'all',
     bootstrap: source.bootstrap,
     random_state: String(source.random_state),
   }

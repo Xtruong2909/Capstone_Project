@@ -3,13 +3,13 @@
 import csv
 from datetime import date
 from itertools import chain
-from pathlib import Path
 from typing import TextIO
 from uuid import UUID
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from app.core.config import DATASET_UPLOAD_DIR
 from app.crud import crud_dataset, crud_dataset_batch
 from app.models.dataset import Dataset, DatasetFile, RecordingSession
 from app.models.user import User
@@ -36,12 +36,28 @@ from app.services.dataset_preview_service import (
     resolve_stored_file_path,
 )
 
+from app.services.dataset_row_count_service import get_csv_row_count
+from app.services.storage_service import open_dataset_csv
+
 MAX_PREVIEW_COLUMNS = 512
 MAX_PREVIEW_PHYSICAL_LINE_BYTES = 16 * 1024 * 1024
 
 
+TUMDOT_COLUMN_TYPES = {
+    "timestamp": "float",  # Relative seconds, not a calendar timestamp.
+    "category": "integer",
+    "track_id": "integer",
+    "interpolated": "integer",  # Raw flag codes include the unmapped code 2.
+    **{
+        f"{quantity}_{axis}": "float"
+        for quantity in ("translation", "dimension", "rotation", "velocity", "acceleration")
+        for axis in ("x", "y", "z")
+    },
+}
+
+
 def _is_recording_dataset(dataset: Dataset | None) -> bool:
-    return dataset is not None and dataset.drone_id is not None and dataset.recording_date is not None
+    return dataset is not None and dataset.drone_id is not None and (dataset.recording_date is not None or dataset.drone_id == "muc")
 
 
 def _summary(dataset: Dataset, dataset_file: DatasetFile, count: int) -> UploadedDatasetSummary:
@@ -276,7 +292,7 @@ def _session_detail(
         original_filename=session.original_filename, drone_id=session.drone_id,
         recording_date=session.recording_date, file_size=session.file_size,
         scheduled_start=session.scheduled_start, scheduled_end=session.scheduled_end,
-        scheduled_duration_seconds=int((session.scheduled_end - session.scheduled_start).total_seconds()),
+        scheduled_duration_seconds=(int((session.scheduled_end - session.scheduled_start).total_seconds()) if session.scheduled_end and session.scheduled_start else None),
         actual_duration_seconds=None, checksum=session.checksum,
         upload_status=session.upload_status, validation_status=None,
     )
@@ -340,16 +356,16 @@ def _column_names(header: list[str] | None, width: int, column_offset: int) -> l
     return names
 
 
-def _read_raw_csv_page(path: Path, *, page: int, page_size: int,
+def _read_raw_csv_page(stored_path: str, *, page: int, page_size: int,
                        column_offset: int) -> tuple[
     list[DatasetPreviewColumn], list[dict[str, str | None]], int, int, bool, str, list[str]
 ]:
     """Read at most the requested page plus one lookahead row, never the whole file."""
     offset = (page - 1) * page_size
-    with path.open("r", encoding="utf-8-sig", newline="") as source:
-        sample = source.readline(64 * 1024)
-        source.seek(0)
-        reader = csv.reader(_bounded_lines(source), _csv_dialect(sample), strict=True)
+    with open_dataset_csv(stored_path, upload_root=DATASET_UPLOAD_DIR) as source:
+        lines = _bounded_lines(source)
+        first_line = next(lines, "")
+        reader = csv.reader(chain([first_line], lines), _csv_dialect(first_line[:64 * 1024]), strict=True)
         first = next(reader, None)
         if not first or not any(value.strip() for value in first):
             raise DatasetPreviewReadError("CSV trống hoặc không có bản ghi hợp lệ")
@@ -411,7 +427,10 @@ def preview_recording_session(
     dataset = crud_dataset.get_dataset_by_id(db, dataset_id)
     if not session.original_filename.lower().endswith(".csv"):
         raise DatasetPreviewFormatError("Recording Session không phải file CSV")
-    path = resolve_stored_file_path(session.file_path)
+    row_count_pending = False
+    is_tumdot = dataset.drone_id == "muc" and dataset.recording_date is None
+    if is_tumdot:
+        representation = "raw"
     try:
         if representation == "normalized":
             if column_offset:
@@ -419,7 +438,7 @@ def preview_recording_session(
                     "column_offset chỉ áp dụng khi representation=raw"
                 )
             preview = _read_csv(
-                path, offset=(page - 1) * limit,
+                resolve_stored_file_path(session.file_path), offset=(page - 1) * limit,
                 page_size=limit, representation="normalized", build_index=False,
             )
             if preview.representation != "normalized":
@@ -436,9 +455,20 @@ def preview_recording_session(
         else:
             (columns, rows, total_columns, rows_read, has_more,
              detected_structure, warnings) = _read_raw_csv_page(
-                path, page=page, page_size=limit, column_offset=column_offset,
+                session.file_path, page=page, page_size=limit, column_offset=column_offset,
             )
             total_rows = None
+            if not has_more:
+                total_rows = rows_read
+            if is_tumdot and detected_structure == "csv_with_header":
+                if total_rows is None:
+                    total_rows, row_count_pending = get_csv_row_count(
+                        session.file_path, session.file_size, upload_root=DATASET_UPLOAD_DIR,
+                    )
+                for column in columns:
+                    column.type = TUMDOT_COLUMN_TYPES.get(column.name, column.type)
+    except FileNotFoundError as exc:
+        raise DatasetPreviewNotFoundError(str(exc)) from exc
     except DatasetPreviewReadError:
         raise
     except (UnicodeDecodeError, csv.Error, OSError, ValueError) as exc:
@@ -455,7 +485,7 @@ def preview_recording_session(
         rows=rows, rows_read=rows_read,
         pagination=DatasetPreviewPagination(
             page=page, page_size=limit, returned_rows=len(rows), has_more=has_more,
-            total_rows=total_rows,
+            total_rows=total_rows, row_count_pending=row_count_pending,
         ),
         warnings=warnings,
     )

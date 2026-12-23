@@ -15,6 +15,7 @@ LOCAL_MIGRATIONS = (
     "20261205_isolated_upload_batches.sql",
     "20261127_validation_studies.sql",
     "20261128_comparison_history.sql",
+    "20261221_optional_recording_schedule.sql",
 )
 
 

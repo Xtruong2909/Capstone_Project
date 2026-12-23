@@ -13,13 +13,15 @@ const data = {
 }
 let resource = { data, items: data.items, total: 1, page: 1, pageSize: 20, setPage: () => {} }
 let filters
+let loader
 let cursor = 0
 let dirty = false
 const slots = []
 const context = vm.createContext({
-  adminService: { getExperimentStatistics() {} },
+  researchStatisticsService: { getCohort() {} },
+  filterResearchStatistics: (cohort, selected) => { filters = JSON.parse(JSON.stringify(selected)); return cohort },
   useMemo: (fn) => fn(),
-  useAdminPage: (_, params) => { filters = JSON.parse(JSON.stringify(params)); return resource },
+  useAdminResource: (load) => { loader = load; return resource },
   useState: (initial) => {
     const index = cursor++
     if (!(index in slots)) slots[index] = initial
@@ -41,7 +43,10 @@ function render() {
 }
 
 let view = render()
-assert.deepEqual(filters, {}) // server chooses newest completed run per batch
+assert.equal(loader, context.researchStatisticsService.getCohort)
+assert.equal(view.changeSource, undefined) // only designated final-Test results are available
+assert.equal(view.data, data)
+assert.deepEqual(filters, {})
 assert.equal(view.groups.length, 2)
 view.updateFilter('group_id', 'b1')
 view = render()
@@ -61,11 +66,11 @@ view.updateFilter('horizon', '')
 view = render()
 assert.ok(!('horizon' in filters))
 
-// Preserve the previous layout while a filter request is in flight.
+// Do not carry over another source/filter's data when its request is in flight.
 resource = { ...resource, data: null, items: [], loading: true }
 view = render()
-assert.equal(view.data, data)
+assert.equal(view.data, null)
 view.reset()
 render()
 assert.deepEqual(filters, {})
-console.log('Admin statistics batch filters, all Test sessions and refresh layout passed')
+console.log('Admin statistics: Validation Study-only source, batch filters, all Test sessions and reset passed')

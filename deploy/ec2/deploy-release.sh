@@ -98,6 +98,15 @@ rollback() {
 }
 trap rollback ERR
 
+# Release unused build layers when the EC2 root disk cannot fit another image.
+# Keep all application/rollback images, containers, volumes and database backups.
+available_kb=$(df -Pk / | awk 'NR == 2 {print $4}')
+if (( available_kb < 8 * 1024 * 1024 )); then
+  echo 'Low disk space: removing unused Docker build cache before building.'
+  sudo -n docker builder prune --all --force
+  df -h /
+fi
+
 # Build first; build failures leave the running containers untouched.
 compose build backend web
 

@@ -4,7 +4,7 @@ import { useEngineerJob, useEngineerMutation } from './useEngineerData'
 import { useLanguage } from './useLanguage'
 import { MAX_UPLOAD_SIZE_BYTES } from '../features/engineer/utils/engineerHelpers'
 
-const FILENAME_REGEX = /^\d{8}_d\d+_\d{4}_\d{4}\.csv$/i
+const FILENAME_REGEX = /^(?:\d{8}_d\d+_\d{4}_\d{4}|tumdot_muc_part_[1-9][0-9]*)\.csv$/i
 
 export function useEngineerUploadState() {
   const { t } = useLanguage()

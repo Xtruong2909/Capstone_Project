@@ -39,7 +39,7 @@ function harness({ list = async () => [study], initialPreset = null, create = as
 }
 const flush = () => new Promise(resolve => setImmediate(resolve))
 
-test('the explicit Use configuration action fills the selected Validation parameters exactly', async () => {
+test('Validation presets keep editable parameters but new manual experiments use all features', async () => {
   const h = harness({ initialPreset: {
     featureGenerationId: 'features', studyId: 'study', candidateIndex: 10, hyperparameters: parameters,
   } })
@@ -47,9 +47,21 @@ test('the explicit Use configuration action fills the selected Validation parame
   const form = h.render()
   assert.equal(form.validationPreset.studyId, 'study')
   assert.equal(form.configuration.min_samples_leaf, '4')
-  assert.equal(form.configuration.max_features, '1', 'integer feature count must not become all features')
+  assert.equal(form.configuration.max_features, 'all')
   await form.createExperiment()
-  assert.deepEqual(JSON.parse(JSON.stringify(h.requests[0])), ['split', parameters])
+  const { max_features, ...expected } = parameters
+  assert.equal(max_features, 1, 'the saved preset remains unchanged')
+  assert.deepEqual(JSON.parse(JSON.stringify(h.requests[0])), ['split', expected])
+  assert.equal(Object.hasOwn(h.requests[0][1], 'max_features'), false,
+    'omit the field so the API uses float 1.0, not integer feature count 1')
+})
+
+test('stale hidden feature settings cannot override all-feature training', async () => {
+  const h = harness()
+  h.render(); await flush()
+  h.render().updateConfiguration('max_features', 'sqrt')
+  await h.render().createExperiment()
+  assert.equal(Object.hasOwn(h.requests[0][1], 'max_features'), false)
 })
 
 test('a double submit while training is pending sends exactly one request', async () => {

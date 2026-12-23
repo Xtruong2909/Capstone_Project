@@ -911,3 +911,13 @@ def test_existing_upload_job_returns_group_id_without_old_warning(
     assert serialized["group_name"] is None
     assert next(iter(serialized)) == "group_id"
     assert "processing_warning" not in str(serialized)
+
+
+def test_tumdot_parts_share_dataset_without_inventing_dates(storage: MemoryDB) -> None:
+    files = [(f"tumdot_muc_part_{i}.csv", BytesIO(f"timestamp,track_id\n0,{i}\n".encode()))
+             for i in (1, 2)]
+    result = service.upload_pneuma_batch(storage, files, storage.creator_id)
+    assert result.uploaded_count == 2
+    assert len(result.datasets) == 1
+    assert storage.datasets["TUMDOT-MUC"].source == "TUMDOT-MUC"
+    assert all(s.recording_date is None and s.scheduled_start is None for s in storage.sessions)

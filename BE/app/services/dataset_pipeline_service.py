@@ -17,6 +17,7 @@ from app.schemas.dataset_pipeline import (
     PipelineGroupListResponse,
     PipelineGroupSummary,
 )
+from app.services.dataset_group_file_service import raw_review_files
 from app.services.storage_service import dataset_file_exists
 
 
@@ -27,6 +28,12 @@ def _after(value: datetime | None, baseline: datetime | None) -> bool:
 def build_group_pipeline_state(
     db: Session, group_id: UUID, owner_id: UUID, datasets: list[Dataset],
 ) -> GroupPipelineState:
+    if files := raw_review_files(datasets):
+        return GroupPipelineState(
+            group_id=group_id, source_key="raw", step=4, mapped=False, normalized=False,
+            exported=False, raw_review=True,
+            completed=all(file.approval_status in {"SUBMITTED", "APPROVED"} for file in files),
+        )
     latest = crud_dataset.get_latest_group_processing_job(db, group_id, owner_id)
     source_parts: list[dict] = []
     exported = True
@@ -122,6 +129,7 @@ def list_pipeline_groups(
             drone_id=group.drone_id, dataset_count=len(datasets),
             total_sessions=sum(len(item.dataset_files[0].recording_sessions) for item in datasets),
             pipeline=state,
+            approval_status=datasets[0].dataset_files[0].approval_status if state.raw_review else "UNKNOWN",
         ))
     return PipelineGroupListResponse(
         groups=items[(page - 1) * page_size:page * page_size], total=len(items), page=page, page_size=page_size,

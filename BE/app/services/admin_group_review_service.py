@@ -21,7 +21,7 @@ from app.schemas.dataset import (
 )
 from app.services.audit_log_service import record_audit_event
 from app.services.dataset_file_service import build_dataset_file_item
-from app.services.dataset_group_file_service import get_exported_group_files
+from app.services.dataset_group_file_service import get_review_group_files
 from app.services.dataset_review_service import list_recording_sessions, preview_recording_session
 
 
@@ -31,7 +31,7 @@ def list_groups_for_review(
     groups: list[AdminGroupApprovalSummary] = []
     for group_id in crud_admin.list_submitted_group_ids(db):
         try:
-            _, dataset_files = get_exported_group_files(db, group_id)
+            _, dataset_files = get_review_group_files(db, group_id)
         except HTTPException as exc:
             if exc.status_code in (404, 409):
                 continue
@@ -50,7 +50,7 @@ def list_groups_for_review(
 
 
 def list_group_datasets_for_review(db: Session, group_id: UUID) -> GroupDatasetListResponse:
-    _, dataset_files = get_exported_group_files(db, group_id)
+    _, dataset_files = get_review_group_files(db, group_id)
     group = crud_dataset.get_dataset_group_by_id(db, group_id)
     items = []
     for dataset_file in dataset_files:
@@ -69,7 +69,7 @@ def list_group_datasets_for_review(db: Session, group_id: UUID) -> GroupDatasetL
 
 
 def _selected_file(db: Session, group_id: UUID, dataset_id: UUID) -> DatasetFile:
-    _, dataset_files = get_exported_group_files(db, group_id)
+    _, dataset_files = get_review_group_files(db, group_id)
     for dataset_file in dataset_files:
         if dataset_file.dataset_id == dataset_id:
             return dataset_file
@@ -97,7 +97,7 @@ def preview_group_session_for_review(
 def review_group(
     db: Session, group_id: UUID, action: DatasetApprovalAction, admin: User,
 ) -> AdminGroupReviewResponse:
-    _, exported = get_exported_group_files(db, group_id)
+    _, exported = get_review_group_files(db, group_id)
     locked = crud_admin.lock_dataset_files(db, [dataset_file.id for dataset_file in exported])
     if len(locked) != len(exported):
         db.rollback()

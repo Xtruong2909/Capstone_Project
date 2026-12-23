@@ -24,7 +24,7 @@ export default function AdminExperimentStatisticsPage() {
   return <div className="adm-page exp-stat-page">
     <section className="exp-stat-hero">
       <div className="exp-stat-heading"><div className="adm-panel__icon adm-tone--blue"><ChartColumn size={24} /></div>
-        <div><p className="exp-stat-eyebrow">TRAFFIC FLOW · TRAIN / TEST</p><h2>{label('Thống kê thí nghiệm', 'Experiment statistics')}</h2>
+        <div><p className="exp-stat-eyebrow">TRAFFIC FLOW · VALIDATION STUDY / FINAL TEST</p><h2>{label('Thống kê thí nghiệm', 'Experiment statistics')}</h2>
           <p>{label('MAE và RMSE của ba mô hình tại +1, +3 và +5 phút.', 'MAE and RMSE for three models at +1, +3 and +5 minutes.')}</p></div>
       </div>
       <button type="button" className="adm-btn adm-btn--primary" disabled={busy} onClick={resource.reload}><RefreshCw size={16} className={busy ? 'animate-spin' : ''} />{label('Làm mới', 'Refresh')}</button>
@@ -35,7 +35,7 @@ export default function AdminExperimentStatisticsPage() {
       {[{ icon: Layers, tone: 'blue', value: data?.batch_count ?? 0, title: label('Batch có kết quả', 'Batches with results') },
         { icon: FlaskConical, tone: 'purple', value: data?.experiment_count ?? 0, title: label('Thí nghiệm được chọn', 'Selected experiments') },
         { icon: Files, tone: 'green', value: data?.session_count ?? 0, title: label('Session trong tập Test', 'Test sessions') }].map(({ icon: Icon, tone, value, title }) =>
-        <div className={`adm-panel exp-stat-card exp-stat-card--${tone}`} key={title}><span className="exp-stat-card-icon"><Icon size={22} /></span><div><span>{title}</span><strong>{value}</strong></div><span className="exp-stat-card-tag">{tone === 'purple' ? 'TRAIN / TEST' : tone === 'green' ? 'TEST' : 'BATCH'}</span></div>)}
+        <div className={`adm-panel exp-stat-card exp-stat-card--${tone}`} key={title}><span className="exp-stat-card-icon"><Icon size={22} /></span><div><span>{title}</span><strong>{value}</strong></div><span className="exp-stat-card-tag">{tone === 'purple' ? 'FINAL TEST' : tone === 'green' ? 'TEST' : 'BATCH'}</span></div>)}
     </div>
     <section className="adm-panel exp-stat-filters" aria-label={label('Bộ lọc thống kê', 'Statistics filters')}>
       <div className="exp-stat-filter-head"><h3><SlidersHorizontal size={16} />{label('Phạm vi thống kê', 'Statistics filters')}</h3>
@@ -46,7 +46,7 @@ export default function AdminExperimentStatisticsPage() {
           <option value="">{label('Tất cả batch', 'All batches')}</option>{state.groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
         </Filter>
         <Filter title={label('Thí nghiệm', 'Experiment')} value={filters.experiment_id} onChange={(value) => updateFilter('experiment_id', value)}>
-          <option value="">{label('Mới nhất mỗi batch', 'Latest per batch')}</option>{state.experiments.map((row) => <option key={row.experiment_id} value={row.experiment_id}>{row.group_name} · {row.experiment_name} · {new Date(row.created_at).toLocaleDateString(language === 'vi' ? 'vi-VN' : 'en-US')}</option>)}
+          <option value="">{label('Study được chỉ định mỗi batch', 'Designated study per batch')}</option>{state.experiments.map((row) => <option key={row.experiment_id} value={row.experiment_id}>{row.group_name} · Validation C{row.selected_candidate_index + 1} · {row.experiment_name} · {new Date(row.created_at).toLocaleDateString(language === 'vi' ? 'vi-VN' : 'en-US')}</option>)}
         </Filter>
         <Filter title={label('Mô hình', 'Model')} value={filters.model_type} onChange={(value) => updateFilter('model_type', value)}>
           <option value="">{label('Cả ba mô hình', 'All three models')}</option><option value="RANDOM_FOREST">Random Forest</option><option value="PERSISTENCE">Persistence</option><option value="HISTORICAL_AVERAGE">Historical Average</option>
@@ -55,12 +55,12 @@ export default function AdminExperimentStatisticsPage() {
           <option value="">{label('Tất cả mốc', 'All horizons')}</option>{[1, 3, 5].map((value) => <option key={value} value={value}>+{value} {label('phút', 'min')}</option>)}
         </Filter>
       </div>
-      <p className="exp-stat-filter-note"><span />{label('Kết quả Test của thí nghiệm Traffic Flow Train/Test đã hoàn thành.', 'Test results from completed manual Traffic Flow Train/Test experiments.')}</p>
+      <p className="exp-stat-filter-note"><span />{label('Cả ba mô hình dùng cùng mẫu Test trong mỗi study. Bộ lọc chỉ đổi phạm vi hiển thị, không đổi study.', 'All three models use the same Test samples within each study. Filters change display scope, not the designated study.')}</p>
     </section>
     {data && <>
       <section className="adm-panel exp-stat-summary" aria-busy={busy}>
-        <header className="exp-stat-section-head"><div><h3>{label('Trung bình các batch', 'Average across batches')}</h3>
-          <p>{label('MAE/RMSE được tính riêng từng batch, sau đó lấy trung bình cộng giữa các batch đang chọn. Đơn vị: xe/phút.', 'MAE/RMSE are calculated within each batch, then averaged equally across selected batches. Unit: vehicles/minute.')}</p></div><span className="exp-stat-test">TEST</span></header>
+        <header className="exp-stat-section-head"><div><h3>{label('Macro · Test cuối của Validation Study', 'Macro · Validation Study final Test')}</h3>
+          <p>{label('MAE/RMSE được tính riêng từng batch, sau đó lấy trung bình cộng giữa các batch đang chọn. Đơn vị: xe/phút.', 'MAE/RMSE are calculated within each batch, then averaged equally across selected batches. Unit: vehicles/minute.')}</p></div><span className="exp-stat-test">FINAL TEST</span></header>
         {data.summary.length ? <div className="exp-stat-summary-grid">{[1, 3, 5].map((horizon) => {
           const scores = data.summary.filter((row) => row.horizon === horizon)
           return scores.length > 0 && <div className="exp-stat-summary-card" key={horizon}>
@@ -71,6 +71,10 @@ export default function AdminExperimentStatisticsPage() {
         })}</div>
           : <p className="exp-stat-empty">{label('Chưa có kết quả phù hợp bộ lọc.', 'No results match these filters.')}</p>}
       </section>
+      <details className="adm-panel exp-stat-provenance"><summary>{label('Nguồn kết quả · Study ID và thí nghiệm Test cuối', 'Provenance · Study IDs and final Test experiments')}</summary>
+        <p>{label('Danh sách đối chiếu bảng Validation RP5, xác minh ngày 10/12/2026; điểm số được đọc từ API khi tải trang. Đây là danh sách hồi cứu, không phải đăng ký trước trên dữ liệu chưa xem.', 'Matched to the RP5 Validation table and verified on 10 December 2026; scores are read from the API on load. This is a retrospective cohort, not a preregistered unseen holdout.')}</p>
+        <div className="exp-stat-table-wrap"><table className="exp-stat-table"><thead><tr><th>Batch</th><th>Study ID</th><th>{label('Thí nghiệm Test cuối', 'Final Test experiment')}</th></tr></thead><tbody>{data.selected_experiments.map((entry) => <tr key={entry.study_id}><td>{entry.group_name}</td><td>{entry.study_id}</td><td>{entry.experiment_id}</td></tr>)}</tbody></table></div>
+      </details>
       <p className="exp-stat-footnote">{label('MAE và RMSE càng thấp càng tốt. Màu xanh đánh dấu giá trị nhỏ nhất trong các mô hình đang hiển thị của cùng nhóm và mốc dự báo. Số mẫu tính riêng cho từng mô hình và mốc.', 'Lower MAE and RMSE are better. Green marks the lowest displayed score within the same group and horizon. Sample counts are per model and horizon.')}</p>
     </>}
   </div>

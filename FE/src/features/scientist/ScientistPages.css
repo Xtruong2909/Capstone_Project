@@ -2928,6 +2928,18 @@
 .sci-experiment-metric-guide span { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.65rem; border: 1px solid #dce8f7; border-radius: 8px; background: #f7faff; }
 .sci-experiment-metric-guide b { color: #174c95; }
 .sci-experiment-metric-guide small { flex-basis: 100%; color: #65778d; font-size: 0.76rem; }
+.sci-evaluation-guide { background: #f7faff; }
+.sci-evaluation-guide > summary { color: #174c95; }
+.sci-evaluation-guide__intro,
+.sci-evaluation-guide__notation,
+.sci-evaluation-guide__note { margin: 0.75rem 0 0; font-size: 0.82rem; line-height: 1.65; color: #526987; }
+.sci-evaluation-guide__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin-top: 0.75rem; }
+.sci-evaluation-guide__grid article { min-width: 0; padding: 0.85rem; border: 1px solid #dce8f7; border-radius: 10px; background: #fff; }
+.sci-evaluation-guide__grid h4 { margin: 0; color: #174c95; font-size: 0.85rem; }
+.sci-evaluation-guide__grid p { margin: 0.6rem 0 0; font-size: 0.82rem; line-height: 1.65; color: #526987; }
+.sci-evaluation-guide__grid .sci-evaluation-guide__formula { color: #173f6d; font-family: 'Cambria Math', 'Times New Roman', serif; font-size: 1.05rem; overflow-wrap: anywhere; }
+.sci-evaluation-guide__note { padding-top: 0.65rem; border-top: 1px solid #dce8f7; }
+@media (max-width: 700px) { .sci-evaluation-guide__grid { grid-template-columns: minmax(0, 1fr); } }
 .sci-experiment-detail details { padding: 0.7rem 0.85rem; border: 1px solid #dce8f7; border-radius: 9px; color: #355274; }
 .sci-experiment-detail summary { cursor: pointer; font-weight: 700; }
 .sci-experiment-detail pre { overflow-x: auto; margin: 0.7rem 0 0; font-size: 0.77rem; }

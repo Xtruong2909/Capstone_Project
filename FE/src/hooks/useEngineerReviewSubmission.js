@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { engineerService } from '../services/engineerService'
+import { useEngineerMutation } from './useEngineerData'
 
 export function useEngineerReviewSubmission({ workflow, hasRejected, comment, disabled }) {
   const navigate = useNavigate()
@@ -24,6 +26,28 @@ export function useEngineerReviewSubmission({ workflow, hasRejected, comment, di
       guard.pending = false
     }
   }
+}
+
+export function useEngineerRawReview(reload, successMessage) {
+  const mutation = useEngineerMutation()
+  const pending = useRef(false)
+
+  const submit = async (batch) => {
+    if (pending.current) return
+    pending.current = true
+    try {
+      await mutation.run(
+        () => batch.approval_status === 'REJECTED'
+          ? engineerService.resubmit(batch.group_id)
+          : engineerService.submit(batch.group_id, ''),
+        reload,
+        successMessage,
+      )
+    } finally {
+      pending.current = false
+    }
+  }
+  return { ...mutation, submit }
 }
 
 export function useEngineerCatalogNotice() {

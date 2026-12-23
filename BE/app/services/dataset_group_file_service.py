@@ -1,5 +1,6 @@
 """Group-scoped dataset_file review using the dataset_files from one completed export."""
 
+import re
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -74,9 +75,36 @@ def get_exported_group_files(
     return job, [by_id[exported_ids[dataset.id]] for dataset in datasets]
 
 
+def raw_review_files(datasets: list[Dataset]) -> list[DatasetFile]:
+    """Allow original TUMDOT CSVs through review without a synthetic export."""
+    files: list[DatasetFile] = []
+    for dataset in datasets:
+        if (dataset.drone_id != "muc" or dataset.recording_date is not None
+                or not dataset.dataset_files):
+            return []
+        current = dataset.dataset_files[0]
+        if (current.file_format != "CSV" or not current.recording_sessions
+                or not all(
+                    re.fullmatch(r"tumdot_muc_part_[1-9][0-9]*\.csv", session.original_filename, re.IGNORECASE)
+                    and session.file_path and session.file_size > 0 and session.upload_status == "UPLOADED"
+                    for session in current.recording_sessions
+                )):
+            return []
+        files.append(current)
+    return files
+
+
+def get_review_group_files(
+    db: Session, group_id: UUID, *, owner_id: UUID | None = None,
+) -> tuple[DatasetGroupProcessingJob | None, list[DatasetFile]]:
+    if files := raw_review_files(_group_datasets(db, group_id, owner_id)):
+        return None, files
+    return get_exported_group_files(db, group_id, owner_id=owner_id)
+
+
 def _group_status(
     db: Session, group_id: UUID,
-    job: DatasetGroupProcessingJob, dataset_files: list[DatasetFile],
+    job: DatasetGroupProcessingJob | None, dataset_files: list[DatasetFile],
     message: str | None = None,
 ) -> GroupFileStatusResponse:
     items = [DatasetFileStatusResponse.model_validate(
@@ -85,7 +113,7 @@ def _group_status(
     statuses = {item.approval_status for item in items}
     return GroupFileStatusResponse(
         group_id=group_id,
-        staging_id=job.staging_id,
+        staging_id=job.staging_id if job else None,
         total_datasets=len(dataset_files),
         approval_status=statuses.pop() if len(statuses) == 1 else "MIXED",
         dataset_files=items,
@@ -96,7 +124,7 @@ def _group_status(
 def get_group_file_status(
     db: Session, group_id: UUID, *, owner_id: UUID | None = None,
 ) -> GroupFileStatusResponse:
-    job, dataset_files = get_exported_group_files(db, group_id, owner_id=owner_id)
+    job, dataset_files = get_review_group_files(db, group_id, owner_id=owner_id)
     return _group_status(db, group_id, job, dataset_files)
 
 
@@ -124,13 +152,15 @@ def submit_group_files(
     group = crud_dataset.get_dataset_group_by_id(db, group_id, for_update=True)
     if group is None:
         raise HTTPException(404, "Không tìm thấy nhóm Dataset")
-    job, dataset_files = get_exported_group_files(db, group_id, owner_id=user.id)
+    job, dataset_files = get_review_group_files(db, group_id, owner_id=user.id)
     if any(dataset_file.approval_status == "REJECTED" for dataset_file in dataset_files):
         raise HTTPException(409, "Nhóm có dữ liệu bị từ chối; hãy dùng API Resubmit")
     if any(dataset_file.approval_status not in {"PENDING", "SUBMITTED", "APPROVED"} for dataset_file in dataset_files):
         raise HTTPException(409, "Nhóm có trạng thái dữ liệu không hợp lệ")
     pending = [dataset_file for dataset_file in dataset_files if dataset_file.approval_status == "PENDING"]
-    if any(crud_dataset.get_cleaning_history_by_file(db, dataset_file.id) is None for dataset_file in pending):
+    if job is not None and any(
+        crud_dataset.get_cleaning_history_by_file(db, dataset_file.id) is None for dataset_file in pending
+    ):
         raise HTTPException(409, "Nhóm có dữ liệu chưa được chuẩn hóa và Export")
     submitted_at = datetime.now(UTC)
     if pending and group.first_submitted_at is None:
@@ -158,7 +188,7 @@ def resubmit_group_files(
     group = crud_dataset.get_dataset_group_by_id(db, group_id, for_update=True)
     if group is None:
         raise HTTPException(404, "Không tìm thấy nhóm Dataset")
-    job, dataset_files = get_exported_group_files(db, group_id, owner_id=user.id)
+    job, dataset_files = get_review_group_files(db, group_id, owner_id=user.id)
     rejected = [dataset_file for dataset_file in dataset_files if dataset_file.approval_status == "REJECTED"]
     if not rejected:
         raise HTTPException(409, "Nhóm không có dữ liệu bị từ chối để gửi lại")

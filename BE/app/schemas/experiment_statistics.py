@@ -56,6 +56,7 @@ class SummaryStatistics(StatisticsMetric):
 
 
 class ExperimentStatisticsResponse(BaseModel):
+    selection_policy: Literal["best_rf_mean_rmse_then_mae", "explicit"]
     experiments: list[StatisticsExperiment]
     selected_experiment_ids: list[UUID]
     sessions: list[StatisticsSession]

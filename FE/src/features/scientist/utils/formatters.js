@@ -1,4 +1,4 @@
-export function formatBytes(bytes) {
+export function formatBytes(bytes, locale) {
   if (bytes == null) return '-'
   const units = ['B', 'KB', 'MB', 'GB']
   let value = bytes
@@ -7,18 +7,20 @@ export function formatBytes(bytes) {
     value /= 1024
     i += 1
   }
-  return `${value.toFixed(i === 0 ? 0 : 1)} ${units[i]}`
+  const digits = i === 0 ? 0 : 1
+  const displayValue = locale ? value.toLocaleString(locale, { maximumFractionDigits: digits }) : value.toFixed(digits)
+  return `${displayValue} ${units[i]}`
 }
 
 export function formatNumber(value) {
   return value == null ? '-' : Number(value).toLocaleString('en-US')
 }
 
-// Round vehicle flow only when rendering. Forecasts and evaluation metrics keep
-// their original floating-point values throughout API responses and calculations.
+// Format flows and predictions to two decimals for display only.
+// API values and evaluation calculations retain their original precision.
 export function formatTrafficFlow(value) {
   if (value == null || !Number.isFinite(Number(value))) return '—'
-  return Math.round(Number(value)).toLocaleString('vi-VN')
+  return Number(value).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 // The API sends recording buckets with their source offset (for example, 09:30+03:00).

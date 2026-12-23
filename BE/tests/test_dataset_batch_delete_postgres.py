@@ -96,7 +96,7 @@ def test_delete_draft_preserves_other_batch_and_cleans_only_its_files(database: 
 
 def test_first_submission_remains_locked_after_file_metadata_resets(database: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
     group, _, file, _, path = create_batch(database)
-    monkeypatch.setattr(submissions, 'get_exported_group_files', lambda *a, **kw: (object(), [file]))
+    monkeypatch.setattr(submissions, 'get_review_group_files', lambda *a, **kw: (object(), [file]))
     monkeypatch.setattr(submissions.crud_dataset, 'get_cleaning_history_by_file', lambda *a: object())
     monkeypatch.setattr(submissions, '_group_status', lambda *a, **kw: object())
     submissions.submit_group_files(database.db, group.id, database.user)

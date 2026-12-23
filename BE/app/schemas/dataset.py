@@ -16,6 +16,7 @@ class DatasetPreviewPagination(BaseModel):
     returned_rows: int
     has_more: bool
     total_rows: int | None = None
+    row_count_pending: bool = False
 
 
 class DatasetPreviewResponse(BaseModel):
@@ -69,8 +70,8 @@ class RecordingUploadResult(BaseModel):
 class UploadedRecordingSession(BaseModel):
     session_id: UUID
     original_filename: str
-    scheduled_start: datetime
-    scheduled_end: datetime
+    scheduled_start: datetime | None
+    scheduled_end: datetime | None
     status: str = Field(description="UPLOADED or EXISTING")
 
 
@@ -156,7 +157,7 @@ class UploadedDatasetSummary(BaseModel):
     name: str
     file_id: UUID
     drone_id: str
-    recording_date: date
+    recording_date: date | None
     total_sessions: int
     approval_status: str
 
@@ -203,11 +204,11 @@ class RecordingSessionDetail(BaseModel):
     file_id: UUID
     original_filename: str
     drone_id: str
-    recording_date: date
+    recording_date: date | None
     file_size: int
-    scheduled_start: datetime
-    scheduled_end: datetime
-    scheduled_duration_seconds: int
+    scheduled_start: datetime | None
+    scheduled_end: datetime | None
+    scheduled_duration_seconds: int | None
     actual_duration_seconds: int | None = None
     checksum: str | None = None
     upload_status: str

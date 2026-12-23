@@ -53,10 +53,10 @@ logger = logging.getLogger(__name__)
 @dataclass(frozen=True)
 class RecordingMetadata:
     dataset_name: str
-    recording_date: date
+    recording_date: date | None
     drone_id: str
-    scheduled_start: datetime
-    scheduled_end: datetime
+    scheduled_start: datetime | None
+    scheduled_end: datetime | None
 
 
 @dataclass
@@ -90,6 +90,8 @@ class PreparedBatch:
 def parse_recording_filename(filename: str) -> RecordingMetadata:
     if not filename or len(filename) > 255 or "/" in filename or "\\" in filename:
         raise ValueError("Tên file không an toàn hoặc không hợp lệ")
+    if re.fullmatch(r"tumdot_muc_part_[1-9][0-9]*\.csv", filename, re.IGNORECASE):
+        return RecordingMetadata("TUMDOT-MUC", None, "muc", None, None)
     match = FILENAME_PATTERN.fullmatch(filename)
     if match is None:
         raise ValueError("Tên file phải theo mẫu YYYYMMDD_dX_HHMM_HHMM.csv")
@@ -178,7 +180,10 @@ def _persist_group(
         crud_dataset.lock_dataset_upload(db, name)
         dataset = crud_dataset.get_dataset_by_name(db, name)
         metadata = staged[0].metadata
-        effective_source = dataset.source if dataset is not None else (source or "pNEUMA")
+        is_tumdot = metadata.dataset_name == "TUMDOT-MUC"
+        default_source = "TUMDOT-MUC" if is_tumdot else "pNEUMA"
+        default_location = "Munich, Germany" if is_tumdot else "Athens, Greece"
+        effective_source = dataset.source if dataset is not None else (source or default_source)
         group = None
         if group_name is not None:
             group_name = group_name.strip()
@@ -220,7 +225,7 @@ def _persist_group(
             dataset_id = uuid4()
             dataset = Dataset(
                 id=dataset_id, name=name, code=f"DATASET_{dataset_id.hex.upper()}",
-                source=source or "pNEUMA", location_name=location_name or "Athens, Greece",
+                source=effective_source, location_name=location_name or default_location,
                 description=description,
                 capture_date=metadata.recording_date,
                 recording_date=metadata.recording_date, drone_id=metadata.drone_id,
@@ -367,7 +372,7 @@ def _persist_group(
         if pending:
             record_audit_event(
                 action="UPLOAD_DATASET", module="Dataset", status="SUCCESS",
-                description="pNEUMA recording sessions uploaded", user_id=creator_id,
+                description="Recording sessions uploaded", user_id=creator_id,
                 resource_id=file_id, ip_address=ip_address,
                 details={"dataset_name": name, "file_count": len(pending)},
             )
@@ -385,8 +390,8 @@ def _persist_group(
             sessions=[UploadedRecordingSession(
                 session_id=session.id,
                 original_filename=session.original_filename,
-                scheduled_start=session.scheduled_start.astimezone(ATHENS_TIMEZONE),
-                scheduled_end=session.scheduled_end.astimezone(ATHENS_TIMEZONE),
+                scheduled_start=session.scheduled_start.astimezone(ATHENS_TIMEZONE) if session.scheduled_start else None,
+                scheduled_end=session.scheduled_end.astimezone(ATHENS_TIMEZONE) if session.scheduled_end else None,
                 status="UPLOADED" if session.id in pending_ids else "EXISTING",
             ) for session in all_sessions],
         )

@@ -52,6 +52,40 @@ def _scores(rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _best_runs_per_batch(
+    available: list[dict[str, Any]], source: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Select one whole run by mean RF RMSE, then MAE, before display filters."""
+    candidates: dict[UUID, list[dict[str, Any]]] = defaultdict(list)
+    rf_rows: dict[UUID, dict[int, list[dict[str, Any]]]] = defaultdict(
+        lambda: defaultdict(list),
+    )
+    for row in available:
+        candidates[row["group_id"]].append(row)
+    for row in source:
+        if row["model_type"] == "RANDOM_FOREST" and row["sample_count"] > 0:
+            rf_rows[row["experiment_id"]][row["horizon"]].append(row)
+    selected: list[dict[str, Any]] = []
+    for runs in candidates.values():
+        ranked: list[tuple[float, float, int, dict[str, Any]]] = []
+        for order, run in enumerate(runs):
+            horizons = rf_rows.get(run["experiment_id"], {})
+            if not all(horizon in horizons for horizon in (1, 3, 5)):
+                continue
+            scores = [_scores(horizons[horizon]) for horizon in (1, 3, 5)]
+            rmse = math.fsum(score["rmse"] for score in scores) / 3
+            mae = math.fsum(score["mae"] for score in scores) / 3
+            if math.isfinite(rmse) and math.isfinite(mae):
+                ranked.append((rmse, mae, order, run))
+        if ranked:
+            # Repository order makes the newest run win an exact score tie.
+            selected.append(min(ranked, key=lambda item: item[:3])[3])
+        elif len(runs) == 1:
+            # Preserve inspection of a sole legacy run with partial horizon data.
+            selected.append(runs[0])
+    return selected
+
+
 def get_experiment_statistics(
     db: Session, *, group_id: UUID | None = None, experiment_id: UUID | None = None,
     session_id: UUID | None = None, model_type: ForecastModel | None = None,
@@ -63,14 +97,14 @@ def get_experiment_statistics(
         selected = [row for row in available if row["experiment_id"] == experiment_id]
         if not selected:
             raise HTTPException(404, "Completed Train/Test Traffic Flow experiment not found")
+        source = repository.aggregate_session_errors(db, [experiment_id])
     else:
-        # Repository orders newest first within each batch; one run per batch avoids double counts.
-        latest: dict[UUID, dict[str, Any]] = {}
-        for row in available:
-            latest.setdefault(row["group_id"], row)
-        selected = list(latest.values())
+        source = repository.aggregate_session_errors(
+            db, [row["experiment_id"] for row in available],
+        )
+        selected = _best_runs_per_batch(available, source)
     experiments = {row["experiment_id"]: row for row in selected}
-    source = repository.aggregate_session_errors(db, list(experiments))
+    source = [row for row in source if row["experiment_id"] in experiments]
     sessions = {
         row["session_id"]: StatisticsSession(
             session_id=row["session_id"], session_name=row["session_name"],
@@ -118,6 +152,7 @@ def get_experiment_statistics(
     total = len(items)
     page = min(page, max(1, math.ceil(total / page_size)))
     return ExperimentStatisticsResponse(
+        selection_policy="explicit" if experiment_id is not None else "best_rf_mean_rmse_then_mae",
         experiments=[StatisticsExperiment(**row) for row in options],
         selected_experiment_ids=list(experiments),
         sessions=sorted(sessions.values(), key=lambda row: row.session_name),

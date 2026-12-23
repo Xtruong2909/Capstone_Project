@@ -54,7 +54,7 @@ export default function ScientistDatasetPreviewPage() {
           <div className="sci-meta"><span>Định dạng: {preview.file_format?.toUpperCase()}</span>
             <span>Kích thước: {formatBytes(preview.file_size)}</span>
             <span>Số cột: {preview.total_columns ?? columns.length}</span>
-            <span>Số dòng: {totalRows == null ? 'Chưa xác định' : formatNumber(totalRows)}</span></div>
+            <span>Số dòng: {pagination?.row_count_pending ? 'Đang đếm…' : totalRows == null ? 'Chưa xác định' : formatNumber(totalRows)}</span></div>
           {visibleWarnings.map((warning, index) => <div className="sci-warning" key={index}>{warning}</div>)}
           <div className="sci-preview-columns"><strong>Cấu trúc cột</strong><div className="sci-chips">
             {columns.map((column) => <span className="sci-chip" data-type={column.type?.toLowerCase()} key={column.name}>

@@ -46,6 +46,9 @@ elif tool == 'docker':
                     sys.stdin.buffer.read()
                 if fail == 'migration': sys.exit(1)
 elif tool == 'curl' and os.environ.get('MOCK_FAIL') == 'health': sys.exit(22)
+elif tool == 'df':
+    print('Filesystem 1024-blocks Used Available Capacity Mounted on')
+    print('/dev/mock 20000000 1000000 ' + os.environ.get('MOCK_FREE_KB', '19000000') + ' 5% /')
 elif tool == 'aws':
     if args[:2] == ['ssm', 'send-command']:
         value = args[args.index('--parameters') + 1].removeprefix('file://')
@@ -75,7 +78,7 @@ class DeploymentScriptTests(unittest.TestCase):
         self.env_file.write_text("SECRET_KEY=test-only-private-env\n")
         tools = self.root / "bin"
         tools.mkdir()
-        for tool in ("sudo", "docker", "git", "curl", "flock", "aws"):
+        for tool in ("sudo", "docker", "git", "curl", "flock", "aws", "df"):
             path = tools / tool
             path.write_text(FAKE_TOOL)
             path.chmod(0o755)
@@ -111,6 +114,21 @@ class DeploymentScriptTests(unittest.TestCase):
     def test_active_jobs_stop_before_build_or_restart(self) -> None:
         self.assertNotEqual(self.deploy(MOCK_JOBS="1").returncode, 0)
         self.assertFalse(any("build" in call or "up" in call for call in self.calls()))
+
+    def test_low_disk_only_prunes_build_cache_before_build(self) -> None:
+        result = self.deploy(MOCK_FREE_KB="1000000")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.calls()
+        prune = calls.index(["docker", "builder", "prune", "--all", "--force"])
+        build = next(i for i, call in enumerate(calls) if "build" in call)
+        self.assertLess(prune, build)
+        self.assertFalse(any(call[:2] in (["docker", "system"], ["docker", "volume"],
+                                        ["docker", "image"]) for call in calls))
+
+    def test_sufficient_disk_keeps_build_cache(self) -> None:
+        result = self.deploy()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(any("prune" in call for call in self.calls()))
 
     def test_all_migrations_run_when_compose_exec_consumes_stdin(self) -> None:
         migrations = ["20261205_browser_sessions.sql", "20261206_share_recipients.sql"]
