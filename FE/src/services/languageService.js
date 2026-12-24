@@ -777,6 +777,8 @@ Object.assign(translations.vi, {
   'Each file represents an individual UAV recording flight (e.g. 20181024_d1_0830_0900.csv)': 'Mỗi tệp tương ứng với một phiên ghi hình UAV (ví dụ: 20181024_d1_0830_0900.csv)',
   'Select CSV files': 'Chọn các tệp CSV',
   'File name must match YYYYMMDD_dX_HHMM_HHMM.csv': 'Tên tệp phải theo định dạng YYYYMMDD_dX_HHMM_HHMM.csv',
+  'CSV name must match pNEUMA, TUMDOT-MUC, Songdo, or CityArtery': 'Tên CSV phải đúng mẫu pNEUMA, TUMDOT-MUC, Songdo hoặc CityArtery.',
+  'Supports pNEUMA, TUMDOT-MUC, Songdo, and CityArtery CSV files. Only pNEUMA requires normalization.': 'Hỗ trợ CSV pNEUMA, TUMDOT-MUC, Songdo và CityArtery. Chỉ pNEUMA cần chuẩn hóa.',
   'File is empty (0 bytes)': 'Tệp rỗng (0 byte)',
   'File exceeds maximum upload size (2.5 GB)': 'Tệp vượt quá dung lượng tải lên tối đa (2,5 GB)',
   'Select at least one CSV recording session to upload.': 'Vui lòng chọn ít nhất một tệp CSV ghi hình để tải lên.',

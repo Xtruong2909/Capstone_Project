@@ -921,3 +921,18 @@ def test_tumdot_parts_share_dataset_without_inventing_dates(storage: MemoryDB) -
     assert len(result.datasets) == 1
     assert storage.datasets["TUMDOT-MUC"].source == "TUMDOT-MUC"
     assert all(s.recording_date is None and s.scheduled_start is None for s in storage.sessions)
+
+
+@pytest.mark.parametrize(("names", "source", "dataset_name"), [
+    (["2022-10-04_A_AM1.csv", "2022-10-04_A_PM4.csv"], "Songdo", "Songdo-2022-10-04-A"),
+    (["intersection1_1.csv", "Intersection1_6.csv"], "CityArtery", "CityArtery-Intersection1"),
+])
+def test_new_raw_recordings_upload_and_group_without_normalization(
+    storage: MemoryDB, names: list[str], source: str, dataset_name: str,
+) -> None:
+    files = [(name, BytesIO(f"track_id,time\n{i},0\n".encode())) for i, name in enumerate(names)]
+    result = service.upload_pneuma_batch(storage, files, storage.creator_id)
+    assert result.uploaded_count == 2
+    assert len(result.datasets) == 1
+    assert storage.datasets[dataset_name].source == source
+    assert all(item.scheduled_start is None and item.scheduled_end is None for item in storage.sessions)

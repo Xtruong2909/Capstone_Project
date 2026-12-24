@@ -31,6 +31,7 @@ from app.schemas.dataset_normalization import (
 )
 from app.services.dataset_file_service import get_file_source_context
 from app.services.normalization_batch import write_pneuma_parquet
+from app.services.raw_recording_service import is_raw_recording_sensor
 from app.services.storage_service import (
     cleanup_failed_file,
     discard_local_file,
@@ -156,6 +157,8 @@ def normalize_dataset_structure_service(
             detail="Không tìm thấy Dataset File có dữ liệu nguồn để chuẩn hóa.",
         )
     _dataset, source_file = dataset_info
+    if is_raw_recording_sensor(_dataset.drone_id):
+        raise HTTPException(409, "Dataset này dùng CSV gốc; hãy gửi duyệt trực tiếp mà không chuẩn hóa.")
     sessions = crud_dataset.list_all_file_sessions(db, source_file.id)
     if isinstance(sessions, list) and sessions:
         try:

@@ -4,7 +4,7 @@ import { useEngineerJob, useEngineerMutation } from './useEngineerData'
 import { useLanguage } from './useLanguage'
 import { MAX_UPLOAD_SIZE_BYTES } from '../features/engineer/utils/engineerHelpers'
 
-const FILENAME_REGEX = /^(?:\d{8}_d\d+_\d{4}_\d{4}|tumdot_muc_part_[1-9][0-9]*)\.csv$/i
+const FILENAME_REGEX = /^(?:\d{8}_d\d+_\d{4}_\d{4}|tumdot_muc_part_[1-9]\d*|\d{4}-\d{2}-\d{2}_[a-z]_(?:am|pm)[1-9]\d*|intersection[1-9]\d*_[1-9]\d*)\.csv$/i
 
 export function useEngineerUploadState() {
   const { t } = useLanguage()
@@ -36,7 +36,7 @@ export function useEngineerUploadState() {
 
   const analyzedFiles = useMemo(() => files.map((file) => {
     const error = !FILENAME_REGEX.test(file.name)
-      ? t('File name must match YYYYMMDD_dX_HHMM_HHMM.csv')
+      ? t('CSV name must match pNEUMA, TUMDOT-MUC, Songdo, or CityArtery')
       : file.size === 0 ? t('File is empty (0 bytes)')
         : file.size > MAX_UPLOAD_SIZE_BYTES ? t('File exceeds maximum upload size (2.5 GB)') : null
     return { file, name: file.name, size: file.size, isValid: !error, error }

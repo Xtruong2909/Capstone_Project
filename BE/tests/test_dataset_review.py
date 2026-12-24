@@ -485,6 +485,25 @@ def test_tumdot_preview_labels_schema_without_rewriting_raw_cells(review: Simple
     assert data["pagination"]["total_rows"] == 3
 
 
+@pytest.mark.parametrize(("drone", "filename", "contents", "key", "value"), [
+    ("songdo-a", "2022-10-04_A_PM4.csv", "Vehicle_ID,Local_Time,Latitude\n1,17:01:35.898,37.395662\n",
+     "Local_Time", "17:01:35.898"),
+    ("cityartery-1", "intersection1_1.csv", "Track ID;Type;Entry Time [s];X [m]\n1;Car;0.12;42.5\n",
+     "Entry Time [s]", "0.12"),
+])
+def test_new_raw_csv_profiles_preview_original_cells(
+    review: SimpleNamespace, drone: str, filename: str, contents: str, key: str, value: str,
+) -> None:
+    review.dataset.drone_id = drone
+    review.session.original_filename = filename
+    review.path.write_text(contents, encoding="utf-8")
+    with TestClient(review.app) as client:
+        response = client.get(f"{review.base}/{review.session.id}/preview")
+    assert response.status_code == 200, response.text
+    assert response.json()["representation"] == "raw"
+    assert response.json()["rows"][0][key] == value
+
+
 def test_raw_csv_count_is_exact_and_cached(tmp_path: Path) -> None:
     from app.services.dataset_row_count_service import count_csv_rows, get_csv_row_count
 

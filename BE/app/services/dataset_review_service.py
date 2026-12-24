@@ -37,6 +37,7 @@ from app.services.dataset_preview_service import (
 )
 
 from app.services.dataset_row_count_service import get_csv_row_count
+from app.services.raw_recording_service import is_raw_recording_sensor
 from app.services.storage_service import open_dataset_csv
 
 MAX_PREVIEW_COLUMNS = 512
@@ -429,7 +430,8 @@ def preview_recording_session(
         raise DatasetPreviewFormatError("Recording Session không phải file CSV")
     row_count_pending = False
     is_tumdot = dataset.drone_id == "muc" and dataset.recording_date is None
-    if is_tumdot:
+    raw_recording = is_raw_recording_sensor(dataset.drone_id)
+    if raw_recording:
         representation = "raw"
     try:
         if representation == "normalized":
@@ -460,11 +462,12 @@ def preview_recording_session(
             total_rows = None
             if not has_more:
                 total_rows = rows_read
-            if is_tumdot and detected_structure == "csv_with_header":
+            if raw_recording and detected_structure == "csv_with_header":
                 if total_rows is None:
                     total_rows, row_count_pending = get_csv_row_count(
                         session.file_path, session.file_size, upload_root=DATASET_UPLOAD_DIR,
                     )
+            if is_tumdot and detected_structure == "csv_with_header":
                 for column in columns:
                     column.type = TUMDOT_COLUMN_TYPES.get(column.name, column.type)
     except FileNotFoundError as exc:

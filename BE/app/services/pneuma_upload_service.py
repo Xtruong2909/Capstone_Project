@@ -33,6 +33,7 @@ from app.schemas.dataset import (
 )
 from app.services.audit_log_service import record_audit_event
 from app.services.dataset_multipart_service import StreamedUploadFile
+from app.services.raw_recording_service import parse_raw_recording
 from app.services.storage_service import (
     StorageUnavailableError,
     cleanup_failed_file,
@@ -90,11 +91,11 @@ class PreparedBatch:
 def parse_recording_filename(filename: str) -> RecordingMetadata:
     if not filename or len(filename) > 255 or "/" in filename or "\\" in filename:
         raise ValueError("Tên file không an toàn hoặc không hợp lệ")
-    if re.fullmatch(r"tumdot_muc_part_[1-9][0-9]*\.csv", filename, re.IGNORECASE):
-        return RecordingMetadata("TUMDOT-MUC", None, "muc", None, None)
+    if raw := parse_raw_recording(filename):
+        return RecordingMetadata(raw.dataset_name, raw.recording_date, raw.sensor, None, None)
     match = FILENAME_PATTERN.fullmatch(filename)
     if match is None:
-        raise ValueError("Tên file phải theo mẫu YYYYMMDD_dX_HHMM_HHMM.csv")
+        raise ValueError("Tên CSV không khớp định dạng pNEUMA, TUMDOT-MUC, Songdo hoặc CityArtery")
     try:
         recording_date = date(int(match["day"][:4]), int(match["day"][4:6]),
                               int(match["day"][6:]))
@@ -180,10 +181,9 @@ def _persist_group(
         crud_dataset.lock_dataset_upload(db, name)
         dataset = crud_dataset.get_dataset_by_name(db, name)
         metadata = staged[0].metadata
-        is_tumdot = metadata.dataset_name == "TUMDOT-MUC"
-        default_source = "TUMDOT-MUC" if is_tumdot else "pNEUMA"
-        default_location = "Munich, Germany" if is_tumdot else "Athens, Greece"
-        effective_source = dataset.source if dataset is not None else (source or default_source)
+        raw = parse_raw_recording(staged[0].filename)
+        default_location = raw.location if raw else "Athens, Greece"
+        effective_source = raw.source if raw else dataset.source if dataset is not None else (source or "pNEUMA")
         group = None
         if group_name is not None:
             group_name = group_name.strip()

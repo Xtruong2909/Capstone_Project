@@ -1,3 +1,4 @@
+from datetime import date
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 from uuid import uuid4
@@ -6,6 +7,20 @@ import pytest
 from fastapi import HTTPException
 
 from app.services import dataset_group_file_service as service
+
+
+@pytest.mark.parametrize(("name", "sensor", "day", "allowed"), [
+    ("2022-10-04_A_PM4.csv", "songdo-a", date(2022, 10, 4), True),
+    ("Intersection1_6.csv", "cityartery-1", None, True),
+    ("Intersection2_6.csv", "cityartery-1", None, False),
+    ("tumdot_muc_part_1.csv", "muc", None, True),
+    ("20181024_d1_0830_0900.csv", "d1", date(2018, 10, 24), False),
+])
+def test_raw_review_accepts_only_matching_recordings(name, sensor, day, allowed) -> None:
+    session = SimpleNamespace(original_filename=name, file_path="raw.csv", file_size=1, upload_status="UPLOADED")
+    file = SimpleNamespace(file_format="CSV", recording_sessions=[session])
+    dataset = SimpleNamespace(drone_id=sensor, recording_date=day, dataset_files=[file])
+    assert service.raw_review_files([dataset]) == ([file] if allowed else [])
 
 
 def test_group_export_requires_every_dataset_and_matching_file(monkeypatch: pytest.MonkeyPatch) -> None:

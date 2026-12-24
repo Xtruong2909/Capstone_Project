@@ -1,6 +1,5 @@
 """Group-scoped dataset_file review using the dataset_files from one completed export."""
 
-import re
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -19,6 +18,7 @@ from app.schemas.dataset_normalization import (
 from app.services.audit_log_service import record_audit_event
 from app.services.dataset_file_service import build_dataset_file_item
 from app.services.dataset_normalization_service import get_processing_report_service
+from app.services.raw_recording_service import parse_raw_recording
 
 
 def _group_datasets(db: Session, group_id: UUID, owner_id: UUID | None = None) -> list[Dataset]:
@@ -76,16 +76,16 @@ def get_exported_group_files(
 
 
 def raw_review_files(datasets: list[Dataset]) -> list[DatasetFile]:
-    """Allow original TUMDOT CSVs through review without a synthetic export."""
+    """Allow supported original CSVs through review without exporting them."""
     files: list[DatasetFile] = []
     for dataset in datasets:
-        if (dataset.drone_id != "muc" or dataset.recording_date is not None
-                or not dataset.dataset_files):
+        if not dataset.dataset_files:
             return []
         current = dataset.dataset_files[0]
         if (current.file_format != "CSV" or not current.recording_sessions
                 or not all(
-                    re.fullmatch(r"tumdot_muc_part_[1-9][0-9]*\.csv", session.original_filename, re.IGNORECASE)
+                    (metadata := parse_raw_recording(session.original_filename)) is not None
+                    and metadata.sensor == dataset.drone_id and metadata.recording_date == dataset.recording_date
                     and session.file_path and session.file_size > 0 and session.upload_status == "UPLOADED"
                     for session in current.recording_sessions
                 )):

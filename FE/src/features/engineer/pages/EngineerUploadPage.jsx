@@ -65,7 +65,7 @@ export default function EngineerUploadPage() {
             </strong>
             <span style={{ fontSize: "12px", color: "#64748b" }}>
               {t(
-                "Each file represents an individual UAV recording flight (e.g. 20181024_d1_0830_0900.csv)",
+                "Supports pNEUMA, TUMDOT-MUC, Songdo, and CityArtery CSV files. Only pNEUMA requires normalization.",
               )}
             </span>
             <input
