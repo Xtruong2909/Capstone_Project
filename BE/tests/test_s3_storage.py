@@ -220,7 +220,7 @@ def test_normalization_and_export_s3_survive_cache_loss(
     reference = save(tmp_path, content)
     (tmp_path / "recording.csv").unlink()
     dataset_id, file_id = uuid4(), uuid4()
-    dataset = SimpleNamespace(name="Actual batch")
+    dataset = SimpleNamespace(name="Actual batch", drone_id="d1")
     source = SimpleNamespace(id=file_id, data_file_path=reference,
         original_filename="20181024_d1_0830_0900.csv", dataset=dataset)
     crud = normalization.crud_dataset
@@ -265,7 +265,7 @@ def test_normalization_keeps_session_provenance_and_row_order_after_parallel_dow
             + f'\n{index + 1};car;100;10;37;23;12;0;0;0;38;24;13;0;0;60\n').encode()
         sessions.append(SimpleNamespace(id=uuid4(), original_filename=f'session-{index}.csv',
                                         file_path=f's3://test-private-bucket/{key}'))
-    dataset = SimpleNamespace(name='Parallel test')
+    dataset = SimpleNamespace(name='Parallel test', drone_id='d1')
     source = SimpleNamespace(id=file_id, data_file_path=None, dataset=dataset)
     monkeypatch.setattr(normalization, '_get_normalization_source_file', lambda *args: (dataset, source))
     monkeypatch.setattr(normalization.crud_dataset, 'list_all_file_sessions', lambda *args: sessions)

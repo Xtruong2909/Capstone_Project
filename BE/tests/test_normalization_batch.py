@@ -77,7 +77,7 @@ def test_service_preview_and_filename(tmp_path: Path, monkeypatch: pytest.Monkey
     )
     dataset_file = SimpleNamespace(
         id=uuid4(), data_file_path=str(source), 
-        original_filename=source.name, dataset=SimpleNamespace(name="test"),
+        original_filename=source.name, dataset=SimpleNamespace(name="test", drone_id="d1"),
     )
     db = MagicMock()
     db.query.return_value.filter.return_value.order_by.return_value.first.return_value = dataset_file
