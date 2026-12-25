@@ -85,7 +85,10 @@ def _inputs(db: Session, user: User, dataset_id: UUID, file_id: UUID) -> tuple:
         source, target = row.get("source_column"), row.get("target_column")
         if isinstance(source, str) and isinstance(target, str):
             aliases[source] = target.strip().lower()
-    identity = _digest([dataset.id, file.id, file.updated_at, dataset.source, dataset.drone_id, entries, aliases])
+    key = [dataset.id, file.id, file.updated_at, dataset.source, dataset.drone_id, entries, aliases]
+    if select_profile(dataset.source, dataset.drone_id) == "songdo":
+        key.append("songdo-schema-v1")
+    identity = _digest(key)
     return dataset, entries, identity, aliases
 
 
@@ -239,7 +242,7 @@ def _run(job: EdaJob, entries: list[dict], profile: str, aliases: dict[str, str]
                 summary = analyze_session(
                     entry["path"], root=DATASET_UPLOAD_DIR, sqlite_path=Path(work) / "counts.sqlite",
                     profile_key=profile, scheduled_start=entry["start"], progress=progress,
-                    mapped_columns=aliases,
+                    mapped_columns=aliases, filename=entry["filename"],
                 )
             if dataset_csv_revision(entry["path"], upload_root=DATASET_UPLOAD_DIR) != entry["revision"]:
                 raise RuntimeError("Source file changed during analysis")

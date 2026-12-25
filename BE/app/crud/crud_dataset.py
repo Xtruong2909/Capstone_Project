@@ -230,7 +230,9 @@ def list_uploaded_datasets(
 ) -> tuple[list[Dataset], int]:
     """Page by group, then load only visible datasets in those groups."""
     query = db.query(Dataset).options(selectinload(Dataset.group)).filter(
-        Dataset.drone_id.is_not(None), or_(Dataset.recording_date.is_not(None), Dataset.drone_id == "muc"),
+        Dataset.drone_id.is_not(None),
+        or_(Dataset.recording_date.is_not(None), Dataset.drone_id == "muc",
+            Dataset.drone_id.startswith("songdo-"), Dataset.drone_id.startswith("cityartery-")),
         Dataset.group_id.is_not(None),
         Dataset.dataset_files.any(),
     )
@@ -315,12 +317,18 @@ def get_file_session_counts(db: Session, file_ids: list[UUID]) -> dict[UUID, int
 
 
 def _recording_session_order() -> tuple:
-    # Undated TUMDOT recordings follow the numeric part order, not their UUIDs.
+    # Use the session order encoded in the name when there is no scheduled start.
+    filename = func.lower(RecordingSession.original_filename)
     part_number = cast(func.substring(
-        func.lower(RecordingSession.original_filename),
+        filename,
         r"^tumdot_muc_part_([1-9][0-9]*)\.csv$",
     ), Numeric)
-    return RecordingSession.scheduled_start, part_number, RecordingSession.id
+    songdo_period = func.substring(filename, r"^[0-9]{4}-[0-9]{2}-[0-9]{2}_[a-z]_(am|pm)[1-9][0-9]*\.csv$")
+    songdo_flight = cast(func.substring(
+        filename, r"^[0-9]{4}-[0-9]{2}-[0-9]{2}_[a-z]_(?:am|pm)([1-9][0-9]*)\.csv$",
+    ), Numeric)
+    return (RecordingSession.recording_date, RecordingSession.scheduled_start, songdo_period,
+            songdo_flight, part_number, filename, RecordingSession.id)
 
 
 def list_file_sessions(
@@ -341,7 +349,7 @@ def list_all_file_sessions(db: Session, file_id: UUID) -> list[RecordingSession]
     ).filter(
         DatasetFileSession.file_id == file_id,
     ).order_by(
-        RecordingSession.scheduled_start, RecordingSession.id,
+        *_recording_session_order(),
     ).all()
 
 

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { BarChart3, ChevronRight, Database, FlaskConical, FolderOpen, Layers, RefreshCw, Search, ShieldCheck, TrendingUp } from 'lucide-react'
+import { BarChart3, ChevronDown, ChevronRight, Database, FlaskConical, FolderOpen, Layers, RefreshCw, Search, ShieldCheck, TrendingUp } from 'lucide-react'
 import { useApprovedGroups, useGroupDatasets } from '../../../hooks/useScientistData'
 import { useLanguage } from '../../../hooks/useLanguage'
 import ScientistBackLink from '../components/ScientistBackLink'
@@ -9,6 +9,7 @@ export default function ScientistApprovedDatasetsPage() {
   const { groupId } = useParams()
   const { language } = useLanguage()
   const [search, setSearch] = useState('')
+  const [expandedCollections, setExpandedCollections] = useState({})
   const { groups, isLoading: groupsLoading, error: groupsError, reload: reloadGroups } = useApprovedGroups()
   const { datasets, isLoading: datasetsLoading, error: datasetsError, reload: reloadDatasets } = useGroupDatasets(groupId)
   const group = groups.find((item) => item.group_id === groupId)
@@ -30,13 +31,21 @@ export default function ScientistApprovedDatasetsPage() {
       { name: 'TUMDOT-MUC', total: tumdotBatches.length, batches: tumdotBatches.filter(matchesSearch) },
       ...['Songdo', 'CityArtery'].map((name) => {
         const batches = groups.filter((item) => item.source?.trim().toLowerCase() === name.toLowerCase())
+          .sort((left, right) => (left.group_name || '').localeCompare(right.group_name || '', undefined, { numeric: true }))
         return { name, total: batches.length, batches: batches.filter(matchesSearch) }
       }),
     ].filter((collection) => collection.total > 0)
   }, [groups, search])
   const visibleCollections = datasetCollections.filter((collection) => collection.batches.length > 0)
-  const visibleDatasets = useMemo(() => datasets.filter((item) =>
-    `${item.dataset_name} ${item.drone_id || ''}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())), [datasets, search])
+  const visibleDatasets = useMemo(() => {
+    const matching = datasets.filter((item) =>
+      `${item.dataset_name} ${item.drone_id || ''}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()))
+    if (group?.source?.trim().toLowerCase() !== 'songdo') return matching
+    return matching.sort((left, right) =>
+      (left.recording_date || '9999-12-31').localeCompare(right.recording_date || '9999-12-31')
+      || (left.drone_id || '').localeCompare(right.drone_id || '', undefined, { numeric: true })
+      || left.dataset_name.localeCompare(right.dataset_name, undefined, { numeric: true }))
+  }, [datasets, search, group?.source])
 
   return <div className="sci-page">
     <section className="admin-card">
@@ -57,12 +66,20 @@ export default function ScientistApprovedDatasetsPage() {
     {!loading && !error && (!groupId || group) && (!groupId ? visibleCollections.length === 0 : visibleDatasets.length === 0) &&
       <div className="sci-state">{search ? 'Không tìm thấy kết quả phù hợp.' : groupId ? 'Batch này chưa có dataset được duyệt.' : 'Bạn chưa được cấp quyền truy cập batch nào.'}</div>}
 
-    {!loading && !error && !groupId && visibleCollections.map((collection) => <section key={collection.name} aria-label={collection.name}>
-      <div className="admin-card__header">
-        <h3 className="admin-card__title">{collection.name}</h3>
-        {collection.name === 'pNEUMA' && <span className="sci-pill sci-pill--data">{collection.total} batch</span>}
-      </div>
-      <div className="sci-overview-list sci-hierarchy-list">
+    {!loading && !error && !groupId && visibleCollections.map((collection) => {
+      const collapsible = ['Songdo', 'pNEUMA', 'TUMDOT-MUC', 'CityArtery'].includes(collection.name)
+      const expanded = !collapsible || Boolean(search.trim()) || Boolean(expandedCollections[collection.name])
+      const panelId = `scientist-batches-${collection.name.toLowerCase()}`
+      return <section key={collection.name} aria-label={collection.name}>
+      {collapsible ? <h3 className="sci-collection-heading">
+          <button className="sci-overview-row sci-collection-toggle" type="button" aria-expanded={expanded} aria-controls={panelId}
+            disabled={Boolean(search.trim())}
+            onClick={() => setExpandedCollections((current) => ({ ...current, [collection.name]: !current[collection.name] }))}>
+            <span>{collection.name}</span>
+            {expanded ? <ChevronDown size={18} aria-hidden="true" /> : <ChevronRight size={18} aria-hidden="true" />}
+          </button>
+        </h3> : <div className="admin-card__header"><h3 className="admin-card__title">{collection.name}</h3></div>}
+      <div id={panelId} hidden={!expanded}>{expanded && <div className="sci-overview-list sci-hierarchy-list">
       {collection.batches.map((item) => <div key={item.group_id} className="sci-overview-row sci-hierarchy-button">
         <Link className="sci-overview-row__left sci-batch-main-link" to={`/scientist/datasets/groups/${item.group_id}`} onClick={() => setSearch('')}><span className="sci-overview-row__avatar"><FolderOpen size={22} /></span>
           <span className="sci-overview-row__info"><span className="sci-overview-row__title-line"><span className="sci-overview-row__name">{item.group_name || `Batch ${item.group_id.slice(0, 8)}`}</span>
@@ -77,8 +94,9 @@ export default function ScientistApprovedDatasetsPage() {
             <Link className="sci-action-chip sci-action-chip--primary" to={`/scientist/datasets/groups/${item.group_id}`} onClick={() => setSearch('')}>Xem datasets <ChevronRight size={15} /></Link>
           </span>
       </div>)}
-      </div>
-    </section>)}
+      </div>}</div>
+    </section>
+    })}
 
     {!loading && !error && groupId && group && visibleDatasets.length > 0 && <div className="sci-overview-list sci-hierarchy-list">
       {visibleDatasets.map((item) => {

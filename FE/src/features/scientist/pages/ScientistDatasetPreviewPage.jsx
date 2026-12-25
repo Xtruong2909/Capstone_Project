@@ -4,6 +4,24 @@ import { ArrowLeft, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
 import { useDatasetPreview } from '../../../hooks/useScientistData'
 import { formatBytes, formatNumber } from '../utils/formatters'
 
+const TRAJECTORY_POINT_LABELS = ['X (m)', 'Y (m)', 'Tốc độ (km/h)', 'Gia tốc dọc (m/s²)', 'Gia tốc ngang (m/s²)', 'Thời gian (s)']
+
+function TrajectoryPoints({ row }) {
+  const points = row.trajectory_preview ?? []
+  const count = row['Trajectory points']
+  if (!points.length) return count ?? '—'
+
+  return <details>
+    <summary style={{ cursor: 'pointer' }}>Xem điểm ({count ?? '?'})</summary>
+    <p>Hiển thị {points.length} điểm đầu trong CSV.</p>
+    <table>
+      <thead><tr>{TRAJECTORY_POINT_LABELS.map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
+      <tbody>{points.map((point, index) => <tr key={index}>{point.map((value, field) =>
+        <td key={TRAJECTORY_POINT_LABELS[field]}>{value ?? '—'}</td>)}</tr>)}</tbody>
+    </table>
+  </details>
+}
+
 export default function ScientistDatasetPreviewPage() {
   const { datasetId, fileId, sessionId } = useParams()
   const [searchParams] = useSearchParams()
@@ -20,6 +38,7 @@ export default function ScientistDatasetPreviewPage() {
   const rows = preview?.rows || []
   const pagination = preview?.pagination
   const totalRows = pagination?.total_rows
+  const isTrajectorySummary = preview?.detected_structure === 'cityartery_tracks'
   const visibleWarnings = (preview?.warnings || []).filter((warning) =>
     !warning.startsWith('Đã bỏ qua ô rỗng cuối dòng'))
 
@@ -51,6 +70,9 @@ export default function ScientistDatasetPreviewPage() {
         {isLoading && <div className="sci-state"><div className="sci-spinner" /> Đang tải preview…</div>}
         {!isLoading && error && <div className="sci-state sci-state--error" role="alert">{error}</div>}
         {!isLoading && !error && preview && <>
+          {isTrajectorySummary && <p className="sci-meta">
+            Mỗi dòng là một quỹ đạo. Chọn “Xem điểm” để xem tọa độ, tốc độ, gia tốc và thời gian. Dấu “-” ở cổng và giờ vào/ra là giá trị chưa được ghi trong CSV gốc.
+          </p>}
           <div className="sci-meta"><span>Định dạng: {preview.file_format?.toUpperCase()}</span>
             <span>Kích thước: {formatBytes(preview.file_size)}</span>
             <span>Số cột: {preview.total_columns ?? columns.length}</span>
@@ -64,7 +86,9 @@ export default function ScientistDatasetPreviewPage() {
           {rows.length === 0 ? <div className="sci-state">Session này chưa có dòng dữ liệu để xem trước.</div> : <>
             <div className="sci-table-wrap"><table className="sci-table"><thead><tr><th>#</th>{columns.map((column) => <th key={column.name}>{column.name}</th>)}</tr></thead>
               <tbody>{rows.map((row, index) => <tr key={`${page}:${index}`}><td>{(page - 1) * pageSize + index + 1}</td>
-                {columns.map((column) => <td key={column.name}>{row[column.name] == null ? '—' : String(row[column.name])}</td>)}</tr>)}</tbody></table></div>
+                {columns.map((column) => <td key={column.name}>{isTrajectorySummary && column.name === 'Trajectory points'
+                  ? <TrajectoryPoints row={row} />
+                  : row[column.name] == null ? '—' : String(row[column.name])}</td>)}</tr>)}</tbody></table></div>
             <div className="sci-pager"><div className="sci-pager__summary"><label htmlFor="sci-page-size">Dòng/trang</label>
               <select id="sci-page-size" className="sci-dataset-select" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1) }}>
                 {[10, 20, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}

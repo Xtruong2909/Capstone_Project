@@ -163,3 +163,23 @@ def test_eda_job_scope_owner_and_revision_cache(tmp_path: Path, monkeypatch: pyt
     with pytest.raises(HTTPException) as stale:
         eda_service.get_analysis(None, owner, dataset_id, file_id, job.id)
     assert stale.value.status_code == 409
+
+
+def test_songdo_profiles_clock_tracks_units_and_road_codes(tmp_path: Path) -> None:
+    path = tmp_path / "2022-10-04_A_PM4.csv"
+    path.write_text(
+        "Vehicle_ID,Local_Time,Longitude,Latitude,Vehicle_Speed,Vehicle_Acceleration,Road_Section,Vehicle_Class\n"
+        "1,17:01:35.898,126.63,37.39,36,1.25,3_1,0\n"
+        "1,17:01:35.938,126.64,37.39,37,1.25,3_1,0\n"
+        "2,99:01:35.938,126.63,37.39,30,-1,3_2,1\n",
+        encoding="utf-8",
+    )
+    result = analyze_session(str(path), root=tmp_path, sqlite_path=tmp_path / "songdo.db",
+                             profile_key="songdo", scheduled_start=None)
+    columns = {column["name"]: column for column in result["columns"]}
+    assert columns["Road_Section"]["type"] == "string"
+    assert columns["Local_Time"]["invalid"] == 1
+    assert columns["Vehicle_Speed"]["unit"] == "km/h"
+    assert result["track_count"] == result["category_count"] == 2
+    assert result["time"]["absolute_start"] == "2022-10-04T08:01:35.898000+00:00"
+    assert result["time"]["step_seconds"] == 0.04

@@ -8,13 +8,14 @@ from collections import Counter
 from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from itertools import chain
 from pathlib import Path
 
 from app.services.dataset_preview_service import _csv_dialect, _detect_csv_header
 from app.services.dataset_review_service import _bounded_lines, _column_names
+from app.services.raw_recording_service import parse_raw_recording
 from app.services.storage_service import open_dataset_csv
 
 INTEGER = re.compile(r"[+-]?\d+")
@@ -66,6 +67,33 @@ TUMDOT = {
         for axis in "xyz"
     },
 }
+SONGDO = {
+    "vehicle_id": FieldSpec("integer", "Track ID", "Identifier"),
+    "local_time": FieldSpec("string", "Korean local time", "Time", "HH:mm:ss.SSS (KST)"),
+    "drone_id": FieldSpec("integer", "Drone ID", "Identifier"),
+    "ortho_x": FieldSpec("float", "Orthophoto X", "Position", "px"),
+    "ortho_y": FieldSpec("float", "Orthophoto Y", "Position", "px"),
+    "local_x": FieldSpec("float", "Projected X", "Position", "m"),
+    "local_y": FieldSpec("float", "Projected Y", "Position", "m"),
+    "latitude": PNEUMA["lat"],
+    "longitude": PNEUMA["lon"],
+    "vehicle_length": FieldSpec("float", "Vehicle length", "Dimension", "m"),
+    "vehicle_width": FieldSpec("float", "Vehicle width", "Dimension", "m"),
+    "vehicle_class": FieldSpec("integer", "Vehicle class code", "Vehicle Category"),
+    "vehicle_speed": PNEUMA["speed"],
+    "vehicle_acceleration": FieldSpec("float", "Acceleration derived from speed", "Acceleration", "m/s²"),
+    "road_section": FieldSpec("string", "Road section ID", "Identifier"),
+    "lane_number": FieldSpec("integer", "Lane number", "Identifier"),
+    "visibility": FieldSpec("boolean", "Full visibility flag", "Data Quality"),
+    "is_interpolated": TUMDOT["interpolated"],
+}
+SONGDO_CLOCK = re.compile(r"([01]\d|2[0-3]):([0-5]\d):([0-5]\d(?:\.\d{1,6})?)")
+KST = timezone(timedelta(hours=9))
+
+
+def songdo_clock_seconds(value: str) -> float | None:
+    match = SONGDO_CLOCK.fullmatch(value)
+    return int(match[1]) * 3600 + int(match[2]) * 60 + float(match[3]) if match else None
 
 
 @dataclass(frozen=True)
@@ -88,6 +116,8 @@ PROFILES = {
                       crs="WGS 84 (EPSG:4326)", unique_track_timestamp=True),
     "tumdot": Profile(TUMDOT, "timestamp", "track_id", "category",
                       ("translation_x", "translation_y", "translation_z"), "interpolated"),
+    "songdo": Profile(SONGDO, "local_time", "vehicle_id", "vehicle_class", ("longitude", "latitude"),
+                      crs="WGS 84 (EPSG:4326)"),
 }
 
 
@@ -95,6 +125,8 @@ def select_profile(source: str, drone_id: str | None) -> str:
     # Ingestion reserves this identifier for the original TUMDOT-MUC parts.
     if drone_id == "muc":
         return "tumdot"
+    if source.strip().lower() == "songdo" or (drone_id or "").startswith("songdo-"):
+        return "songdo"
     if source.strip().lower() in {"pneuma", "pneuam", "pneuma uav swarm"}:
         return "pneuma"
     return "generic"
@@ -138,6 +170,8 @@ def binary_code(value: str, *, allow_unknown: bool = False) -> str | None:
 
 
 def _valid(value: str, spec: FieldSpec, name: str) -> bool:
+    if spec is SONGDO["local_time"]:
+        return songdo_clock_seconds(value) is not None
     if spec.codes is not None:
         return binary_code(value) in spec.codes
     if spec.type == "integer":
@@ -149,9 +183,9 @@ def _valid(value: str, spec: FieldSpec, name: str) -> bool:
     number = _finite(value)
     if number is None:
         return False
-    if name == "lat":
+    if name in ("lat", "latitude"):
         return -90 <= number <= 90
-    if name == "lon":
+    if name in ("lon", "longitude"):
         return -180 <= number <= 180
     return True
 
@@ -221,12 +255,13 @@ def _time_summary(db: sqlite3.Connection, start: datetime | None) -> dict:
 def analyze_session(
     path: str, *, root: Path, sqlite_path: Path, profile_key: str,
     scheduled_start: datetime | None, progress: Callable[[int], None] = lambda _: None,
-    mapped_columns: dict[str, str] | None = None,
+    mapped_columns: dict[str, str] | None = None, filename: str | None = None,
 ) -> dict:
     profile = PROFILES.get(profile_key, Profile({}))
     with _records(path, root, profile_key) as (names, records, wide):
         # For an unprofiled upload, a saved mapping may establish semantics, not units.
-        aliases = {name: (mapped_columns or {}).get(name, name).lower() for name in names}
+        aliases = {name: (name if profile_key == "songdo" else (mapped_columns or {}).get(name, name)).lower()
+                   for name in names}
         fields = dict(profile.fields)
         if profile_key == "generic" and mapped_columns:
             canonical = {**PNEUMA, **TUMDOT}
@@ -299,13 +334,16 @@ def analyze_session(
                             counter["invalid"] += 1
                         else:
                             counter["valid"] += 1
-                            kind = "boolean" if name in specs and specs[name].type == "boolean" else _type(value)
+                            spec = specs.get(name)
+                            kind = spec.type if spec and spec.type in ("boolean", "string") else _type(value)
                             counter[kind] += 1
                             good[name] = value
                     track = good.get(semantic.get(profile.track))
                     category = good.get(semantic.get(profile.category))
                     timestamp = good.get(semantic.get(profile.time))
-                    stamp = float(timestamp) if timestamp is not None else None
+                    stamp = None
+                    if timestamp is not None:
+                        stamp = songdo_clock_seconds(timestamp) if profile_key == "songdo" else float(timestamp)
                     if stamp is not None:
                         timestamps.add(stamp)
                     if track is not None:
@@ -337,7 +375,12 @@ def analyze_session(
                     if observations % CHUNK == 0:
                         flush()
             flush()
-            time = _time_summary(db, scheduled_start if profile_key == "pneuma" else None)
+            start = scheduled_start if profile_key == "pneuma" else None
+            if profile_key == "songdo":
+                metadata = parse_raw_recording(filename or Path(path).name)
+                if metadata and metadata.recording_date:
+                    start = datetime.combine(metadata.recording_date, datetime.min.time(), KST)
+            time = _time_summary(db, start)
             category_count = db.execute("SELECT count(*) FROM categories").fetchone()[0]
             category_rows = db.execute("""
                 SELECT category, records, (SELECT count(*) FROM category_tracks t WHERE t.category=c.category)

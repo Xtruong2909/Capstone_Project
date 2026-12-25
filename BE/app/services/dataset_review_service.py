@@ -58,7 +58,10 @@ TUMDOT_COLUMN_TYPES = {
 
 
 def _is_recording_dataset(dataset: Dataset | None) -> bool:
-    return dataset is not None and dataset.drone_id is not None and (dataset.recording_date is not None or dataset.drone_id == "muc")
+    return (
+        dataset is not None and dataset.drone_id is not None
+        and (dataset.recording_date is not None or is_raw_recording_sensor(dataset.drone_id))
+    )
 
 
 def _summary(dataset: Dataset, dataset_file: DatasetFile, count: int) -> UploadedDatasetSummary:
@@ -415,6 +418,44 @@ def _read_raw_csv_page(stored_path: str, *, page: int, page_size: int,
             detected_structure, warnings)
 
 
+def _read_cityartery_track_page(
+    stored_path: str, *, page: int, page_size: int,
+) -> tuple[list[DatasetPreviewColumn], list[dict], int, bool] | None:
+    """Preview track metadata without expanding the repeating six-field points."""
+    offset = (page - 1) * page_size
+    rows = []
+    rows_read = 0
+    with open_dataset_csv(stored_path, upload_root=DATASET_UPLOAD_DIR) as source:
+        reader = csv.reader(_bounded_lines(source), delimiter=";")
+        header = [value.strip() for value in next(reader, [])]
+        if len(header) < 14 or header[0] != "Track ID" or header[8] != "Trajectory(x [m]":
+            return None
+        names = header[:8]
+        for row in reader:
+            if not row or not any(value.strip() for value in row):
+                continue
+            rows_read += 1
+            if rows_read <= offset:
+                continue
+            if len(rows) == page_size:
+                break
+            point_fields = row[8:]
+            if len(point_fields) % 6 == 1 and not point_fields[-1].strip():
+                point_fields.pop()
+            complete_points = len(point_fields) // 6
+            rows.append({
+                **{name: value.strip() or None for name, value in zip(names, row[:8])},
+                "Trajectory points": complete_points if len(row) >= 8 and len(point_fields) % 6 == 0 else None,
+                "trajectory_preview": [
+                    [value.strip() or None for value in point_fields[index:index + 6]]
+                    for index in range(0, min(complete_points, 12) * 6, 6)
+                ],
+            })
+    columns = [DatasetPreviewColumn(name=name, type="string") for name in names]
+    columns.append(DatasetPreviewColumn(name="Trajectory points", type="integer"))
+    return columns, rows, rows_read, rows_read > offset + page_size
+
+
 def preview_recording_session(
     db: Session, dataset_id: UUID, file_id: UUID, session_id: UUID,
     *, page: int, limit: int, column_offset: int = 0,
@@ -434,7 +475,19 @@ def preview_recording_session(
     if raw_recording:
         representation = "raw"
     try:
-        if representation == "normalized":
+        track_page = _read_cityartery_track_page(session.file_path, page=page, page_size=limit) if (
+            (dataset.drone_id or "").startswith("cityartery-") and not column_offset
+        ) else None
+        if track_page is not None:
+            columns, rows, rows_read, has_more = track_page
+            total_columns = len(columns)
+            detected_structure, warnings = "cityartery_tracks", []
+            total_rows = rows_read if not has_more else None
+            if total_rows is None:
+                total_rows, row_count_pending = get_csv_row_count(
+                    session.file_path, session.file_size, upload_root=DATASET_UPLOAD_DIR,
+                )
+        elif representation == "normalized":
             if column_offset:
                 raise DatasetPreviewReadError(
                     "column_offset chỉ áp dụng khi representation=raw"

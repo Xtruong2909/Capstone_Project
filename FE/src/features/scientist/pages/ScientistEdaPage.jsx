@@ -18,6 +18,12 @@ const tabs = [
   ['Outlier Detection', 'Phát hiện ngoại lệ'],
 ]
 const terms = {
+  'Korean local time': 'Giờ địa phương Hàn Quốc', 'Drone ID': 'Mã drone',
+  'Orthophoto X': 'Tọa độ X trên ảnh trực giao', 'Orthophoto Y': 'Tọa độ Y trên ảnh trực giao',
+  'Projected X': 'Tọa độ phẳng X', 'Projected Y': 'Tọa độ phẳng Y',
+  'Vehicle length': 'Chiều dài xe', 'Vehicle width': 'Chiều rộng xe',
+  'Acceleration derived from speed': 'Gia tốc tính từ vận tốc', 'Road section ID': 'Mã đoạn đường',
+  'Lane number': 'Số làn', 'Full visibility flag': 'Cờ quan sát đầy đủ',
   Time: 'Thời gian', Identifier: 'Định danh', 'Vehicle Category': 'Loại phương tiện',
   Position: 'Vị trí', Dimension: 'Kích thước', Rotation: 'Góc quay', Velocity: 'Vận tốc',
   Acceleration: 'Gia tốc', 'Data Quality': 'Chất lượng dữ liệu', Other: 'Khác',
@@ -55,7 +61,8 @@ function FeatureFeasibility({ sessions, text }) {
     session.axis_labels.every((axis) => Object.hasOwn(session.bounds, axis)))
   const speed = withinFile((session, has) => has('Speed') || has('Track average speed') ||
     hasMeasuredAxes(session, 'Velocity', 'm/s'))
-  const acceleration = withinFile((session, has) => (has('Longitudinal acceleration') && has('Lateral acceleration')) ||
+  const acceleration = withinFile((session, has) => has('Acceleration derived from speed') ||
+    (has('Longitudinal acceleration') && has('Lateral acceleration')) ||
     hasMeasuredAxes(session, 'Acceleration', 'm/s²'))
   const composition = withinFile((session) => session.track_count > 0 && session.category_count > 0)
   const absolute = withinFile((session) => Boolean(session.time?.absolute_start))
@@ -72,7 +79,7 @@ function FeatureFeasibility({ sessions, text }) {
     [text('Vehicles in a region', 'Số lượng phương tiện trong vùng'), text('Track ID, time, coordinates', 'Mã quỹ đạo, thời gian, tọa độ'), text('vehicles', 'xe'), spatialTracks ? 1 : missing, text('Define a region and count unique IDs within each window.', 'Xác định vùng và đếm mã phân biệt trong từng cửa sổ.')],
     [text('Average speed', 'Vận tốc trung bình'), text('Speed or velocity components', 'Tốc độ hoặc các thành phần vận tốc'), 'm/s', speed ? 0 : missing, text('Use speed or horizontal vector magnitude; convert units before averaging.', 'Dùng tốc độ hoặc độ lớn vector ngang; đổi đơn vị trước khi lấy trung bình.')],
     [text('Traffic density', 'Mật độ giao thông'), text('Track ID, time, coordinates', 'Mã quỹ đạo, thời gian, tọa độ'), text('vehicles/km', 'xe/km'), spatialTracks ? 1 : missing, text('Define segment boundaries and length; normalize the vehicle count by distance.', 'Xác định ranh giới và chiều dài đoạn đường; chia số xe cho chiều dài.')],
-    [text('Average acceleration', 'Gia tốc trung bình'), text('Acceleration components', 'Các thành phần gia tốc'), 'm/s²', acceleration ? 0 : missing, text('Average horizontal acceleration magnitudes over a time window.', 'Lấy trung bình độ lớn gia tốc ngang theo cửa sổ thời gian.')],
+    [text('Average acceleration', 'Gia tốc trung bình'), text('Acceleration or its components', 'Gia tốc hoặc các thành phần gia tốc'), 'm/s²', acceleration ? 0 : missing, text('Average the supplied acceleration or the horizontal vector magnitude over a time window.', 'Lấy trung bình gia tốc có sẵn hoặc độ lớn vector gia tốc ngang theo cửa sổ thời gian.')],
     [text('Vehicle composition', 'Thành phần phương tiện'), text('Track ID, vehicle category', 'Mã quỹ đạo, loại phương tiện'), '%', composition ? 0 : missing, text('Compute shares from distinct IDs by category within a file or session.', 'Tính tỷ trọng từ mã phân biệt theo loại trong từng tệp hoặc phiên.')],
     [text('Time features', 'Đặc trưng thời gian'), text('Timestamp and time origin', 'Timestamp và mốc thời gian'), text('s or category', 's hoặc nhóm'), time ? 0 : missing,
       absolute ? text('Use elapsed time or derive calendar features in a specified timezone.', 'Dùng thời gian trôi qua hoặc tạo đặc trưng lịch theo múi giờ xác định.')
@@ -112,38 +119,61 @@ function Result({ job, text, term, number, unknown, organization, locale }) {
   const typicalStep = steps.length ? (steps[middle] + steps[Math.floor((steps.length - 1) / 2)]) / 2 : null
   const durations = sessions.map(({ time }) => time?.duration_seconds)
   const duration = durations.every(Number.isFinite) ? durations.reduce((total, value) => total + value, 0) : null
+  const countByFile = result.track_count == null && sessions.length > 1 &&
+    sessions.every(({ track_count: count }) => Number.isSafeInteger(count) && count >= 0)
+  const trajectoryCount = countByFile
+    ? sessions.reduce((sum, session) => sum + session.track_count, 0)
+    : result.track_count
   const pageSize = 8
   const pages = Math.ceil(sessions.length / pageSize)
   const selection = sessions.slice(page * pageSize, (page + 1) * pageSize)
   const formatTime = (item, end) => {
     const absolute = end ? item.time?.absolute_end : item.time?.absolute_start
     if (absolute) return <time dateTime={absolute}>{absolute.replace('T', ' ').replace(/(?:Z|\+00:00)$/, ' UTC')}</time>
-    return measured(end ? item.time?.maximum : item.time?.minimum, text('s (relative)', 's (tương đối)'))
+    return measured(end ? item.time?.maximum : item.time?.minimum, 's')
   }
 
   const stats = [
     [text('Total files', 'Tổng số tệp'), number(result.file_count)],
     [text('Observation records', 'Bản ghi quan sát'), number(result.observations), text('One vehicle trajectory can contribute many records.', 'Một quỹ đạo phương tiện có thể có nhiều bản ghi.')],
     [text('Total columns', 'Tổng số cột'), number(result.column_count)],
-    [text('Distinct trajectories', 'Quỹ đạo phân biệt'), number(result.track_count), text('Track IDs are not summed across files without a verified shared ID scope.', 'Không cộng mã quỹ đạo giữa các tệp khi chưa xác minh phạm vi định danh chung.')],
+    countByFile
+      ? [text('Distinct trajectories by file', 'Quỹ đạo phân biệt theo tệp'), number(trajectoryCount),
+        text('Sum of distinct IDs within each file; the same ID in two files counts twice.',
+          'Cộng số mã quỹ đạo phân biệt trong từng tệp. Cùng một mã ở hai tệp được tính hai lần; đây không phải số xe duy nhất toàn dataset.')]
+      : [text('Distinct trajectories', 'Quỹ đạo phân biệt'), number(trajectoryCount),
+        text('A dataset-wide count requires a verified shared ID scope.', 'Cần xác minh phạm vi định danh chung để đếm quỹ đạo duy nhất toàn dataset.')],
     [text('Vehicle categories', 'Loại phương tiện'), number(result.category_count)],
     [text('Total size', 'Tổng dung lượng'), formatBytes(result.total_bytes, locale)],
     [text('Total observation duration', 'Tổng thời lượng quan sát'), measured(duration, 's'), text('Sum of file durations, not continuous elapsed time.', 'Tổng thời lượng từng tệp, không phải thời gian ghi hình liên tục.')],
     [text('Typical recording frequency', 'Tần suất ghi nhận điển hình'), measured(typicalStep == null ? null : 1 / typicalStep, 'Hz'), text('Inverse of the median of the typical time steps across measured files.', 'Nghịch đảo trung vị của bước thời gian điển hình giữa các tệp đo được.')],
   ]
 
-  return <>
-    <section className="sci-eda__section">
-      <h3>1. {text('Dataset overview', 'Tổng quan bộ dữ liệu')}</h3>
+  const sections = [
+    ['overview', text('Dataset overview', 'Tổng quan bộ dữ liệu')],
+    ['columns', text('Data structure', 'Cấu trúc dữ liệu')],
+    ['recordings', text('Time and files', 'Thời gian và tệp')],
+    ['feasibility', text('Feature feasibility', 'Khả năng trích xuất đặc trưng')],
+  ]
+
+  return <div className="sci-eda__result">
+    <nav className="sci-eda__result-links" aria-label={text('Result sections', 'Các mục kết quả')}>
+      {sections.map(([id, label]) => <a key={id} href={`#eda-result-${id}`}>
+        {label}
+      </a>)}
+    </nav>
+    <section id="eda-result-overview" className="sci-eda__section">
+      <h3>{sections[0][1]}</h3>
       {result.observations === 0 && <p role="status">{text('This scope contains no observation records.', 'Phạm vi này không có bản ghi quan sát.')}</p>}
       <dl className="sci-eda__overview">
-        {stats.map(([label, value, help]) => <div key={label}>
+        {stats.map(([label, value, help], index) => <div key={label}
+          className={index === 1 ? 'sci-eda__metric--primary' : undefined} data-unknown={value === unknown}>
           <dt title={help}>{label}</dt><dd>{value}</dd>
         </div>)}
       </dl>
     </section>
-    <section className="sci-eda__section">
-      <h3>2. {text('Data structure', 'Cấu trúc dữ liệu')}</h3>
+    <section id="eda-result-columns" className="sci-eda__section">
+      <h3>{sections[1][1]}</h3>
       <Table headers={[
         text('Original column', 'Tên cột gốc'), text('Data type', 'Kiểu dữ liệu'), text('Meaning', 'Ý nghĩa'),
         text('Unit', 'Đơn vị'), text('Attribute group', 'Nhóm thuộc tính'),
@@ -157,8 +187,8 @@ function Result({ job, text, term, number, unknown, organization, locale }) {
           text(`Show all ${number(result.columns.length)} columns`, `Xem đủ ${number(result.columns.length)} cột`)}
       </button>}
     </section>
-    <section className="sci-eda__section">
-      <h3>3. {text('Time and file organization', 'Thông tin thời gian và tổ chức tệp')}</h3>
+    <section id="eda-result-recordings" className="sci-eda__section">
+      <h3>{sections[2][1]}</h3>
       <p>{organization}</p>
       <Table headers={[
         text('File', 'Tên tệp'), text('Size', 'Dung lượng'), text('Records', 'Bản ghi'),
@@ -175,11 +205,11 @@ function Result({ job, text, term, number, unknown, organization, locale }) {
         <button type="button" className="btn-secondary" disabled={page + 1 === pages} onClick={() => setPage(page + 1)}>{text('Next', 'Sau')}</button>
       </nav>}
     </section>
-    <section className="sci-eda__section">
-      <h3>4. {text('Feature extraction feasibility', 'Khả năng trích xuất đặc trưng')}</h3>
+    <section id="eda-result-feasibility" className="sci-eda__section">
+      <h3>{sections[3][1]}</h3>
       <FeatureFeasibility sessions={sessions} text={text} />
     </section>
-  </>
+  </div>
 }
 
 function EdaWorkspace({ datasetId, fileId }) {
@@ -206,7 +236,7 @@ function EdaWorkspace({ datasetId, fileId }) {
   const organization = parts
     ? text('File parts; a shared recording and continuity have not been verified.',
       'Dữ liệu được tổ chức theo phần tệp; chưa xác minh chúng thuộc cùng một phiên hay ghi liên tục.')
-    : source?.profile === 'pneuma'
+    : ['pneuma', 'songdo'].includes(source?.profile)
       ? text('Files are organized by recording session. Session order does not imply continuity.',
         'Tệp được tổ chức theo phiên ghi nhận. Thứ tự phiên không đồng nghĩa với ghi liên tục.')
       : text('File organization is unverified; continuity is not assumed.',

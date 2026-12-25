@@ -110,6 +110,18 @@
   transform: translateY(-2px);
 }
 .sci-hierarchy-list { padding-left: 0; padding-right: 0; }
+.sci-collection-heading { margin: 0; }
+.sci-collection-toggle {
+  width: 100%;
+  justify-content: space-between;
+  color: #0f172a;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.sci-collection-toggle:disabled { cursor: default; }
 .sci-hierarchy-button { width: 100%; text-align: left; cursor: pointer; font: inherit; }
 .sci-hierarchy-button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
 .sci-batch-main-link { color: inherit; text-decoration: none; }
