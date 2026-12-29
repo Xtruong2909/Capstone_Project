@@ -31,6 +31,7 @@ import ScientistLayout from './features/scientist/ScientistLayout'
 import ScientistOverviewPage from './features/scientist/pages/ScientistOverviewPage'
 import ScientistApprovedDatasetsPage from './features/scientist/pages/ScientistApprovedDatasetsPage'
 import ScientistEdaPage from './features/scientist/pages/ScientistEdaPage'
+import ScientistFeatureSplitPage from './features/scientist/pages/ScientistFeatureSplitPage'
 import ScientistDatasetSessionsPage from './features/scientist/pages/ScientistDatasetSessionsPage'
 import ScientistDatasetPreviewPage from './features/scientist/pages/ScientistDatasetPreviewPage'
 import ScientistTrainingPage from './features/scientist/pages/ScientistTrainingPage'
@@ -113,6 +114,8 @@ export default function App() {
           <Route path="preview" element={<Navigate to="/scientist/datasets" replace />} />
           <Route path="datasets/:datasetId/files/:fileId" element={<ScientistDatasetSessionsPage />} />
           <Route path="datasets/:datasetId/files/:fileId/eda" element={<ScientistEdaPage />} />
+          <Route path="datasets/:datasetId/files/:fileId/feature-splits/:jobId" element={<ScientistFeatureSplitPage />} />
+          <Route path="datasets/groups/:groupId/eda" element={<ScientistEdaPage />} />
           <Route path="datasets/:datasetId/files/:fileId/sessions/:sessionId/preview" element={<ScientistDatasetPreviewPage />} />
           <Route path="datasets/:datasetId/files/:fileId/train" element={<ScientistTrainingPage />} />
           <Route path="datasets/:datasetId/files/:fileId/train/validation" element={<ScientistTrainingPage trainingMode="validation" />} />

@@ -58,8 +58,10 @@ export function AggregationTimeTable({ aggregationId, groupId, result, sessions,
   </div>
 }
 
-export function FeaturePreviewTable({ result, sessionsById, page, setPage, isLoading, error, reload }) {
+export function FeaturePreviewTable({ result, sessionsById, page, setPage, isLoading, error, reload,
+  formatTimestamp = formatRecordingDateTime, description, emptyMessage, keepVisibleRows = false, resetScrollOnPage = false }) {
   const rows = result?.data || []
+  const showRows = rows.length > 0 && (keepVisibleRows || (!isLoading && !error))
   const totalPages = Math.max(1, result?.total_pages || 1)
   const recordingDates = result?.recording_dates || []
   const pendingScrollPosition = useRef(null)
@@ -75,28 +77,29 @@ export function FeaturePreviewTable({ result, sessionsById, page, setPage, isLoa
     setPage(nextPage)
   }
 
-  return <div className="sci-training-table-block">
+  return <div className="sci-training-table-block" aria-busy={isLoading || undefined}>
     <div className="sci-training-table-heading"><div className="sci-training-table-heading__title"><Table2 size={18} /><div>
       <h3>Bảng lag features và giá trị dự báo</h3>
-      <p>Mỗi trang tối đa 2 ngày ghi hình · Lag 1–5 là các phút trước; +1, +3, +5 là mốc cần dự báo.</p>
+      <p>{description ?? 'Mỗi trang tối đa 2 ngày ghi hình · Lag 1–5 là các phút trước; +1, +3, +5 là mốc cần dự báo.'}</p>
     </div></div><button type="button" className="sci-training-button sci-training-button--secondary" onClick={reload} disabled={isLoading}><RefreshCw size={14} /> Làm mới bảng</button></div>
     {error && <div role="alert" className="sci-training-alert">{error}</div>}
-    {isLoading && <div className="sci-training-table-state">Đang tải lag features…</div>}
-    {!isLoading && !error && result && rows.length === 0 && <div className="sci-training-table-state">Chưa có mẫu lag features để hiển thị.</div>}
-    {!isLoading && !error && rows.length > 0 && <>
-      <div className="sci-training-table-scroll sci-training-features-scroll"><table className="sci-training-table sci-training-table--features"><thead><tr>
+    {isLoading && !showRows && <div className="sci-training-table-state">Đang tải lag features…</div>}
+    {!isLoading && !error && result && rows.length === 0 && <div className="sci-training-table-state">{emptyMessage ?? 'Chưa có mẫu lag features để hiển thị.'}</div>}
+    {showRows && <>
+      <div key={resetScrollOnPage ? page : undefined} className="sci-training-table-scroll sci-training-features-scroll"><table className="sci-training-table sci-training-table--features"><thead><tr>
         <th scope="col">Session</th><th scope="col">Thời gian</th>
         {[1, 2, 3, 4, 5].map((lag) => <th scope="col" key={`lag-${lag}`}>Lag {lag}</th>)}
         {[1, 3, 5].map((horizon) => <th scope="col" key={`target-${horizon}`}>+{horizon} phút</th>)}
       </tr></thead><tbody>{rows.map((row) => <tr key={`${row.session_id}:${row.timestamp}`}>
         <td title={sessionsById[row.session_id]?.original_filename}>{sessionsById[row.session_id]?.original_filename || 'Phiên chưa xác định'}</td>
-        <td>{formatRecordingDateTime(row.timestamp)}</td>
+        <td>{formatTimestamp(row.timestamp)}</td>
         {[1, 2, 3, 4, 5].map((lag) => <td key={`lag-${lag}`}>{formatNumber(row[`lag_${lag}`])}</td>)}
         {[1, 3, 5].map((horizon) => <td key={`target-${horizon}`}><strong>{formatNumber(row[`target_h${horizon}`])}</strong></td>)}
       </tr>)}</tbody></table></div>
       <div className="sci-training-table-footer"><span>
         {recordingDates.length ? `${recordingDates.map(formatRecordingDate).join(' · ')} · ` : ''}
         {formatNumber(rows.length)} mẫu trên trang · Trang {page}/{totalPages}
+        {isLoading && <span role="status"> · Đang chuyển trang…</span>}
       </span><div>
         <button type="button" className="sci-training-button sci-training-button--secondary" disabled={page <= 1 || isLoading} onClick={() => changePage(page - 1)}><ChevronLeft size={15} /> Trước</button>
         <button type="button" className="sci-training-button sci-training-button--secondary" disabled={page >= totalPages || isLoading} onClick={() => changePage(page + 1)}>Sau <ChevronRight size={15} /></button>

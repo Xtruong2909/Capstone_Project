@@ -5,12 +5,22 @@ import UnivariateResults from './UnivariateResults'
 const groups = [
   ['Velocity', 'Velocity', 'Vận tốc'],
   ['Acceleration', 'Acceleration', 'Gia tốc'],
+  ['Distance', 'Travel distance', 'Quãng đường'],
   ['Position', 'Coordinates and position', 'Tọa độ và vị trí'],
   ['Dimension', 'Vehicle dimensions', 'Kích thước phương tiện'],
   ['Rotation', 'Rotation', 'Góc quay'],
   ['Vehicle Category', 'Vehicle category', 'Loại phương tiện'],
   ['Other', 'Other attributes', 'Thuộc tính khác'],
 ]
+
+const pneumaLabels = {
+  avg_speed: ['Average speed', 'Vận tốc trung bình'],
+  speed: ['Instantaneous speed', 'Vận tốc tức thời'],
+  lon_acc: ['Longitudinal acceleration', 'Gia tốc dọc'],
+  lat_acc: ['Lateral acceleration', 'Gia tốc ngang'],
+  traveled_d: ['Total distance traveled', 'Tổng quãng đường di chuyển'],
+  type: ['Vehicle type', 'Loại phương tiện'],
+}
 
 function variableGroup(variable) {
   return groups.some(([key]) => key === variable.group) ? variable.group : 'Other'
@@ -48,6 +58,10 @@ export default function ScientistUnivariatePanel({ datasetId, fileId, source, un
     variable.kind !== 'time' && (scope !== 'compare' || variable.present_in_all !== false))
   const defaultColumn = variables.find((item) => item.kind === 'numeric') || variables.find((item) => item.kind === 'category')
   const column = variables.find((item) => item.name === selectedColumn) || defaultColumn || variables[0]
+  const variableLabel = (variable) => {
+    const label = source.profile === 'pneuma' && pneumaLabels[variable.name.toLowerCase()]
+    return label ? `${variable.name} – ${text(...label)}` : variable.name
+  }
   const configuration = profile && column ? {
     scopes: (scope === 'compare' ? selected.map((id) => [id]) : [JSON.parse(selectionKey)])
       .map((ids) => ({ dataset_id: datasetId, file_id: fileId, profile_id: profile.profile_id, session_ids: ids, column: column.name })),
@@ -73,7 +87,7 @@ export default function ScientistUnivariatePanel({ datasetId, fileId, source, un
       <fieldset className="sci-eda__scope">
         <label className="sci-eda__field">{text('Scope', 'Phạm vi')}
           <select value={scope} onChange={(event) => changeScope(event.target.value)}>
-            <option value="dataset">{text('Entire dataset', 'Toàn bộ dataset')}</option>
+            <option value="dataset">{source.batch_scope ? text('Entire batch', 'Toàn bộ batch') : text('Entire dataset', 'Toàn bộ dataset')}</option>
             <option value="file">{parts ? text('One file part', 'Một phần tệp') : text('One recording', 'Một phiên ghi nhận')}</option>
             <option value="compare">{parts ? text('Compare file parts', 'So sánh các phần tệp') : text('Compare recordings', 'So sánh các phiên ghi nhận')}</option>
           </select>
@@ -99,7 +113,7 @@ export default function ScientistUnivariatePanel({ datasetId, fileId, source, un
               const entries = variables.filter((variable) => variableGroup(variable) === group)
               return entries.length > 0 && <optgroup key={group} label={text(en, vi)}>
                 {entries.map((variable) => <option value={variable.name} key={variable.name}>
-                  {variable.components ? text('Horizontal speed (derived)', 'Độ lớn vận tốc ngang (tính toán)') : variable.name}
+                  {variable.components ? text('Horizontal speed (derived)', 'Độ lớn vận tốc ngang (tính toán)') : variableLabel(variable)}
                   {variable.unit && variable.unit !== 'No unit' ? ` · ${term(variable.unit)}` : ''}
                 </option>)}
               </optgroup>

@@ -95,7 +95,7 @@ def parse_recording_filename(filename: str) -> RecordingMetadata:
         return RecordingMetadata(raw.dataset_name, raw.recording_date, raw.sensor, None, None)
     match = FILENAME_PATTERN.fullmatch(filename)
     if match is None:
-        raise ValueError("Tên CSV không khớp định dạng pNEUMA, TUMDOT-MUC, Songdo hoặc CityArtery")
+        raise ValueError("Tên CSV không khớp định dạng nguồn được hỗ trợ: pNEUMA, TUMDOT-MUC, TUMDOT-ING, Songdo, CityArtery hoặc SWIFTraj-Yingtian")
     try:
         recording_date = date(int(match["day"][:4]), int(match["day"][4:6]),
                               int(match["day"][6:]))

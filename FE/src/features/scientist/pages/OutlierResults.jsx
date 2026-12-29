@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useOutlierDetails } from '../../../hooks/useOutlierEda'
+import EdaMethods from '../components/EdaMethods'
 
 const countOutliers = ({ below, above }) => below + above
 const rate = (item) => item.valid ? 100 * countOutliers(item) / item.valid : null
@@ -131,6 +132,21 @@ export default function OutlierResults({ datasetId, fileId, job, text, number })
       <small>{text('Rates divide by valid observations; quartiles are exact with linear interpolation.',
         'Mẫu số của tỷ lệ là số quan sát hợp lệ; phân vị tính chính xác bằng nội suy tuyến tính.')}
         {' '}{result.stats_from_step_two && text('Statistics reused from step 2.', 'Đã tái sử dụng thống kê từ bước 2.')}</small>
+      <EdaMethods step={5} text={text} items={[
+        [text('Detection bounds', 'Hai ngưỡng phát hiện'), iqr ? 'IQR = Q3 − Q1\nL = Q1 − k × IQR; U = Q3 + k × IQR'
+          : 'z = (x − μ) / σ\nL = μ − k × σ; U = μ + k × σ',
+          iqr ? text('Q1 and Q3 are the 25th and 75th percentiles; k adjusts the bounds L and U.',
+            'Q1 và Q3 là phân vị 25% và 75%; k điều chỉnh ngưỡng dưới L và ngưỡng trên U.')
+            : text('x is the observation; μ is the mean, σ is population standard deviation, and k is the cutoff for |z|.',
+              'x là giá trị đang xét; μ là trung bình, σ là độ lệch chuẩn tổng thể, k là ngưỡng của |z|.'),
+          result.lower == null ? null : iqr
+            ? `L = ${number(stats.q1)} − ${number(result.threshold)} × ${number(stats.iqr)} ≈ ${number(result.lower)}\nU = ${number(stats.q3)} + ${number(result.threshold)} × ${number(stats.iqr)} ≈ ${number(result.upper)} ${unit}`
+            : `L = ${number(stats.mean)} − ${number(result.threshold)} × ${number(stats.std)} ≈ ${number(result.lower)}\nU = ${number(stats.mean)} + ${number(result.threshold)} × ${number(stats.std)} ≈ ${number(result.upper)} ${unit}`],
+        [text('Outlier rate', 'Tỷ lệ ngoại lệ'), 'p = [(nₗ + nᵤ) / n] × 100%',
+          text('nₗ counts values below L; nᵤ counts values above U; n counts only valid values.',
+            'nₗ là số điểm dưới L, nᵤ là số điểm trên U, n là số giá trị hợp lệ.'),
+          result.valid ? `p = [(${number(result.below)} + ${number(result.above)}) / ${number(result.valid)}] × 100% ≈ ${percent(rate(result))}` : null],
+      ]} />
     </section>
     {result.valid > 0 && <section className="sci-eda__section">
       <h3>3. {text('Outlier charts', 'Biểu đồ ngoại lệ')}</h3>

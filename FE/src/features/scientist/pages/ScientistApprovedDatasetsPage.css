@@ -1,0 +1,80 @@
+.sci-catalog-header .admin-card__header {
+  gap: 1rem;
+  flex-wrap: wrap;
+  background: linear-gradient(110deg, #edf5ff, #f8fbff 65%, #fff);
+}
+
+.sci-catalog-header .admin-card__title {
+  font-size: clamp(1.3rem, 2vw, 1.7rem);
+  letter-spacing: -.025em;
+}
+
+.sci-catalog-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.sci-catalog-source {
+  --source-ink: #1d4ed8;
+  --source-tint: #eaf2ff;
+  min-width: 0;
+  border: 1px solid #dce6f1;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 3px 12px #10284809;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+
+.sci-catalog-source:nth-child(4n + 2) { --source-ink: #0e7490; --source-tint: #e5f7fa; }
+.sci-catalog-source:nth-child(4n + 3) { --source-ink: #047857; --source-tint: #e7f7f0; }
+.sci-catalog-source:nth-child(4n + 4) { --source-ink: #6d28d9; --source-tint: #f1ebff; }
+
+.sci-catalog-source:hover,
+.sci-catalog-source[data-expanded='true'] {
+  border-color: #b3c8e3;
+  box-shadow: 0 6px 18px #10284812;
+}
+
+.sci-catalog-source .sci-collection-toggle {
+  justify-content: flex-start;
+  min-height: 100px;
+  padding: 1.15rem;
+  border: 0;
+  border-radius: 15px;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+
+.sci-catalog-source .sci-collection-toggle:focus-visible {
+  outline: 2px solid var(--source-ink);
+  outline-offset: 2px;
+}
+
+.sci-catalog-source__icon,
+.sci-catalog-source__arrow {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--source-ink);
+  background: var(--source-tint);
+}
+
+.sci-catalog-source__icon { width: 50px; height: 50px; border-radius: 13px; }
+.sci-catalog-source__arrow { width: 32px; height: 32px; border-radius: 50%; margin-left: auto; }
+.sci-catalog-source__label { min-width: 0; overflow-wrap: anywhere; font-size: 1.05rem; }
+.sci-catalog-source__label small { display: block; margin-top: .25rem; color: #526781; font-size: .8rem; font-weight: 500; }
+
+.sci-catalog-source .sci-hierarchy-list {
+  border-top: 1px solid #edf2f7;
+  padding: .85rem;
+  background: #f8fafc;
+  border-radius: 0 0 15px 15px;
+}
+
+@media (max-width: 700px) {
+  .sci-catalog-source .sci-collection-toggle { min-height: 82px; padding: .85rem; }
+  .sci-catalog-source__icon { width: 42px; height: 42px; }
+}

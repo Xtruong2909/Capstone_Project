@@ -33,8 +33,8 @@ export function useRelationshipJob(datasetId, fileId, config) {
           await pause(controller.signal)
           job = await relationshipEdaService.status(datasetId, fileId, job.id, controller.signal)
         }
-      } catch {
-        if (!controller.signal.aborted) setState({ config, error: true })
+      } catch (error) {
+        if (!controller.signal.aborted) setState({ config, error: true, statusCode: error.response?.status })
       }
     }
     run()

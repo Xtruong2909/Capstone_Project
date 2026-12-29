@@ -232,7 +232,8 @@ def list_uploaded_datasets(
     query = db.query(Dataset).options(selectinload(Dataset.group)).filter(
         Dataset.drone_id.is_not(None),
         or_(Dataset.recording_date.is_not(None), Dataset.drone_id == "muc",
-            Dataset.drone_id.startswith("songdo-"), Dataset.drone_id.startswith("cityartery-")),
+            Dataset.drone_id.startswith("songdo-"), Dataset.drone_id.startswith("cityartery-"),
+            Dataset.drone_id.startswith("continuous-timelines-")),
         Dataset.group_id.is_not(None),
         Dataset.dataset_files.any(),
     )

@@ -15,7 +15,7 @@ from pathlib import Path
 
 from app.services.dataset_preview_service import _csv_dialect, _detect_csv_header
 from app.services.dataset_review_service import _bounded_lines, _column_names
-from app.services.raw_recording_service import parse_raw_recording
+from app.services.raw_recording_service import parse_raw_recording, yingtian_frame_interval
 from app.services.storage_service import open_dataset_csv
 
 INTEGER = re.compile(r"[+-]?\d+")
@@ -89,6 +89,8 @@ SONGDO = {
 }
 SONGDO_CLOCK = re.compile(r"([01]\d|2[0-3]):([0-5]\d):([0-5]\d(?:\.\d{1,6})?)")
 KST = timezone(timedelta(hours=9))
+CONTINUOUS_TIMELINES_AXES = ("x_glob_UTM32N", "y_glob_UTM32N")
+CONTINUOUS_TIMELINES_FRAME_SECONDS = 1001 / 30000
 
 
 def songdo_clock_seconds(value: str) -> float | None:
@@ -118,7 +120,41 @@ PROFILES = {
                       ("translation_x", "translation_y", "translation_z"), "interpolated"),
     "songdo": Profile(SONGDO, "local_time", "vehicle_id", "vehicle_class", ("longitude", "latitude"),
                       crs="WGS 84 (EPSG:4326)"),
+    "continuous_timelines": Profile({
+        "timestep": FieldSpec("float", "Relative time", "Time", "s"),
+        "track_id": FieldSpec("string", "Track ID", "Identifier"),
+        "category": FieldSpec("string", "Vehicle class", "Vehicle Category"),
+        "abs_velocity": FieldSpec("float", "Speed", "Velocity", "m/s"),
+        "vel_x_glob": FieldSpec("float", "Global X velocity", "Velocity", "m/s"),
+        "vel_y_glob": FieldSpec("float", "Global Y velocity", "Velocity", "m/s"),
+        **{axis.lower(): FieldSpec("float", axis, "Position", "m") for axis in CONTINUOUS_TIMELINES_AXES},
+    }, "timestep", "track_id", "category", tuple(axis.lower() for axis in CONTINUOUS_TIMELINES_AXES),
+        crs="WGS 84 / UTM zone 32N (EPSG:32632)", typical_step_seconds=CONTINUOUS_TIMELINES_FRAME_SECONDS),
 }
+
+
+YINGTIAN_UNDERSTANDING = Profile({
+    "vehicle_id": FieldSpec("integer", "Track ID", "Identifier", "No unit"),
+    "vehicle_class": FieldSpec("string", "Vehicle class", "Vehicle Category", "No unit"),
+    "vehicle_width": FieldSpec("float", "Vehicle width", "Dimension", "m"),
+    "vehicle_length": FieldSpec("float", "Vehicle length", "Dimension", "m"),
+    "frame_index": FieldSpec("integer", "Frame index", "Time", "frame"),
+    "frenet_s": FieldSpec("float", "Frenet position s", "Position", "m"),
+    "frenet_d": FieldSpec("float", "Frenet position d", "Position", "m"),
+    "frenet_s_speed": FieldSpec("float", "Frenet velocity s", "Velocity", "m/s"),
+    "frenet_d_speed": FieldSpec("float", "Frenet velocity d", "Velocity", "m/s"),
+    "frenet_s_accel": FieldSpec("float", "Frenet acceleration s", "Acceleration", "m/s²"),
+    "frenet_d_accel": FieldSpec("float", "Frenet acceleration d", "Acceleration", "m/s²"),
+    "lane_id": FieldSpec("integer", "Lane ID", "Identifier", "No unit"),
+    "pixel_x": FieldSpec("float", "Image X", "Position", "px"),
+    "pixel_y": FieldSpec("float", "Image Y", "Position", "px"),
+    "ground_x": FieldSpec("float", "Ground X", "Position", "m"),
+    "ground_y": FieldSpec("float", "Ground Y", "Position", "m"),
+    "pixel_corners": FieldSpec("string", "Vehicle corners in image", "Position", "px"),
+    "ground_corners": FieldSpec("string", "Vehicle corners on ground", "Position", "m"),
+    "is_imputed": FieldSpec("boolean", "Imputed observation", "Data Quality", "No unit"),
+}, "frame_index", "vehicle_id", "vehicle_class", ("ground_x", "ground_y"), "is_imputed",
+    crs="Local ground coordinates (m)")
 
 
 def select_profile(source: str, drone_id: str | None) -> str:
@@ -129,6 +165,10 @@ def select_profile(source: str, drone_id: str | None) -> str:
         return "songdo"
     if source.strip().lower() in {"pneuma", "pneuam", "pneuma uav swarm"}:
         return "pneuma"
+    if source.strip().lower() in {"tumdot-ing", "continuous timelines"}:
+        return "continuous_timelines"
+    if source.strip().lower() == "swiftraj-yingtian":
+        return "swiftraj_yingtian"
     return "generic"
 
 
@@ -175,7 +215,7 @@ def _valid(value: str, spec: FieldSpec, name: str) -> bool:
     if spec.codes is not None:
         return binary_code(value) in spec.codes
     if spec.type == "integer":
-        return INTEGER.fullmatch(value) is not None
+        return INTEGER.fullmatch(value) is not None and (name != "frame_index" or not value.startswith("-"))
     if spec.type == "boolean":
         return value.lower() in {"0", "1", "true", "false"}
     if spec.type != "float":
@@ -257,10 +297,12 @@ def analyze_session(
     scheduled_start: datetime | None, progress: Callable[[int], None] = lambda _: None,
     mapped_columns: dict[str, str] | None = None, filename: str | None = None,
 ) -> dict:
-    profile = PROFILES.get(profile_key, Profile({}))
+    yingtian = profile_key == "swiftraj_yingtian"
+    profile = YINGTIAN_UNDERSTANDING if yingtian else PROFILES.get(profile_key, Profile({}))
+    frame_seconds = yingtian_frame_interval(filename or Path(path).name) if yingtian else 1
     with _records(path, root, profile_key) as (names, records, wide):
         # For an unprofiled upload, a saved mapping may establish semantics, not units.
-        aliases = {name: (name if profile_key == "songdo" else (mapped_columns or {}).get(name, name)).lower()
+        aliases = {name: (name if profile_key == "songdo" or yingtian else (mapped_columns or {}).get(name, name)).lower()
                    for name in names}
         fields = dict(profile.fields)
         if profile_key == "generic" and mapped_columns:
@@ -343,7 +385,7 @@ def analyze_session(
                     timestamp = good.get(semantic.get(profile.time))
                     stamp = None
                     if timestamp is not None:
-                        stamp = songdo_clock_seconds(timestamp) if profile_key == "songdo" else float(timestamp)
+                        stamp = songdo_clock_seconds(timestamp) if profile_key == "songdo" else float(timestamp) * frame_seconds
                     if stamp is not None:
                         timestamps.add(stamp)
                     if track is not None:
@@ -375,7 +417,7 @@ def analyze_session(
                     if observations % CHUNK == 0:
                         flush()
             flush()
-            start = scheduled_start if profile_key == "pneuma" else None
+            start = scheduled_start if profile_key == "pneuma" or yingtian else None
             if profile_key == "songdo":
                 metadata = parse_raw_recording(filename or Path(path).name)
                 if metadata and metadata.recording_date:

@@ -8,6 +8,7 @@ from fastapi import HTTPException
 
 from app.schemas.univariate import UnivariateJob, UnivariateRequest
 from app.services import univariate_service as service
+from app.services.eda_profile_service import PNEUMA
 from app.services.univariate_statistics import histogram, numeric_stats, summarize_time
 
 
@@ -117,6 +118,44 @@ def test_class_codes_and_ids_are_not_quantitative() -> None:
     assert [c["kind"] for c in service.columns_for(columns, "generic")] == [
         "category", "identifier", "time", "quality",
     ]
+
+
+def test_pneuma_step_two_switches_between_vehicle_and_observation_statistics(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(service.eda, "DATASET_UPLOAD_DIR", tmp_path)
+    monkeypatch.setattr(service.eda, "_source_revision", lambda _: "rev")
+    columns = [{"name": name, "group": spec.group, "type": spec.type} for name, spec in PNEUMA.items()]
+    options = service.univariate_columns(columns, "pneuma")
+    assert [column["name"] for column in options] == ["avg_speed", "speed", "lon_acc", "lat_acc", "traveled_d", "type"]
+    assert len(service.columns_for(columns, "pneuma")) == 10  # Other EDA steps still see the native schema.
+
+    files = [
+        "1;Car;60;30;37;23;20;-2;-1;0;37;23;40;2;1;0.04\n"
+        "2;;10;;37;23;;NaN;;0\n",
+        "1;Bus;120;60;37;23;60;-3;0;0\n"
+        "1;Bus;120;60;37;23;60;-4;0;0.04\n",
+    ]
+    entries = []
+    for index, records in enumerate(files):
+        name = f"session-{index}.csv"
+        (tmp_path / name).write_text(";".join(PNEUMA) + "\n" + records, encoding="utf-8")
+        entries.append({"filename": name, "path": name, "id": str(index), "revision": "rev"})
+    item = {"entries": entries, "profile": "pneuma", "aliases": {}, "dataset": "Batch"}
+    expected = {"avg_speed": (2, 45), "speed": (4, 45), "lon_acc": (4, -1.75),
+                "lat_acc": (4, 0), "traveled_d": (3, 190 / 3)}
+    for column in options:
+        name = column["name"]
+        job = UnivariateJob(id="test", status="RUNNING", total_files=2)
+        result = service._calculate(tmp_path / "job.json", job, configuration(name), [{**item, "column": column}])
+        row = result["series"][0]
+        if name == "type":
+            assert (row["count"], row["category_count"]) == (3, 2)
+            assert [(g["value"], g["count"], g["percent"]) for g in row["groups"]] == [
+                ("Bus", 1, 50), ("Car", 1, 50),
+            ]
+            assert "mean" not in row and result["histogram"] is None
+        else:
+            assert (row["count"], row["mean"]) == pytest.approx(expected[name])
+            assert sum(result["histogram"]["counts"][0]) == row["count"]
 
 
 @pytest.mark.parametrize("mode", ["mean", "vehicles", "flow", "density"])

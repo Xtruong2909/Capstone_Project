@@ -65,7 +65,7 @@ export default function EngineerUploadPage() {
             </strong>
             <span style={{ fontSize: "12px", color: "#64748b" }}>
               {t(
-                "Supports pNEUMA, TUMDOT-MUC, Songdo, and CityArtery CSV files. Only pNEUMA requires normalization.",
+                "Supports CSV files from pNEUMA, TUMDOT-MUC, TUMDOT-ING, Songdo, CityArtery, and SWIFTraj-Yingtian.",
               )}
             </span>
             <input

@@ -10,6 +10,7 @@ from pathlib import Path
 from app.services.eda_profile_service import (
     CHUNK,
     PROFILES,
+    YINGTIAN_UNDERSTANDING,
     FieldSpec,
     _finite,
     _records,
@@ -17,6 +18,7 @@ from app.services.eda_profile_service import (
     binary_code,
     unknown_interpolation,
 )
+from app.services.raw_recording_service import yingtian_frame_interval
 
 EXAMPLE_LIMIT = 5
 MISSING = {"", "null", "nan"}
@@ -66,9 +68,16 @@ def _time_quality(
 
 def inspect_file(
     path: str, root: Path, scratch: Path, profile_key: str, columns: list[dict], aliases: dict,
-    multiplier: float, progress: Callable[[int], None],
+    multiplier: float, progress: Callable[[int], None], *, filename: str | None = None,
 ) -> dict:
-    profile = PROFILES.get(profile_key)
+    yingtian = profile_key == "swiftraj_yingtian"
+    profile = YINGTIAN_UNDERSTANDING if yingtian else PROFILES.get(profile_key)
+    declared_step = profile.typical_step_seconds if profile else None
+    if yingtian:
+        try:
+            declared_step = yingtian_frame_interval(filename or Path(path).name)
+        except ValueError:
+            declared_step = None  # Without a known cadence, frame indices cannot be converted to seconds.
     missing_tokens = MISSING | (profile.missing_tokens if profile else frozenset())
     metadata = {column["name"]: column for column in columns}
     issues: Counter = Counter()
@@ -90,15 +99,15 @@ def inspect_file(
         counts = {name: Counter() for name in names}
         track_name = time_name = timestamp_column = flag_name = None
         for name in names:
-            canonical = aliases.get(name, name.lower())
+            canonical = name.lower() if yingtian else aliases.get(name, name.lower())
             default = metadata.get(name, {})
             spec = profile.fields.get(canonical) if profile else None
             if not spec:
                 spec = FieldSpec(default.get("type", "unknown"), "", default.get("group", "Other"))
             checks.append((name, canonical, spec))
-            if (profile and canonical == profile.track) or spec.group == "Identifier":
+            if (profile and canonical == profile.track) or (not yingtian and spec.group == "Identifier"):
                 track_name = name
-            if profile and canonical == profile.time and spec.unit == "s":
+            if profile and canonical == profile.time and (spec.unit == "s" or (yingtian and declared_step)):
                 time_name = name
             if spec.group == "Time":
                 timestamp_column = name
@@ -138,7 +147,7 @@ def inspect_file(
                         counts[name]["unknown"] += 1
                         continue
                     range_verified = canonical in {"lat", "lon"} and spec.unit == "°"
-                    check_name = canonical if range_verified else ""
+                    check_name = canonical if range_verified or (yingtian and canonical == profile.time) else ""
                     invalid = not _valid(value, spec, check_name)
                     numeric = spec.type in {"integer", "float"}
                     if numeric and value.lower().lstrip("+-") in {"inf", "infinity"}:
@@ -168,7 +177,9 @@ def inspect_file(
                 track = selected.get(track_name)
                 timestamp = selected.get(time_name)
                 if timestamp is not None:
-                    samples.append((seen, track, float(timestamp)))
+                    stamp = _finite(timestamp)
+                    if stamp is not None:
+                        samples.append((seen, track, stamp * declared_step if yingtian else stamp))
                 flag = selected.get(flag_name)
                 if flag is not None:
                     valid_flags += 1
@@ -207,7 +218,11 @@ def inspect_file(
                         WHERE track IS NOT NULL GROUP BY track,stamp HAVING count(*)>1
                         ORDER BY min(row) LIMIT ?""", (EXAMPLE_LIMIT,))
                 ]
-        gap = _time_quality(db, multiplier, bool(track_name), profile.typical_step_seconds) if time_name else None
+        track_known = bool(track_name)
+        if yingtian and time_name and track_known:
+            track_known = db.execute("""SELECT 1 FROM samples WHERE track IS NOT NULL
+                GROUP BY track HAVING min(stamp) < max(stamp) LIMIT 1""").fetchone() is not None
+        gap = _time_quality(db, multiplier, track_known, declared_step) if time_name else None
         interpolated, tracks = db.execute("SELECT count(*),count(DISTINCT track) FROM flags").fetchone()
         values = [] if flag_index is None else [
             {"value": value, "count": count}

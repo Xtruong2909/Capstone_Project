@@ -46,7 +46,9 @@ export default function ScientistOutlierPanel({ datasetId, fileId, source, under
       <fieldset className="sci-eda__scope" disabled={analysis.busy}>
         <label className="sci-eda__field">{text('Threshold scope', 'Phạm vi tính ngưỡng')}
           <select value={session} onChange={(event) => { reset(); setSession(event.target.value) }}>
-            <option value="">{text('Entire dataset (common thresholds)', 'Toàn bộ dataset (ngưỡng chung)')}</option>
+            <option value="">{source.batch_scope
+              ? text('Entire batch (common thresholds)', 'Toàn bộ batch (ngưỡng chung)')
+              : text('Entire dataset (common thresholds)', 'Toàn bộ dataset (ngưỡng chung)')}</option>
             {sessions.map((item) => <option key={item.session_id} value={item.session_id}>{item.filename}</option>)}
           </select>
         </label>

@@ -18,11 +18,14 @@ from sqlalchemy.orm import Session
 from app.models.user import User
 from app.schemas.eda import EdaJob, EdaRelationshipRequest
 from app.services import eda_service as eda
+from app.services import pneuma_relationship_auto
 from app.services import univariate_service as uv
 from app.services.eda_profile_service import NULLS, PROFILES, _records, _type, select_profile
 from app.services.eda_relationship_statistics import analyze_pair, ingest
 
 VERSION = "eda-relationships-v2"
+PNEUMA_VERSION = "pneuma-observation-level-v2"
+AUTO_VERSION = "pneuma-auto-v1"
 logger = logging.getLogger(__name__)
 executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="eda-relationships")
 lock = Lock()
@@ -55,6 +58,9 @@ def _columns(entry: dict, profile: str, aliases: dict) -> list[dict]:
     # CSV has no declared types. Only probe a bounded sample from one recording
     # for columns without a known schema; never launch a Data Understanding job.
     with _records(entry["path"], eda.DATASET_UPLOAD_DIR, profile) as (names, records, _):
+        if profile == "pneuma":
+            return [column for column in uv.univariate_columns([{"name": name.strip().lower()} for name in names], profile)
+                    if column["kind"] == "numeric"]
         fields = [metadata.fields.get(aliases.get(name, name.lower())) if metadata else None for name in names]
         sample = list(islice(records, 128)) if any(field is None for field in fields) else []
     columns = []
@@ -72,6 +78,37 @@ def _columns(entry: dict, profile: str, aliases: dict) -> list[dict]:
             if _eligible(column) and _eligible({**column, "name": aliases.get(column["name"], column["name"])})]
 
 
+def _validate_pneuma_selection(names: list[str]) -> None:
+    levels = {uv.PNEUMA_VARIABLES.get(name.lower(), (None, None))[1] if name.lower() != "type" else None
+              for name in names}
+    if None in levels or len(levels) != 1 or len({name.lower() for name in names}) != len(names):
+        raise HTTPException(422, "Select distinct pNEUMA variables from the same observation level")
+
+
+def _scope_columns(entries: list[dict], profile: str, aliases: dict) -> list[dict]:
+    if not entries:
+        return []
+    if profile != "pneuma":
+        return _columns(entries[0], profile, aliases)
+    # A batch may start with a file with a partial header. Inspect subsequent
+    # headers only until the native pNEUMA relationship schema is covered.
+    found = {}
+    expected = [name for name in uv.PNEUMA_VARIABLES if name != "type"]
+    for entry in entries:
+        for column in _columns(entry, profile, aliases):
+            found.setdefault(column["name"], column)
+        if all(name in found for name in expected):
+            break
+    return [found[name] for name in expected if name in found]
+
+
+def _version(identity: str, revisions: list[str], profile: str) -> str:
+    recipe = [identity, revisions]
+    if profile == "pneuma":
+        recipe.append(PNEUMA_VERSION)
+    return eda._digest(recipe)
+
+
 def _reverse_result(result: dict) -> dict:
     return {**result, "trend": result["reverse_trend"], "reverse_trend": result["trend"],
             "x_domain": result["y_domain"], "y_domain": result["x_domain"]}
@@ -81,23 +118,33 @@ def variables(db: Session, user: User, dataset_id: UUID, file_id: UUID,
               session_ids: list[UUID] | None) -> list[dict]:
     dataset, entries, _, aliases = eda._inputs(db, user, dataset_id, file_id)
     chosen = _scope(entries, session_ids)
-    return _columns(chosen[0], select_profile(dataset.source, dataset.drone_id), aliases) if chosen else []
+    return _scope_columns(chosen, select_profile(dataset.source, dataset.drone_id), aliases)
 
 
 def start(db: Session, user: User, dataset_id: UUID, file_id: UUID, request: EdaRelationshipRequest) -> EdaJob:
-    if (request.mode == "matrix" and len(set(request.columns)) != len(request.columns)
-            or request.mode == "pair" and len(request.columns) != 2):
+    automatic = request.mode == "auto"
+    if (request.mode == "matrix" and (len(request.columns) < 2 or len(set(request.columns)) != len(request.columns))
+            or request.mode == "pair" and len(request.columns) != 2
+            or automatic and request.columns):
         raise HTTPException(422, "Invalid quantitative variable selection")
     dataset, all_entries, identity, aliases = eda._inputs(db, user, dataset_id, file_id)
     entries = _scope(all_entries, request.session_ids)
     if not entries or len(entries) > 500:
         raise HTTPException(422, "Select between 1 and 500 recording sessions")
     profile = select_profile(dataset.source, dataset.drone_id)
+    if automatic and profile != "pneuma":
+        raise HTTPException(422, "Automatic relationships are only available for pNEUMA")
+    if profile == "pneuma":
+        if not automatic:
+            _validate_pneuma_selection(request.columns)
+        aliases = {}  # Use the native field names and units for pNEUMA.
     revisions = [eda._source_revision(entry["path"]) for entry in entries]
     entries = [{**entry, "revision": rev} for entry, rev in zip(entries, revisions, strict=True)]
-    version = eda._digest([identity, revisions])
+    version = _version(identity, revisions, profile)
     prepared = {"entries": entries, "profile": profile, "aliases": aliases}
     job_prefix = [VERSION, file_id, version, request.mode]
+    if automatic:
+        job_prefix.append(AUTO_VERSION)
     entry_ids = [entry["id"] for entry in entries]
     job_id = eda._digest([*job_prefix, request.columns, entry_ids])
     folder = _folder(user)
@@ -121,7 +168,7 @@ def start(db: Session, user: User, dataset_id: UUID, file_id: UUID, request: Eda
                 return saved
         if request.cached_only:
             raise HTTPException(404, "No saved relationship analysis")
-    choices = {column["name"]: column for column in _columns(entries[0], profile, aliases)}
+    choices = {} if automatic else {column["name"]: column for column in _scope_columns(entries, profile, aliases)}
     if any(name not in choices for name in request.columns):
         raise HTTPException(422, "Select quantitative observation columns")
     columns = [choices[name] for name in request.columns]
@@ -141,7 +188,7 @@ def start(db: Session, user: User, dataset_id: UUID, file_id: UUID, request: Eda
 
 
 def status(db: Session, user: User, dataset_id: UUID, file_id: UUID, job_id: str) -> EdaJob:
-    _, entries, identity, _ = eda._inputs(db, user, dataset_id, file_id)
+    dataset, entries, identity, _ = eda._inputs(db, user, dataset_id, file_id)
     folder = _folder(user)
     with lock:
         job = eda._load(job_id, folder=folder)
@@ -154,16 +201,26 @@ def status(db: Session, user: User, dataset_id: UUID, file_id: UUID, job_id: str
         raise HTTPException(409, "Source data changed; start a new analysis")
     if job.status == "COMPLETED":
         selected = set(map(str, job.session_ids))
-        revisions = [eda._source_revision(entry["path"]) for entry in entries if entry["id"] in selected]
-        if job.version != eda._digest([identity, revisions]):
+        scoped = [entry for entry in entries if entry["id"] in selected]
+        revisions = [eda._source_revision(entry["path"]) for entry in scoped]
+        if job.version != _version(identity, revisions, select_profile(dataset.source, dataset.drone_id)):
             raise HTTPException(409, "Source data changed; start a new analysis")
+        if (job.result or {}).get("mode") == "auto" and job.id != eda._digest([
+            VERSION, file_id, job.version, "auto", AUTO_VERSION, [], [entry["id"] for entry in scoped],
+        ]):
+            raise HTTPException(409, "Automatic analysis configuration changed; start a new analysis")
     return job
 
 
 def _run(job: EdaJob, folder: Path, prepared: dict, columns: list[dict], mode: str) -> None:
     try:
         job.status = "RUNNING"
-        eda._save(job, folder=folder)
+        with lock:
+            eda._save(job, folder=folder)
+        if mode == "auto":
+            job.result = _automatic(job, folder, prepared["entries"])
+            job.status = "COMPLETED"
+            return
         scope_key = eda._digest([job.version, job.session_ids])
         with (
             closing(sqlite3.connect(folder / "pair_cache.sqlite")) as cache,
@@ -203,14 +260,50 @@ def _run(job: EdaJob, folder: Path, prepared: dict, columns: list[dict], mode: s
             cache.commit()
         job.result = {"columns": columns, "pairs": pairs}
         job.status = "COMPLETED"
-        eda._save(job, folder=folder)
     except Exception:
         logger.exception("Relationship analysis failed")
         job.status, job.result, job.error = "FAILED", None, "Could not analyze the selected data"
-        eda._save(job, folder=folder)
     finally:
         with lock:
-            active.discard(folder / job.id)
+            try:
+                eda._save(job, folder=folder)
+            finally:
+                active.discard(folder / job.id)
+
+
+def _automatic(job: EdaJob, folder: Path, entries: list[dict]) -> dict:
+    stages = dict.fromkeys(pneuma_relationship_auto.GROUPS, "waiting")
+    job.result = {"mode": "auto", "stages": stages}
+    processed = 0
+
+    def save() -> None:
+        with lock:
+            eda._save(job, folder=folder)
+
+    def report(count: int) -> None:
+        if processed + count - job.processed_rows >= 65_536:
+            job.processed_rows = processed + count
+            save()
+
+    def finish_file(entry: dict, count: int) -> None:
+        nonlocal processed
+        if eda._source_revision(entry["path"]) != entry["revision"]:
+            raise RuntimeError("Source changed during automatic relationship analysis")
+        processed += count
+        job.processed_rows = processed
+        job.completed_sessions += 1
+        save()
+
+    def stage(group: str, state: str) -> None:
+        stages[group] = state
+        save()
+
+    with (
+        tempfile.TemporaryDirectory(prefix="pneuma-auto-", dir=folder) as directory,
+        closing(sqlite3.connect(Path(directory) / "points.sqlite")) as db,
+    ):
+        result = pneuma_relationship_auto.calculate(db, entries, eda.DATASET_UPLOAD_DIR, report, finish_file, stage)
+    return {**result, "stages": stages}
 
 
 def _read_recordings(db: sqlite3.Connection, job: EdaJob, folder: Path,
@@ -221,7 +314,8 @@ def _read_recordings(db: sqlite3.Connection, job: EdaJob, folder: Path,
         def report(count: int, offset: int = previous) -> None:
             if offset + count - job.processed_rows >= 32_768:
                 job.processed_rows = offset + count
-                eda._save(job, folder=folder)
+                with lock:
+                    eda._save(job, folder=folder)
 
         count = ingest(db, entry, eda.DATASET_UPLOAD_DIR, prepared["profile"], prepared["aliases"], columns, report)
         job.processed_rows = previous + count
@@ -229,4 +323,5 @@ def _read_recordings(db: sqlite3.Connection, job: EdaJob, folder: Path,
         if entry["revision"] != eda._source_revision(entry["path"]):
             raise RuntimeError("Source changed during analysis")
         job.completed_sessions += 1
-        eda._save(job, folder=folder)
+        with lock:
+            eda._save(job, folder=folder)

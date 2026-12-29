@@ -7,6 +7,7 @@ from pathlib import Path
 
 from app.services.eda_profile_service import (
     CHUNK,
+    INTEGER,
     NULLS,
     PROFILES,
     _finite,
@@ -15,6 +16,7 @@ from app.services.eda_profile_service import (
     binary_code,
     unknown_interpolation,
 )
+from app.services.raw_recording_service import yingtian_frame_interval
 
 CHART_POINTS = 600
 BIN_COUNT = 24
@@ -30,17 +32,28 @@ def _observation(values: list[str], index: int | None) -> str | None:
 def ingest(
     db: sqlite3.Connection, entry: dict, root: Path, profile: str, aliases: dict,
     column: dict, interval: int, progress: Callable[[int], None], *, track_column: str | None = None,
-    raw_only: bool = False, keep_details: bool = False,
+    raw_only: bool = False, keep_details: bool = False, per_vehicle: bool = False,
 ) -> dict[str, int]:
     db.executescript("""
         CREATE TABLE records(value, bucket INTEGER, track TEXT, stamp REAL, x REAL, y REAL);
     """)
     spec = PROFILES.get(profile)
+    yingtian_details = keep_details and profile == "swiftraj_yingtian"
+    frame_step = None
+    if yingtian_details:
+        try:
+            frame_step = yingtian_frame_interval(entry["filename"])
+        except ValueError:
+            pass  # Frame indices are not seconds; leave time unknown without a recognized cadence.
     with _records(entry["path"], root, profile) as (names, records, wide):
         index = {name: position for position, name in enumerate(names)}
         canonical = {aliases.get(name, name.lower()): position for name, position in index.items()}
         track_index = canonical.get(spec.track) if spec else index.get(track_column)
         time_index = canonical.get(spec.time) if spec and (not raw_only or keep_details) else None
+        if yingtian_details:
+            native = {name.lower(): position for name, position in index.items()}
+            track_index = native.get("vehicle_id")
+            time_index = native.get("frame_index") if frame_step is not None else None
         axes = tuple(canonical.get(axis) for axis in spec.axes[:2]) if spec and spec.axes and not raw_only else (None, None)
         indexes = [index.get(name) for name in column.get("components", [column["name"]])]
         field = spec.fields.get(aliases.get(column["name"], column["name"].lower())) if spec else None
@@ -49,7 +62,9 @@ def ingest(
         for record in records:
             if not any(value.strip() for value in record):
                 continue
-            if wide:
+            if wide and per_vehicle:
+                observations = (record[:4],)
+            elif wide:
                 while len(record) > 10 and (len(record) - 4) % 6 and not record[-1].strip():
                     record.pop()
                 observations = (record[:4] + record[i:i + 6] for i in range(4, len(record), 6))
@@ -59,6 +74,8 @@ def ingest(
                 read += 1
                 timestamp = _observation(observation, time_index)
                 seconds = _finite(timestamp) if timestamp is not None else None
+                if yingtian_details and seconds is not None:
+                    seconds = seconds * frame_step if seconds >= 0 and INTEGER.fullmatch(timestamp) else None
                 bucket = math.floor(seconds / interval) if not raw_only and seconds is not None and abs(seconds) < 1e15 else None
                 track = _observation(observation, track_index)
                 if column.get("components"):
@@ -84,7 +101,8 @@ def ingest(
                     elif value is None or not math.isfinite(value):
                         invalid += 1
                         value = None
-                if value is not None or (bucket is not None and track is not None):
+                if (value is not None or (bucket is not None and track is not None)
+                        or (per_vehicle and column["kind"] == "category" and track is not None)):
                     x, y = (_finite(_observation(observation, axis) or "") for axis in axes)
                     if spec and spec.crs == "WGS 84 (EPSG:4326)" and (
                         x is None or y is None or abs(x) > 180 or abs(y) > 90

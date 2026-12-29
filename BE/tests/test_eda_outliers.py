@@ -1,3 +1,4 @@
+import sqlite3
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
@@ -7,6 +8,23 @@ import pytest
 from app.schemas.eda import EdaJob
 from app.services import eda_outlier_service as service
 from app.services.eda_outlier_statistics import bounds
+from app.services.univariate_statistics import ingest
+
+
+@pytest.mark.parametrize(("flight", "step"), [("A", .1), ("B", 1 / 6)])
+def test_swiftraj_outlier_timestamps_use_each_files_frame_interval(tmp_path: Path, flight: str, step: float) -> None:
+    (tmp_path / "recording.csv").write_text(
+        "vehicle_id,frame_index,frenet_s_speed\n8781,0,-70\n8781,12,-71\n8781,,-72\n8781,-1,-73\n",
+        encoding="utf-8",
+    )
+    entry = {"path": "recording.csv", "filename": f"Yingtian_20220707_Y1Y2_F1_{flight}.csv"}
+    column = {"name": "frenet_s_speed", "kind": "numeric"}
+    with sqlite3.connect(":memory:") as db:
+        ingest(db, entry, tmp_path, "swiftraj_yingtian", {"frame_index": "time"}, column, 60,
+               lambda _: None, raw_only=True, keep_details=True)
+        assert db.execute("SELECT track, stamp FROM records ORDER BY rowid").fetchall() == [
+            ("8781", 0), ("8781", pytest.approx(12 * step)), ("8781", None), ("8781", None),
+        ]
 
 
 def test_zero_dispersion_and_strict_threshold_values() -> None:

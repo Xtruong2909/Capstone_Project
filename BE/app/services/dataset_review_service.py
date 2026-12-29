@@ -55,6 +55,10 @@ TUMDOT_COLUMN_TYPES = {
         for axis in ("x", "y", "z")
     },
 }
+TUMDOT_ING_COLUMN_TYPES = dict.fromkeys((
+    "timestep", "x_local", "y_local", "length", "width",
+    "vel_x_glob", "vel_y_glob", "abs_velocity", "x_glob_utm32n", "y_glob_utm32n", "rotation",
+), "float")
 
 
 def _is_recording_dataset(dataset: Dataset | None) -> bool:
@@ -523,6 +527,9 @@ def preview_recording_session(
             if is_tumdot and detected_structure == "csv_with_header":
                 for column in columns:
                     column.type = TUMDOT_COLUMN_TYPES.get(column.name, column.type)
+            if (dataset.drone_id or "").startswith("continuous-timelines-") and detected_structure == "csv_with_header":
+                for column in columns:
+                    column.type = TUMDOT_ING_COLUMN_TYPES.get(column.name.casefold(), column.type)
     except FileNotFoundError as exc:
         raise DatasetPreviewNotFoundError(str(exc)) from exc
     except DatasetPreviewReadError:

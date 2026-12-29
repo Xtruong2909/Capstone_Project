@@ -20,6 +20,14 @@ from app.services.eda_profile_service import PROFILES, select_profile
 from app.services.univariate_statistics import histogram, ingest, numeric_stats
 
 ALGORITHM = "univariate-v3"
+PNEUMA_VARIABLES = {
+    "avg_speed": ("Velocity", "vehicle"),
+    "speed": ("Velocity", "observation"),
+    "lon_acc": ("Acceleration", "observation"),
+    "lat_acc": ("Acceleration", "observation"),
+    "traveled_d": ("Distance", "vehicle"),
+    "type": ("Vehicle Category", "vehicle"),
+}
 logger = logging.getLogger(__name__)
 _executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="eda-univariate")
 _lock = Lock()
@@ -45,6 +53,19 @@ def columns_for(columns: list[dict], profile: str) -> list[dict]:
     return result
 
 
+def univariate_columns(columns: list[dict], profile: str) -> list[dict]:
+    if profile != "pneuma":
+        return columns_for(columns, profile)
+    by_name = {column["name"].lower(): column for column in columns}
+    fields = PROFILES["pneuma"].fields
+    return [
+        {**by_name[name], "group": group, "kind": "category" if name == "type" else "numeric",
+         "type": fields[name].type, "unit": fields[name].unit, "meaning": fields[name].meaning,
+         "observation_unit": unit}
+        for name, (group, unit) in PNEUMA_VARIABLES.items() if name in by_name
+    ]
+
+
 def variable_options(
     db: Session, user: User, dataset_id: UUID, file_id: UUID, profile_id: str,
     session_ids: list[UUID] | None = None,
@@ -56,7 +77,7 @@ def variable_options(
     selected = set(map(str, session_ids or []))
     if selected and not selected <= set(map(str, job.session_ids)):
         raise HTTPException(422, "Data Understanding must cover all selected files")
-    variables = columns_for(_profile_columns(job.result, selected), source.profile)
+    variables = univariate_columns(_profile_columns(job.result, selected), source.profile)
     if selected:
         names_by_file = [
             {column["name"] for column in session["columns"]}
@@ -99,7 +120,7 @@ def _prepare(db: Session, user: User, request: UnivariateRequest) -> list[dict]:
         profile = select_profile(dataset.source, dataset.drone_id)
         metadata = PROFILES.get(profile)
         columns = _profile_columns(job.result, selected)
-        column = next((c for c in columns_for(columns, profile) if c["name"] == scope.column), None)
+        column = next((c for c in univariate_columns(columns, profile) if c["name"] == scope.column), None)
         if column is None:
             raise HTTPException(422, "The selected variable was not found in Data Understanding")
         chosen = [{**e, "revision": eda._source_revision(e["path"])}
@@ -110,7 +131,10 @@ def _prepare(db: Session, user: User, request: UnivariateRequest) -> list[dict]:
         if column["group"] == "Position" or column.get("components"):
             signature += (metadata.crs if metadata else None,)
         track_column = next((c["name"] for c in columns if c["group"] == "Identifier"), None)
-        prepared.append({"dataset": dataset.name, "scope": scope, "entries": chosen, "track_column": track_column,
+        if profile == "pneuma":
+            aliases = {}  # Step 2 uses native pNEUMA names and units.
+        batch = dataset.group.name if profile == "pneuma" and dataset.group else None
+        prepared.append({"dataset": batch or dataset.name, "scope": scope, "entries": chosen, "track_column": track_column,
                          "identity": identity, "profile": profile, "aliases": aliases,
                          "column": column, "signature": signature})
     if len({(item["scope"].file_id, tuple(e["id"] for e in item["entries"]))
@@ -128,7 +152,8 @@ def _prepare(db: Session, user: User, request: UnivariateRequest) -> list[dict]:
 def _identity(prepared: list[dict], request: UnivariateRequest) -> str:
     return eda._digest([ALGORITHM, request.model_dump(exclude={"cached_only", "scopes"}), [
         [item["scope"].model_dump(exclude={"profile_id", "session_ids"}), item["identity"],
-         [(e["id"], e["revision"]) for e in item["entries"]], item["signature"]]
+         [(e["id"], e["revision"]) for e in item["entries"]], item["signature"],
+         *(["pneuma-vehicle-v1"] if item.get("profile") == "pneuma" else [])]
         for item in prepared
     ]])
 
@@ -208,6 +233,7 @@ def _calculate(path: Path, job: UnivariateJob, request: UnivariateRequest, prepa
         summaries = []
         kind = prepared[0]["column"]["kind"]
         continuous = kind == "numeric"
+        per_vehicle = prepared[0]["column"].get("observation_unit") == "vehicle"
         for series, item in enumerate(prepared):
             for entry in item["entries"]:
                 base = job.rows_read
@@ -223,9 +249,16 @@ def _calculate(path: Path, job: UnivariateJob, request: UnivariateRequest, prepa
                     with closing(sqlite3.connect(scratch)) as db:
                         db.execute("PRAGMA temp_store=FILE")
                         ingest(db, entry, eda.DATASET_UPLOAD_DIR, item["profile"], item["aliases"],
-                               item["column"], request.interval, progress, track_column=item.get("track_column"), raw_only=True)
+                               item["column"], request.interval, progress, track_column=item.get("track_column"),
+                               raw_only=True, per_vehicle=per_vehicle)
                         projection = "value, track" if kind in {"category", "quality"} else "value, NULL"
                         sql = f"SELECT {projection} FROM records WHERE value IS NOT NULL"
+                        if per_vehicle:
+                            # Each scratch DB is one recording, so IDs in other sessions remain distinct.
+                            sql = """SELECT value, NULL FROM records WHERE rowid IN (
+                                SELECT coalesce(min(CASE WHEN value IS NOT NULL THEN rowid END), min(rowid))
+                                FROM records WHERE track IS NOT NULL GROUP BY track
+                            )"""
                         if kind != "identifier":
                             combined.executemany("INSERT INTO distribution VALUES (?, ?, ?)",
                                                  ((series, value, track) for value, track in db.execute(sql)))
@@ -250,6 +283,17 @@ def _calculate(path: Path, job: UnivariateJob, request: UnivariateRequest, prepa
                 count, distinct = combined.execute("SELECT sum(value), max(track) FROM distribution WHERE series=?",
                                                   (series,)).fetchone()
                 summary = {"count": count, "distinct_tracks": int(distinct) if single else None}
+            elif per_vehicle:
+                total, classified = combined.execute(
+                    "SELECT count(*), count(value) FROM distribution WHERE series=?", (series,),
+                ).fetchone()
+                groups = combined.execute("""SELECT value, count(*) FROM distribution
+                    WHERE series=? AND value IS NOT NULL GROUP BY value ORDER BY count(*) DESC, value""",
+                                          (series,)).fetchall()
+                summary = {"count": total, "category_count": len(groups), "groups": [
+                    {"value": value, "count": count, "percent": 100 * count / classified}
+                    for value, count in groups
+                ]}
             else:
                 count = combined.execute("SELECT count(*) FROM distribution WHERE series=?", (series,)).fetchone()[0]
                 summary = {"count": count}

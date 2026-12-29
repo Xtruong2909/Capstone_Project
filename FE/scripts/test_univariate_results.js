@@ -40,3 +40,27 @@ test('numeric comparison has charts and the empty result has no charts', () => {
   assert.match(markup, /50% giá trị ở giữa/)
   assert.doesNotMatch(render({ ...populated, series: [{ label: 'Empty', count: 0 }] }), /Histogram|Biểu đồ hộp/)
 })
+
+test('pNEUMA switches between vehicle categories and numeric charts', () => {
+  const types = render({
+    kind: 'category', column: { name: 'type', observation_unit: 'vehicle' },
+    series: [{ label: 'Batch 01', count: 3, category_count: 2,
+      groups: [{ value: 'Bus', count: 1, percent: 50 }, { value: 'Car', count: 1, percent: 50 }] }],
+  })
+  assert.match(types, /Tổng số phương tiện: 3 · Số loại phương tiện: 2/)
+  assert.match(types, /Tỷ lệ trong số xe có loại/)
+  assert.match(types, /Biểu đồ cột/)
+  assert.doesNotMatch(types, /Histogram|Biểu đồ hộp|Trung vị|Q1/)
+  const speed = render({
+    kind: 'numeric', column: { name: 'avg_speed', unit: 'km/h', observation_unit: 'vehicle' },
+    series: [{ label: 'Batch 01', count: 2, min: 30, max: 60, mean: 45, median: 45, std: 15,
+      q1: 37.5, q3: 52.5, outside_values: [] }],
+  })
+  assert.match(speed, /Một giá trị mỗi xe trong từng phiên/)
+  assert.match(speed, /Histogram/)
+  assert.match(speed, /Biểu đồ hộp/)
+  assert.match(speed, /aria-label="Cách tính: Trung bình"/)
+  assert.match(speed, /role="tooltip">Cộng các giá trị hợp lệ rồi chia cho số giá trị đã cộng\./)
+  assert.match(speed, /Đếm mỗi xe có giá trị hợp lệ một lần trong từng phiên/)
+  assert.doesNotMatch(speed, /<dt[^>]*>(IQR|Độ lệch)<\/dt>|Số loại phương tiện/)
+})

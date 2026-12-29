@@ -29,6 +29,18 @@
 .flow-preview label { font-size: 12px; font-weight: 600; color: #35536d; display: grid; gap: 7px; }
 .flow-preview select, .flow-preview input { width: 100%; min-width: 0; border: 1px solid #cddce8; border-radius: 8px; padding: 10px; background: white; color: #21415e; font: inherit; }
 .flow-preview-controls > p { font-size: 12px; color: #6f8297; }
+.flow-preview label.flow-preview-coverage-confirmation {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #cddce8;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+}
+.flow-preview-coverage-confirmation input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 2px 0 0; }
+.flow-preview-coverage-confirmation small { display: block; margin-top: 4px; color: #526780; font-weight: 400; }
 .flow-preview-controls > .flow-preview-session-loading { margin: 0; padding: 10px 12px; border: 1px solid #c7dbfa; border-radius: 8px; background: #edf5ff; color: #245fe0; line-height: 1.6; }
 .flow-preview button { display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 10px; padding: 12px; font: inherit; font-size: 13px; font-weight: 600; }
 .flow-preview button:disabled { opacity: .5; cursor: wait; }

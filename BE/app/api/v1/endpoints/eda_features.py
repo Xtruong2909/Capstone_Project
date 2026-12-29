@@ -1,0 +1,137 @@
+from typing import Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Path, Query
+from fastapi.responses import JSONResponse, StreamingResponse
+from sqlalchemy.orm import Session
+
+from app.core.deps import get_current_user
+from app.database.database import get_db
+from app.models.user import User
+from app.schemas.eda import EdaJob
+from app.schemas.eda_features import (
+    FeatureFlowRequest, FeatureTrajectoryRequest, FlowDateSplit, FlowDateSplitMI, FlowDateSplitPearson, FlowDateSplitSpearman,
+    FlowDateSplitRedundancy, FlowLagPage, SavedFeatureLine,
+)
+from app.services import eda_features_service
+from app.services.lag_rq1_summary_service import summary_csv
+
+features_router = APIRouter(prefix="/{dataset_id}/files/{file_id}/features")
+
+
+@features_router.get("/metadata")
+def feature_metadata(dataset_id: UUID, file_id: UUID, session_id: UUID | None = None,
+                     db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+    return eda_features_service.metadata(db, user, dataset_id, file_id, session_id)
+
+
+@features_router.post("/trajectories")
+def feature_trajectories(dataset_id: UUID, file_id: UUID, request: FeatureTrajectoryRequest,
+                         db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+    return eda_features_service.preview(db, user, dataset_id, file_id, request)
+
+
+@features_router.put("/lines")
+def feature_line(dataset_id: UUID, file_id: UUID, request: SavedFeatureLine,
+                 db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+    return eda_features_service.persist_line(db, user, dataset_id, file_id, request)
+
+
+@features_router.post("/flow", response_model=EdaJob)
+def feature_flow(dataset_id: UUID, file_id: UUID, request: FeatureFlowRequest,
+                 db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> EdaJob:
+    return eda_features_service.start_flow(db, user, dataset_id, file_id, request)
+
+
+@features_router.delete("/lines")
+def feature_delete_line(dataset_id: UUID, file_id: UUID, name: str = Query(min_length=1, max_length=100),
+                        db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+    eda_features_service.delete_line(db, user, dataset_id, file_id, name)
+    return {"deleted": True}
+
+
+@features_router.get("/jobs/{job_id}", response_model=EdaJob)
+def feature_status(dataset_id: UUID, file_id: UUID, job_id: str = Path(pattern=r"^[0-9a-f]{64}$"),
+                   db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> EdaJob:
+    return eda_features_service.status(db, user, dataset_id, file_id, job_id)
+
+
+@features_router.get("/jobs/{job_id}/rows")
+def feature_rows(dataset_id: UUID, file_id: UUID, job_id: str = Path(pattern=r"^[0-9a-f]{64}$"),
+                 limit: int = Query(default=100, ge=1, le=200), offset: int = Query(default=0, ge=0),
+                 session_id: UUID | None = None,
+                 db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+    return eda_features_service.page(db, user, dataset_id, file_id, job_id, limit, offset, session_id)
+
+
+@features_router.get("/jobs/{job_id}/lags", response_model=FlowLagPage)
+def feature_lags(dataset_id: UUID, file_id: UUID, job_id: str = Path(pattern=r"^[0-9a-f]{64}$"),
+                 limit: int = Query(default=60, ge=1, le=200), offset: int = Query(default=0, ge=0),
+                 session_id: UUID | None = None,
+                 db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+    return eda_features_service.lag_page(db, user, dataset_id, file_id, job_id, limit, offset, session_id)
+
+
+@features_router.get("/jobs/{job_id}/date-split", response_model=FlowDateSplit)
+def feature_date_split(dataset_id: UUID, file_id: UUID, job_id: str = Path(pattern=r"^[0-9a-f]{64}$"),
+                       db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+    return eda_features_service.dated_split(db, user, dataset_id, file_id, job_id)
+
+
+@features_router.get("/jobs/{job_id}/date-split/pearson", response_model=FlowDateSplitPearson)
+def feature_date_split_pearson(dataset_id: UUID, file_id: UUID,
+                               job_id: str = Path(pattern=r"^[0-9a-f]{64}$"),
+                               db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+    return eda_features_service.dated_split_correlation(db, user, dataset_id, file_id, job_id)
+
+
+@features_router.get("/jobs/{job_id}/date-split/spearman", response_model=FlowDateSplitSpearman)
+def feature_date_split_spearman(dataset_id: UUID, file_id: UUID,
+                                job_id: str = Path(pattern=r"^[0-9a-f]{64}$"),
+                                db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+    return eda_features_service.dated_split_correlation(db, user, dataset_id, file_id, job_id, "spearman")
+
+
+@features_router.get("/jobs/{job_id}/date-split/mi", response_model=FlowDateSplitMI)
+def feature_date_split_mi(dataset_id: UUID, file_id: UUID,
+                          job_id: str = Path(pattern=r"^[0-9a-f]{64}$"),
+                          db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+    return eda_features_service.dated_split_correlation(db, user, dataset_id, file_id, job_id, "mi")
+
+
+@features_router.get("/jobs/{job_id}/date-split/redundancy", response_model=FlowDateSplitRedundancy)
+def feature_date_split_redundancy(dataset_id: UUID, file_id: UUID,
+                                  job_id: str = Path(pattern=r"^[0-9a-f]{64}$"),
+                                  db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+    return eda_features_service.dated_split_redundancy(db, user, dataset_id, file_id, job_id)
+
+
+@features_router.get("/jobs/{job_id}/date-split/rq1-summary", response_model=None)
+def feature_rq1_summary(dataset_id: UUID, file_id: UUID, job_id: str = Path(pattern=r"^[0-9a-f]{64}$"),
+                        k: int | None = Query(default=None, ge=1),
+                        format: Literal["csv", "json"] | None = None,
+                        db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict | JSONResponse | StreamingResponse:
+    result = eda_features_service.dated_split_rq1(db, user, dataset_id, file_id, job_id, k)
+    if format == "csv":
+        return StreamingResponse(summary_csv(result), media_type="text/csv",
+                                 headers={"Content-Disposition": 'attachment; filename="rq1-summary.csv"'})
+    if format == "json":
+        return JSONResponse(result, headers={"Content-Disposition": 'attachment; filename="rq1-summary.json"'})
+    return result
+
+
+@features_router.get("/jobs/{job_id}/csv")
+def feature_csv(dataset_id: UUID, file_id: UUID, job_id: str = Path(pattern=r"^[0-9a-f]{64}$"),
+                session_id: UUID | None = None,
+                db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> StreamingResponse:
+    return StreamingResponse(eda_features_service.export(db, user, dataset_id, file_id, job_id, session_id),
+                             media_type="text/csv", headers={"Content-Disposition": "attachment; filename=traffic-series.csv"})
+
+
+@features_router.get("/jobs/{job_id}/parquet")
+def feature_parquet(dataset_id: UUID, file_id: UUID, job_id: str = Path(pattern=r"^[0-9a-f]{64}$"),
+                    session_id: UUID | None = None,
+                    db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> StreamingResponse:
+    return StreamingResponse(eda_features_service.export_parquet(db, user, dataset_id, file_id, job_id, session_id),
+                             media_type="application/vnd.apache.parquet",
+                             headers={"Content-Disposition": "attachment; filename=traffic-series.parquet"})

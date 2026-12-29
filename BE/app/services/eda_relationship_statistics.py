@@ -2,20 +2,49 @@
 
 import math
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
-from app.services.eda_profile_service import CHUNK, PROFILES, _finite, _records, _valid
+from app.services.eda_profile_service import CHUNK, INTEGER, PROFILES, _finite, _records, _valid
 from app.services.univariate_statistics import _observation
 
 POINT_LIMIT = 600
+
+
+def _ingest_vehicles(db: sqlite3.Connection, records: Iterable[list[str]], track_index: int | None,
+                     positions: list[int | None]) -> int:
+    if track_index is None:
+        raise ValueError("Vehicle-level analysis requires track_id in each recording")
+    fields = [f"c{index}" for index in range(len(positions))]
+    db.execute(f"CREATE TEMP TABLE vehicle_values(track TEXT, {', '.join(field + ' REAL' for field in fields)})")
+    insert = "INSERT INTO vehicle_values VALUES (" + ",".join("?" for _ in range(len(fields) + 1)) + ")"
+    chunk = []
+    for record in records:
+        track = _observation(record, track_index)
+        if track is None or not INTEGER.fullmatch(track):
+            continue
+        # Strip redundant leading zeroes without coercing IDs to floating point.
+        digits = track.lstrip("+-").lstrip("0")
+        key = ("-" if track.startswith("-") else "") + digits if digits else "0"
+        chunk.append((key, *(_finite(_observation(record, index) or "") for index in positions)))
+        if len(chunk) == CHUNK:
+            db.executemany(insert, chunk)
+            chunk.clear()
+    db.executemany(insert, chunk)
+    # NULLs do not establish a conflicting value. Disagreeing finite values make
+    # that field unusable for this vehicle, including on the matrix diagonal.
+    consistent = ", ".join(f"CASE WHEN min({field}) = max({field}) THEN min({field}) END" for field in fields)
+    inserted = db.execute(f"INSERT INTO observations SELECT {consistent} FROM vehicle_values GROUP BY track ORDER BY track")
+    count = inserted.rowcount
+    db.execute("DROP TABLE vehicle_values")
+    return count
 
 
 def ingest(db: sqlite3.Connection, entry: dict, root: Path, profile: str,
            aliases: dict, columns: list[dict], progress: Callable[[int], None] | None = None) -> int:
     spec = PROFILES.get(profile)
     with _records(entry["path"], root, profile) as (names, records, wide):
-        indexes = {name: index for index, name in enumerate(names)}
+        indexes = {(name.strip().lower() if profile == "pneuma" else name): index for index, name in enumerate(names)}
         validators = []
         for column in columns:
             name = aliases.get(column["name"], column["name"].lower())
@@ -24,6 +53,8 @@ def ingest(db: sqlite3.Connection, entry: dict, root: Path, profile: str,
                 field = None  # Finite float validation below is sufficient.
             validators.append((name, field))
         positions = [indexes.get(c["name"]) for c in columns]
+        if profile == "pneuma" and columns[0].get("observation_unit") == "vehicle":
+            return _ingest_vehicles(db, records, indexes.get("track_id"), positions)
         insert = "INSERT INTO observations VALUES (" + ",".join("?" for _ in columns) + ")"
         chunk = []
         count = 0
@@ -69,6 +100,7 @@ def analyze_pair(db: sqlite3.Connection, x_index: int, y_index: int, total: int,
         f"SELECT count(*), min({x}), max({x}), min({y}), max({y}) {valid}"
     ).fetchone()
     pearson = spearman = None
+    terms = {}
     trend, reverse_trend = [], []
     if n >= 2 and xmin != xmax and ymin != ymax:
         sx, sy = max(abs(xmin), abs(xmax)), max(abs(ymin), abs(ymax))
@@ -78,6 +110,8 @@ def analyze_pair(db: sqlite3.Connection, x_index: int, y_index: int, total: int,
             FROM (SELECT {x}/?-? AS dx, {y}/?-? AS dy {valid})
         """, (sx, mx, sy, my)).fetchone()
         pearson = coefficient(xx, yy, xy)
+        if pearson is not None:
+            terms["pearson"] = [xy, math.sqrt(xx) * math.sqrt(yy)]
         if x_index == y_index:
             spearman = pearson = 1.0
         else:
@@ -92,6 +126,8 @@ def analyze_pair(db: sqlite3.Connection, x_index: int, y_index: int, total: int,
                 SELECT sum(rx*rx), sum(ry*ry), sum(rx*ry) FROM ranked
             """, ((n + 1) / 2, (n + 1) / 2)).fetchone()
             spearman = coefficient(rxx, ryy, rxy)
+            if spearman is not None:
+                terms["spearman"] = [rxy, math.sqrt(rxx) * math.sqrt(ryy)]
         if pearson is not None:
             trend = [{"x": value, "y": (my + xy / xx * (value / sx - mx)) * sy} for value in (xmin, xmax)]
             if not all(math.isfinite(point["y"]) for point in trend):
@@ -99,7 +135,7 @@ def analyze_pair(db: sqlite3.Connection, x_index: int, y_index: int, total: int,
             reverse_trend = [{"x": value, "y": (mx + xy / yy * (value / sy - my)) * sx} for value in (ymin, ymax)]
             if not all(math.isfinite(point["y"]) for point in reverse_trend):
                 reverse_trend = []
-    return {"pearson": pearson, "spearman": spearman, "valid": n, "excluded": total - n,
+    return {"pearson": pearson, "spearman": spearman, "valid": n, "excluded": total - n, "terms": terms,
             "reason": "insufficient" if n < 2 else "constant" if xmin == xmax or ymin == ymax else None,
             "points": sample_points(db, x_index, y_index, n) if scatter else [],
             "trend": trend, "reverse_trend": reverse_trend,

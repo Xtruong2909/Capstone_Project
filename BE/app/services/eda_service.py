@@ -19,7 +19,7 @@ from app.core.config import DATASET_UPLOAD_DIR
 from app.crud import crud_dataset, crud_eda
 from app.models.user import User
 from app.schemas.eda import EdaJob, EdaRequest, EdaSessionSource, EdaSource
-from app.services.dataset_consumer_service import require_approved_file
+from app.services.dataset_consumer_service import list_approved_group_datasets, require_approved_file
 from app.services.dataset_file_service import get_file_recording_sessions
 from app.services.eda_profile_service import analyze_session, select_profile
 from app.services.storage_service import StorageUnavailableError, dataset_csv_revision
@@ -70,12 +70,34 @@ def _inputs(db: Session, user: User, dataset_id: UUID, file_id: UUID) -> tuple:
     if pair is None:
         raise HTTPException(404, "Dataset not found")
     dataset, file = pair
-    sessions = get_file_recording_sessions(db, file)
-    entries = [{
-        "id": str(session.id), "filename": session.original_filename, "size": session.file_size,
-        "path": session.file_path, "checksum": session.checksum,
-        "start": session.scheduled_start,
-    } for session in sessions if session.original_filename.lower().endswith(".csv")]
+    profile = select_profile(dataset.source, dataset.drone_id)
+    batch_scope = profile == "pneuma" and dataset.group_id is not None
+    sources = [(dataset, file)]
+    if batch_scope:
+        sources = []
+        for item in list_approved_group_datasets(db, user, dataset.group_id).datasets:
+            member = crud_eda.get_source(db, item.dataset_id, item.file_id)
+            if member and select_profile(member[0].source, member[0].drone_id) == profile:
+                sources.append(member)
+    entries_by_id = {}
+    file_versions = []
+    for member, member_file in sources:
+        file_versions.append((str(member_file.id), member_file.updated_at))
+        for session in get_file_recording_sessions(db, member_file):
+            if not session.original_filename.lower().endswith(".csv"):
+                continue
+            entries_by_id[str(session.id)] = {
+                "id": str(session.id), "filename": session.original_filename, "size": session.file_size,
+                "path": session.file_path, "checksum": session.checksum, "start": session.scheduled_start,
+            }
+            if batch_scope:
+                entries_by_id[str(session.id)].update(dataset_id=str(member.id), file_id=str(member_file.id))
+            if profile == "swiftraj_yingtian":
+                # Keep frame-relative buckets and cache identity unchanged.
+                entries_by_id[str(session.id)].update(
+                    start=None, display_start=session.scheduled_start, display_end=session.scheduled_end,
+                )
+    entries = list(entries_by_id.values())
     entries.sort(key=lambda item: (item["start"] is None, item["start"], item["filename"], item["id"]))
     mapping = crud_dataset.get_dataset_column_mapping(db, dataset_id, file_id)
     if mapping is None:
@@ -85,8 +107,16 @@ def _inputs(db: Session, user: User, dataset_id: UUID, file_id: UUID) -> tuple:
         source, target = row.get("source_column"), row.get("target_column")
         if isinstance(source, str) and isinstance(target, str):
             aliases[source] = target.strip().lower()
-    key = [dataset.id, file.id, file.updated_at, dataset.source, dataset.drone_id, entries, aliases]
-    if select_profile(dataset.source, dataset.drone_id) == "songdo":
+    identity_entries = entries
+    if profile == "swiftraj_yingtian":
+        identity_entries = [
+            {key: value for key, value in entry.items() if key not in {"display_start", "display_end"}}
+            for entry in entries
+        ]
+    key = [dataset.id, file.id, file.updated_at, dataset.source, dataset.drone_id, identity_entries, aliases]
+    if batch_scope:
+        key.extend(("pneuma-batch", sorted(file_versions)))
+    if profile == "songdo":
         key.append("songdo-schema-v1")
     identity = _digest(key)
     return dataset, entries, identity, aliases
@@ -94,12 +124,16 @@ def _inputs(db: Session, user: User, dataset_id: UUID, file_id: UUID) -> tuple:
 
 def get_source(db: Session, user: User, dataset_id: UUID, file_id: UUID) -> EdaSource:
     dataset, entries, identity, _ = _inputs(db, user, dataset_id, file_id)
+    profile = select_profile(dataset.source, dataset.drone_id)
+    batch = dataset.group.name if dataset.group else None
+    batch_scope = profile == "pneuma" and dataset.group_id is not None
     return EdaSource(
-        dataset_id=dataset_id, dataset_name=dataset.name, source=dataset.source,
-        batch=dataset.group.name if dataset.group else None, format="CSV",
-        profile=select_profile(dataset.source, dataset.drone_id), version=identity,
+        dataset_id=dataset_id, dataset_name=(batch or "pNEUMA") if batch_scope else dataset.name,
+        source=dataset.source, batch=batch, batch_scope=batch_scope, format="CSV",
+        profile=profile, version=identity,
         sessions=[EdaSessionSource(session_id=e["id"], filename=e["filename"], size=e["size"],
-                                   scheduled_start=e["start"]) for e in entries],
+                                   scheduled_start=e.get("display_start", e["start"]),
+                                   scheduled_end=e.get("display_end")) for e in entries],
     )
 
 
@@ -108,6 +142,13 @@ def _source_revision(path: str) -> str:
         return dataset_csv_revision(path, upload_root=DATASET_UPLOAD_DIR)
     except StorageUnavailableError as exc:
         raise HTTPException(503, "EDA could not inspect the source file; please retry") from exc
+
+
+def _understanding_version(identity: str, entries: list[dict], revisions: list[str]) -> str:
+    key = [identity, revisions]
+    if any("display_start" in entry for entry in entries):
+        key.extend(("yingtian-understanding-v1", [entry.get("display_start") for entry in entries]))
+    return _digest(key)
 
 
 def start_analysis(db: Session, user: User, dataset_id: UUID, file_id: UUID, request: EdaRequest) -> EdaJob:
@@ -126,7 +167,7 @@ def start_analysis(db: Session, user: User, dataset_id: UUID, file_id: UUID, req
     for entry in entries:
         entry["revision"] = _source_revision(entry["path"])
     profile = select_profile(dataset.source, dataset.drone_id)
-    version = _digest([identity, [entry["revision"] for entry in entries]])
+    version = _understanding_version(identity, entries, [entry["revision"] for entry in entries])
     job_id = _digest([ALGORITHM, user.id, file_id, version, sorted(selected)])
     with _lock:
         previous = _load(job_id)
@@ -164,9 +205,9 @@ def get_analysis(db: Session, user: User, dataset_id: UUID, file_id: UUID, job_i
     current = [entry for entry in entries if entry["id"] in selected]
     if len(current) != len(selected) or identity != job.source_identity:
         raise HTTPException(409, "Dataset version changed; run a new EDA analysis")
-    if job.status == "COMPLETED" and _digest([
-        identity, [_source_revision(entry["path"]) for entry in current],
-    ]) != job.version:
+    if job.status == "COMPLETED" and _understanding_version(
+        identity, current, [_source_revision(entry["path"]) for entry in current],
+    ) != job.version:
         raise HTTPException(409, "Dataset version changed; run a new EDA analysis")
     with _lock:
         if job.status in ("QUEUED", "RUNNING") and job_id not in _active:
@@ -241,7 +282,7 @@ def _run(job: EdaJob, entries: list[dict], profile: str, aliases: dict[str, str]
             with tempfile.TemporaryDirectory(prefix="eda-", dir=_folder()) as work:
                 summary = analyze_session(
                     entry["path"], root=DATASET_UPLOAD_DIR, sqlite_path=Path(work) / "counts.sqlite",
-                    profile_key=profile, scheduled_start=entry["start"], progress=progress,
+                    profile_key=profile, scheduled_start=entry.get("display_start", entry["start"]), progress=progress,
                     mapped_columns=aliases, filename=entry["filename"],
                 )
             if dataset_csv_revision(entry["path"], upload_root=DATASET_UPLOAD_DIR) != entry["revision"]:

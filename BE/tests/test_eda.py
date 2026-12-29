@@ -12,6 +12,38 @@ from app.services import eda_service
 from app.services.eda_profile_service import TUMDOT, analyze_session
 
 
+def test_pneuma_eda_source_uses_only_approved_batch_members(monkeypatch: pytest.MonkeyPatch) -> None:
+    group_id = uuid4()
+    members = []
+    for day in (24, 29, 30):
+        dataset = SimpleNamespace(id=uuid4(), source="pneuma", drone_id="d1", group_id=group_id,
+                                  group=SimpleNamespace(name="Batch 01"), name=f"Day {day}")
+        raw = SimpleNamespace(id=uuid4(), updated_at=None)
+        session = SimpleNamespace(id=uuid4(), original_filename=f"201810{day}_d1_0830_0900.csv",
+                                  file_size=1, file_path=f"{day}.csv", checksum=None, scheduled_start=None)
+        members.append((dataset, raw, session))
+    approved = [SimpleNamespace(dataset_id=dataset.id, file_id=raw.id) for dataset, raw, _ in members[:2]]
+    monkeypatch.setattr(eda_service, "require_approved_file", lambda *args: None)
+    monkeypatch.setattr(eda_service, "list_approved_group_datasets",
+                        lambda db, user, requested: SimpleNamespace(datasets=approved if requested == group_id else []))
+    monkeypatch.setattr(eda_service.crud_eda, "get_source", lambda db, dataset_id, file_id:
+                        next((dataset, raw) for dataset, raw, _ in members
+                             if (dataset.id, raw.id) == (dataset_id, file_id)))
+    monkeypatch.setattr(eda_service, "get_file_recording_sessions", lambda db, raw:
+                        [session for _, member_file, session in members if member_file.id == raw.id])
+    monkeypatch.setattr(eda_service.crud_dataset, "get_dataset_column_mapping", lambda *args: None)
+    monkeypatch.setattr(eda_service.crud_dataset, "get_latest_dataset_column_mapping", lambda *args: None)
+    dataset, raw, _ = members[0]
+    user = SimpleNamespace(role_id="data_scientist")
+    source = eda_service.get_source(None, user, dataset.id, raw.id)
+    assert source.batch_scope and source.dataset_name == "Batch 01"
+    assert [entry.session_id for entry in source.sessions] == [member[2].id for member in members[:2]]
+    approved.pop()
+    updated = eda_service.get_source(None, user, dataset.id, raw.id)
+    assert len(updated.sessions) == 1
+    assert updated.version != source.version
+
+
 def test_tumdot_csv_profiles_distinct_time_tracks_and_noncontinuous_parts(tmp_path: Path) -> None:
     (tmp_path / "session.csv").write_text(
         "timestamp,category,track_id,translation_x,translation_y,interpolated\n"
@@ -81,6 +113,31 @@ def test_pneuma_preserves_source_rows_and_unrolls_observations(tmp_path: Path) -
     assert result["axis_labels"] == ["lon", "lat"]
     assert result["bounds"]["lon"] == [23, 23.04]
     assert result["crs"] == "WGS 84 (EPSG:4326)"
+
+
+def test_yingtian_understanding_counts_tracks_and_converts_frame_indices(tmp_path: Path) -> None:
+    from datetime import UTC, datetime
+
+    source = tmp_path / "Yingtian_20220707_Y1Y2_F1_B.csv"
+    source.write_text(
+        "vehicle_id,vehicle_class,frame_index,ground_x,ground_y,frenet_s_speed,frenet_d_accel,is_imputed\n"
+        "1,Car,0,10,20,8,0.5,False\n"
+        "1,Car,1,11,20,8,0.5,True\n"
+        "2,Truck,2,12,20,6,0.5,False\n",
+        encoding="utf-8",
+    )
+    result = analyze_session(
+        str(source), root=tmp_path, sqlite_path=tmp_path / "counts.db", profile_key="swiftraj_yingtian",
+        scheduled_start=datetime(2022, 7, 6, 23, 12, 59, tzinfo=UTC),
+    )
+    assert result["track_count"] == 2
+    assert result["category_count"] == 2
+    assert result["time"]["frequency_hz"] == pytest.approx(6)
+    assert result["time"]["duration_seconds"] == pytest.approx(1 / 3)
+    assert result["time"]["absolute_start"] == "2022-07-06T23:12:59+00:00"
+    assert result["axis_labels"] == ["ground_x", "ground_y"]
+    assert result["columns"][2]["unit"] == "frame"
+    assert result["interpolated"]["records"] == 1
 
 
 def test_generic_csv_does_not_infer_semantics_from_names(tmp_path: Path) -> None:

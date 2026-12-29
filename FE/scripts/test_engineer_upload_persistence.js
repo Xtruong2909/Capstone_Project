@@ -106,6 +106,19 @@ test('backend registration is tracked even when its response arrives while the u
   upload.dispose()
 })
 
+test('DE accepts and submits TUMDOT-ING and SWIFTraj-Yingtian recordings', async () => {
+  for (const name of ['Intersection_1_pool-d1_15_54_47_16_1.csv', 'Yingtian_20220707_Y1Y2_F1_A.csv']) {
+    const upload = session()
+    upload.render().handleSelectFiles([{ name, size: 100 }])
+    assert.equal(upload.render().invalidFilesCount, 0)
+    const transfer = upload.render().handleUploadSubmit(event)
+    assert.equal(upload.calls[0].files[0].name, name)
+    upload.finish({ uploaded_count: 1, failed_count: 0 })
+    await transfer
+    upload.dispose()
+  }
+})
+
 test('upload failure preserves selected files and metadata for retry after returning', async () => {
   const upload = session()
   upload.render().handleSelectFiles([file])

@@ -3,11 +3,14 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, BarChart3, Play } from 'lucide-react'
 import { useLanguage } from '../../../hooks/useLanguage'
 import { useScientistEda } from '../../../hooks/useScientistEda'
+import { useGroupDatasets } from '../../../hooks/useScientistData'
 import { formatBytes } from '../utils/formatters'
 import ScientistUnivariatePanel from './ScientistUnivariatePanel'
 import ScientistQualityPanel from './ScientistQualityPanel'
 import ScientistOutlierPanel from './ScientistOutlierPanel'
 import ScientistRelationshipPanel from './ScientistRelationshipPanel'
+import ScientistFeaturePanel from './ScientistFeaturePanel'
+import EdaMethods from '../components/EdaMethods'
 import './ScientistEdaPage.css'
 
 const tabs = [
@@ -16,6 +19,7 @@ const tabs = [
   ['Bivariate & Multivariate Analysis', 'Phân tích mối quan hệ giữa các biến'],
   ['Missing Value Analysis', 'Phân tích dữ liệu thiếu'],
   ['Outlier Detection', 'Phát hiện ngoại lệ'],
+  ['Traffic Feature Engineering', 'Xây dựng đặc trưng giao thông'],
 ]
 const terms = {
   'Korean local time': 'Giờ địa phương Hàn Quốc', 'Drone ID': 'Mã drone',
@@ -39,6 +43,41 @@ const terms = {
   'Acceleration component': 'Thành phần gia tốc', 'Interpolated observation': 'Bản ghi nội suy',
   Unknown: 'Chưa xác định', Continuous: 'Liên tục', 'Gap detected': 'Phát hiện khoảng trống',
   Overlapping: 'Chồng lấn',
+  'Frame index': 'Chỉ số khung hình', frame: 'Khung hình', 'Lane ID': 'Mã làn đường',
+  'Frenet position s': 'Vị trí dọc đường tham chiếu (s)', 'Frenet position d': 'Độ lệch ngang (d)',
+  'Frenet velocity s': 'Vận tốc theo trục Frenet s', 'Frenet velocity d': 'Vận tốc theo trục Frenet d',
+  'Frenet acceleration s': 'Gia tốc theo trục Frenet s', 'Frenet acceleration d': 'Gia tốc theo trục Frenet d',
+  'Image X': 'Tọa độ X trên ảnh', 'Image Y': 'Tọa độ Y trên ảnh',
+  'Ground X': 'Tọa độ mặt đất X', 'Ground Y': 'Tọa độ mặt đất Y',
+  'Vehicle corners in image': 'Các góc xe trên ảnh', 'Vehicle corners on ground': 'Các góc xe trên mặt đất',
+  'Imputed observation': 'Bản ghi có giá trị được điền',
+  'Local X offset': 'Độ lệch tọa độ X so với điểm tham chiếu',
+  'Local Y offset': 'Độ lệch tọa độ Y so với điểm tham chiếu',
+  'Bounding box length': 'Chiều dài khung bao',
+  'Bounding box width': 'Chiều rộng khung bao',
+  'Global X velocity': 'Vận tốc theo trục X toàn cục',
+  'Global Y velocity': 'Vận tốc theo trục Y toàn cục',
+  'UTM easting': 'Tọa độ X trong hệ UTM 32N',
+  'UTM northing': 'Tọa độ Y trong hệ UTM 32N',
+  'Road user orientation': 'Góc hướng của đối tượng giao thông',
+}
+
+// Official TUMDOT-ING data dictionary, also applied to previously saved EDA results.
+const INGOLSTADT_NOMINAL_HZ = 30
+const INGOLSTADT_COLUMNS = {
+  timestep: ['Relative time', 's', 'Time'],
+  track_id: ['Track ID', 'No unit', 'Identifier'],
+  category: ['Vehicle class', 'No unit', 'Vehicle Category'],
+  x_local: ['Local X offset', 'm', 'Position'],
+  y_local: ['Local Y offset', 'm', 'Position'],
+  length: ['Bounding box length', 'm', 'Dimension'],
+  width: ['Bounding box width', 'm', 'Dimension'],
+  vel_x_glob: ['Global X velocity', 'm/s', 'Velocity'],
+  vel_y_glob: ['Global Y velocity', 'm/s', 'Velocity'],
+  abs_velocity: ['Speed', 'm/s', 'Velocity'],
+  x_glob_utm32n: ['UTM easting', 'm', 'Position'],
+  y_glob_utm32n: ['UTM northing', 'm', 'Position'],
+  rotation: ['Road user orientation', 'rad', 'Rotation'],
 }
 
 function Table({ headers, rows }) {
@@ -50,7 +89,7 @@ function Table({ headers, rows }) {
   </table></div>
 }
 
-function FeatureFeasibility({ sessions, text }) {
+function FeatureFeasibility({ sessions, text, yingtian }) {
   const withinFile = (check) => sessions.some((session) => {
     const known = session.columns.filter(({ meaning, valid }) => meaning && valid > 0)
     return check(session, (meaning) => known.some((column) => column.meaning === meaning))
@@ -60,10 +99,10 @@ function FeatureFeasibility({ sessions, text }) {
     session.time?.distinct_timestamps > 1 && session.track_count > 0 && session.axis_labels.length >= 2 &&
     session.axis_labels.every((axis) => Object.hasOwn(session.bounds, axis)))
   const speed = withinFile((session, has) => has('Speed') || has('Track average speed') ||
-    hasMeasuredAxes(session, 'Velocity', 'm/s'))
+    (yingtian && has('Frenet velocity s') && has('Frenet velocity d')) || hasMeasuredAxes(session, 'Velocity', 'm/s'))
   const acceleration = withinFile((session, has) => has('Acceleration derived from speed') ||
     (has('Longitudinal acceleration') && has('Lateral acceleration')) ||
-    hasMeasuredAxes(session, 'Acceleration', 'm/s²'))
+    (yingtian && has('Frenet acceleration s') && has('Frenet acceleration d')) || hasMeasuredAxes(session, 'Acceleration', 'm/s²'))
   const composition = withinFile((session) => session.track_count > 0 && session.category_count > 0)
   const absolute = withinFile((session) => Boolean(session.time?.absolute_start))
   const statuses = [
@@ -75,7 +114,7 @@ function FeatureFeasibility({ sessions, text }) {
   const anyMetadata = sessions.some((session) => session.columns.some(({ meaning }) => meaning))
   const missing = anyMetadata ? 2 : 3
   const rows = [
-    [text('Traffic flow', 'Lưu lượng giao thông'), text('Track ID, time, coordinates', 'Mã quỹ đạo, thời gian, tọa độ'), text('vehicles/h', 'xe/giờ'), spatialTracks ? 1 : missing, text('Define an A–B counting line; count crossings by time window.', 'Xác định đường đếm A–B; đếm lượt cắt đường theo cửa sổ thời gian.')],
+    [text('Traffic flow', 'Lưu lượng giao thông'), text('Track ID, time, coordinates', 'Mã quỹ đạo, thời gian, tọa độ'), yingtian ? text('vehicles/min', 'xe/phút') : text('vehicles/h', 'xe/giờ'), spatialTracks ? 1 : missing, text('Define an A–B counting line; count crossings by time window.', 'Xác định đường đếm A–B; đếm lượt cắt đường theo cửa sổ thời gian.')],
     [text('Vehicles in a region', 'Số lượng phương tiện trong vùng'), text('Track ID, time, coordinates', 'Mã quỹ đạo, thời gian, tọa độ'), text('vehicles', 'xe'), spatialTracks ? 1 : missing, text('Define a region and count unique IDs within each window.', 'Xác định vùng và đếm mã phân biệt trong từng cửa sổ.')],
     [text('Average speed', 'Vận tốc trung bình'), text('Speed or velocity components', 'Tốc độ hoặc các thành phần vận tốc'), 'm/s', speed ? 0 : missing, text('Use speed or horizontal vector magnitude; convert units before averaging.', 'Dùng tốc độ hoặc độ lớn vector ngang; đổi đơn vị trước khi lấy trung bình.')],
     [text('Traffic density', 'Mật độ giao thông'), text('Track ID, time, coordinates', 'Mã quỹ đạo, thời gian, tọa độ'), text('vehicles/km', 'xe/km'), spatialTracks ? 1 : missing, text('Define segment boundaries and length; normalize the vehicle count by distance.', 'Xác định ranh giới và chiều dài đoạn đường; chia số xe cho chiều dài.')],
@@ -99,10 +138,13 @@ function hasMeasuredAxes(session, group, unit) {
     column.name.toLowerCase().endsWith(`_${axis}`)))
 }
 
-function Result({ job, text, term, number, unknown, organization, locale }) {
+function Result({ job, text, term, number, unknown, organization, locale, yingtian, ingolstadt }) {
   const [page, setPage] = useState(0)
   const [showAllColumns, setShowAllColumns] = useState(false)
   const result = job.result
+  const observationCounts = result.sessions.map((session) => session.observations)
+  const firstTimeSpan = result.sessions.find(({ time }) => Number.isFinite(time?.minimum) && Number.isFinite(time.maximum)
+    && Number.isFinite(time.duration_seconds))
   const columnLimit = 8
   const visibleColumns = showAllColumns ? result.columns : result.columns.slice(0, columnLimit)
   const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
@@ -127,9 +169,13 @@ function Result({ job, text, term, number, unknown, organization, locale }) {
   const pageSize = 8
   const pages = Math.ceil(sessions.length / pageSize)
   const selection = sessions.slice(page * pageSize, (page + 1) * pageSize)
+  const localTime = yingtian ? new Intl.DateTimeFormat(locale, {
+    timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'medium', hourCycle: 'h23',
+  }) : null
   const formatTime = (item, end) => {
     const absolute = end ? item.time?.absolute_end : item.time?.absolute_start
-    if (absolute) return <time dateTime={absolute}>{absolute.replace('T', ' ').replace(/(?:Z|\+00:00)$/, ' UTC')}</time>
+    if (absolute) return <time dateTime={absolute}>{localTime
+      ? localTime.format(new Date(absolute)) : absolute.replace('T', ' ').replace(/(?:Z|\+00:00)$/, ' UTC')}</time>
     return measured(end ? item.time?.maximum : item.time?.minimum, 's')
   }
 
@@ -146,7 +192,10 @@ function Result({ job, text, term, number, unknown, organization, locale }) {
     [text('Vehicle categories', 'Loại phương tiện'), number(result.category_count)],
     [text('Total size', 'Tổng dung lượng'), formatBytes(result.total_bytes, locale)],
     [text('Total observation duration', 'Tổng thời lượng quan sát'), measured(duration, 's'), text('Sum of file durations, not continuous elapsed time.', 'Tổng thời lượng từng tệp, không phải thời gian ghi hình liên tục.')],
-    [text('Typical recording frequency', 'Tần suất ghi nhận điển hình'), measured(typicalStep == null ? null : 1 / typicalStep, 'Hz'), text('Inverse of the median of the typical time steps across measured files.', 'Nghịch đảo trung vị của bước thời gian điển hình giữa các tệp đo được.')],
+    [ingolstadt ? text('Nominal recording frequency', 'Tần suất ghi nhận danh định') : text('Typical recording frequency', 'Tần suất ghi nhận điển hình'),
+      measured(ingolstadt ? INGOLSTADT_NOMINAL_HZ : typicalStep == null ? null : 1 / typicalStep, 'Hz'),
+      ingolstadt ? text('The official TUMDOT-ING documentation specifies 30 frames per second.', 'Theo tài liệu chính thức của TUMDOT-ING, video được ghi và phân tích ở 30 khung hình/giây.')
+        : text('Inverse of the median of the typical time steps across measured files.', 'Nghịch đảo trung vị của bước thời gian điển hình giữa các tệp đo được.')],
   ]
 
   const sections = [
@@ -171,16 +220,32 @@ function Result({ job, text, term, number, unknown, organization, locale }) {
           <dt title={help}>{label}</dt><dd>{value}</dd>
         </div>)}
       </dl>
+      <EdaMethods step={1} text={text} items={[
+        [text('Observation count', 'Số bản ghi quan sát'), 'N = Σ nⱼ',
+          text('nⱼ is the count in file j; N is the total. Multiple points can belong to the same vehicle.',
+            'nⱼ là số quan sát trong tệp j; N là tổng. Một xe có thể có nhiều điểm quan sát.'),
+          observationCounts.length && observationCounts.every(Number.isFinite)
+            ? `N = ${observationCounts.slice(0, 3).map(number).join(' + ')}${observationCounts.length > 3
+              ? ` + ${number(observationCounts.slice(3).reduce((sum, count) => sum + count, 0))} (${text('remaining files', 'các tệp còn lại')})` : ''} = ${number(result.observations)}` : null],
+        [text('File time span', 'Thời lượng một tệp'), 'T = tₘₐₓ − tₘᵢₙ',
+          text('tₘᵢₙ and tₘₐₓ are the first and last measured timestamps in seconds. The span can include gaps.',
+            'tₘᵢₙ và tₘₐₓ là mốc nhỏ nhất và lớn nhất, tính bằng giây. Thời lượng này có thể chứa khoảng ngắt.'),
+          firstTimeSpan ? `${firstTimeSpan.filename}\nT = (${number(firstTimeSpan.time.maximum)}) − (${number(firstTimeSpan.time.minimum)}) ≈ ${number(firstTimeSpan.time.duration_seconds)} s` : null],
+      ]} />
     </section>
     <section id="eda-result-columns" className="sci-eda__section">
       <h3>{sections[1][1]}</h3>
       <Table headers={[
         text('Original column', 'Tên cột gốc'), text('Data type', 'Kiểu dữ liệu'), text('Meaning', 'Ý nghĩa'),
         text('Unit', 'Đơn vị'), text('Attribute group', 'Nhóm thuộc tính'),
-      ]} rows={visibleColumns.map((column) => [
-        column.name, column.name, term(column.type), term(column.meaning), term(column.unit),
-        term(column.group === 'Rotation' ? 'Other' : column.group),
-      ])} />
+      ]} rows={visibleColumns.map((column) => {
+        const documented = ingolstadt && Object.hasOwn(INGOLSTADT_COLUMNS, column.name.toLowerCase())
+          ? INGOLSTADT_COLUMNS[column.name.toLowerCase()] : null
+        const [meaning, unit, group] = documented ?? [
+          column.meaning, column.unit, column.group === 'Rotation' ? 'Other' : column.group,
+        ]
+        return [column.name, column.name, term(column.type), term(meaning), term(unit), term(group)]
+      })} />
       {result.columns.length > columnLimit && <button type="button" className="btn-secondary"
         aria-expanded={showAllColumns} onClick={() => setShowAllColumns(!showAllColumns)}>
         {showAllColumns ? text('Show fewer columns', 'Thu gọn danh sách cột') :
@@ -189,15 +254,21 @@ function Result({ job, text, term, number, unknown, organization, locale }) {
     </section>
     <section id="eda-result-recordings" className="sci-eda__section">
       <h3>{sections[2][1]}</h3>
-      <p>{organization}</p>
+      <p>{ingolstadt
+        ? text('Each CSV covers one recording interval. Different files are not assumed to form a continuous sequence.',
+          'Mỗi CSV chứa một khoảng ghi hình riêng. Không giả định các tệp nối liền nhau.')
+        : organization}</p>
       <Table headers={[
         text('File', 'Tên tệp'), text('Size', 'Dung lượng'), text('Records', 'Bản ghi'),
         text('Trajectories', 'Quỹ đạo'), text('Start', 'Bắt đầu'), text('End', 'Kết thúc'),
-        text('Duration', 'Thời lượng'), text('Typical step', 'Bước thời gian điển hình'), text('Frequency', 'Tần suất'),
+        text('Duration', 'Thời lượng'),
+        ingolstadt ? text('Nominal frame interval', 'Khoảng cách khung hình danh định') : text('Typical step', 'Bước thời gian điển hình'),
+        ingolstadt ? text('Nominal frequency', 'Tần suất danh định') : text('Frequency', 'Tần suất'),
       ]} rows={selection.map((item) => [
         item.session_id, item.filename, formatBytes(item.size, locale), number(item.observations), number(item.track_count),
         formatTime(item, false), formatTime(item, true), measured(item.time?.duration_seconds, 's'),
-        measured(item.time?.step_seconds, 's'), measured(item.time?.frequency_hz, 'Hz'),
+        ingolstadt ? '≈ ' + measured(1 / INGOLSTADT_NOMINAL_HZ, 's') : measured(item.time?.step_seconds, 's'),
+        measured(ingolstadt ? INGOLSTADT_NOMINAL_HZ : item.time?.frequency_hz, 'Hz'),
       ])} />
       {pages > 1 && <nav className="sci-eda__pagination" aria-label={text('File pages', 'Trang danh sách tệp')}>
         <button type="button" className="btn-secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>{text('Previous', 'Trước')}</button>
@@ -207,15 +278,23 @@ function Result({ job, text, term, number, unknown, organization, locale }) {
     </section>
     <section id="eda-result-feasibility" className="sci-eda__section">
       <h3>{sections[3][1]}</h3>
-      <FeatureFeasibility sessions={sessions} text={text} />
+      <FeatureFeasibility sessions={sessions} text={text} yingtian={yingtian} />
     </section>
   </div>
 }
 
 function EdaWorkspace({ datasetId, fileId }) {
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { language } = useLanguage()
-  const [tab, setTab] = useState(0)
+  const [selectedTab, setTab] = useState(0)
+  const featureView = searchParams.get('feature')
+  const tab = featureView ? 5 : selectedTab
+  const changeFeatureView = (view) => setSearchParams((current) => {
+    const next = new URLSearchParams(current)
+    if (view) next.set('feature', view)
+    else next.delete('feature')
+    return next
+  })
   const [openedUnivariate, setOpenedUnivariate] = useState(false)
   const [openedQuality, setOpenedQuality] = useState(false)
   const [openedOutliers, setOpenedOutliers] = useState(false)
@@ -227,6 +306,7 @@ function EdaWorkspace({ datasetId, fileId }) {
     job.scope === 'sessions' && selected.length === job.session_ids.length &&
     selected.every((id) => job.session_ids.includes(id)))
   const parts = source?.profile === 'tumdot'
+  const yingtian = source?.profile === 'swiftraj_yingtian'
   const text = (en, vi) => language === 'vi' ? vi : en
   const unknown = text('Unknown', 'Chưa xác định')
   const term = (value) => value == null ? unknown : language === 'vi' ? terms[value] ?? value : value
@@ -236,12 +316,15 @@ function EdaWorkspace({ datasetId, fileId }) {
   const organization = parts
     ? text('File parts; a shared recording and continuity have not been verified.',
       'Dữ liệu được tổ chức theo phần tệp; chưa xác minh chúng thuộc cùng một phiên hay ghi liên tục.')
+    : yingtian ? text('Each file is a recording session. Time is converted from frame indices using the session cadence; displayed in Nanjing time (UTC+8). Sessions are not assumed continuous.',
+      'Mỗi tệp là một phiên. Thời gian được quy đổi từ chỉ số khung hình theo nhịp ghi từng phiên và hiển thị theo giờ Nam Kinh (UTC+8). Không giả định các phiên ghi liên tục.')
     : ['pneuma', 'songdo'].includes(source?.profile)
       ? text('Files are organized by recording session. Session order does not imply continuity.',
         'Tệp được tổ chức theo phiên ghi nhận. Thứ tự phiên không đồng nghĩa với ghi liên tục.')
       : text('File organization is unverified; continuity is not assumed.',
         'Chưa xác minh cách tổ chức tệp; không giả định ghi liên tục.')
-  const groupId = searchParams.get('groupId')
+  const { groupId: routeGroupId } = useParams()
+  const groupId = routeGroupId || searchParams.get('groupId')
   const back = groupId ? `/scientist/datasets/groups/${encodeURIComponent(groupId)}` : '/scientist/datasets'
   const changeScope = (next) => {
     setScope(next)
@@ -257,6 +340,7 @@ function EdaWorkspace({ datasetId, fileId }) {
         {tabs.map(([en, vi], index) => <button type="button" className={tab === index ? 'btn-primary' : 'btn-secondary'}
           aria-pressed={tab === index} key={en} onClick={() => {
             setTab(index)
+            changeFeatureView(index === 5 ? 'results' : null)
             if (index === 1) setOpenedUnivariate(true)
             if (index === 2) setOpenedRelationships(true)
             if (index === 3) setOpenedQuality(true)
@@ -280,6 +364,10 @@ function EdaWorkspace({ datasetId, fileId }) {
       source={source} visible={tab === 2} text={text} number={number} />}
     {tab === 2 && !source && <p role="status">{loading ? text('Loading dataset…', 'Đang tải dataset…')
       : text('Dataset unavailable.', 'Không tải được dataset.')}</p>}
+    {tab === 5 && !source && <p role="status">{error || text('Loading dataset…', 'Đang tải dataset…')}</p>}
+    {(tab === 5) && source && <ScientistFeaturePanel key={`${datasetId}:${fileId}`} datasetId={datasetId} fileId={fileId}
+      source={source} text={text} number={number} measurement={featureView === 'measurement'}
+      onMeasurement={(open) => changeFeatureView(open ? 'measurement' : 'results')} />}
     {tab === 0 && <section className="sci-eda__understanding">
       <h2>{text(...tabs[0])}{source ? ` · ${source.dataset_name}` : ''}</h2>
       {loading && <div className="sci-state" role="status">{text('Loading dataset…', 'Đang tải thông tin dataset…')}</div>}
@@ -302,7 +390,7 @@ function EdaWorkspace({ datasetId, fileId }) {
           <fieldset disabled={busy} className="sci-eda__scope">
             <label className="sci-eda__field">{text('Analysis scope', 'Phạm vi phân tích')}
               <select className="admin-input" value={scope} onChange={(event) => changeScope(event.target.value)}>
-                <option value="all">{text('Entire dataset', 'Toàn bộ dataset')}</option>
+                <option value="all">{source.batch_scope ? text('Entire batch', 'Toàn bộ batch') : text('Entire dataset', 'Toàn bộ dataset')}</option>
                 <option value="single">{parts ? text('One file part', 'Một phần tệp') : text('One recording session', 'Một phiên ghi hình')}</option>
               </select>
             </label>
@@ -328,12 +416,23 @@ function EdaWorkspace({ datasetId, fileId }) {
               {' '}{job.completed_sessions}/{job.total_sessions} {text('files', 'tệp')} · {number(job.processed_rows)} {text('rows read', 'dòng đã đọc')}</>}
         </div>}
       </div>}
-      {matchesScope && job.status === 'COMPLETED' && job.result && <Result key={job.id} job={job} text={text} term={term} number={number} unknown={unknown} organization={organization} locale={locale} />}
+      {matchesScope && job.status === 'COMPLETED' && job.result && <Result key={job.id} job={job} text={text} term={term} number={number} unknown={unknown} organization={organization} locale={locale} yingtian={yingtian} ingolstadt={source?.profile === 'continuous_timelines'} />}
     </section>}
   </div>
 }
 
 export default function ScientistEdaPage() {
-  const { datasetId, fileId } = useParams()
+  const { datasetId, fileId, groupId } = useParams()
+  if (groupId) return <BatchEdaWorkspace key={groupId} groupId={groupId} />
   return <EdaWorkspace key={`${datasetId}:${fileId}`} datasetId={datasetId} fileId={fileId} />
+}
+
+function BatchEdaWorkspace({ groupId }) {
+  const { datasets, isLoading, error } = useGroupDatasets(groupId)
+  const { language } = useLanguage()
+  if (isLoading) return <div className="sci-state" role="status">{language === 'vi' ? 'Đang tải batch…' : 'Loading batch…'}</div>
+  if (error) return <div className="sci-state sci-state--error" role="alert">{error}</div>
+  const anchor = datasets[0]
+  if (!anchor) return <div className="sci-state">{language === 'vi' ? 'Batch chưa có dataset đã duyệt.' : 'No approved datasets in this batch.'}</div>
+  return <EdaWorkspace key={anchor.file_id} datasetId={anchor.dataset_id} fileId={anchor.file_id} />
 }

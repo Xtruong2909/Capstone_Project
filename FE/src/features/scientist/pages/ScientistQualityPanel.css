@@ -1,0 +1,152 @@
+.sci-quality .sci-quality__config {
+  padding: 1rem 1.15rem;
+  border: 1px solid #dce8f5;
+  border-radius: .85rem;
+  background: #f8fbff;
+}
+
+.sci-quality .sci-quality__scope {
+  grid-template-columns: minmax(0, 1fr) minmax(0, .85fr);
+  align-items: start;
+  justify-items: stretch;
+  gap: .85rem 1rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.sci-quality__scope > :nth-child(n+3) {
+  grid-column: 1 / -1;
+}
+
+.sci-quality .sci-quality__scope .sci-eda__field {
+  max-width: none;
+}
+
+.sci-quality__scope small {
+  color: #506782;
+}
+
+.sci-quality .sci-quality__scope button,
+.sci-quality__progress strong {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+}
+
+.sci-quality__progress {
+  display: grid;
+  gap: .65rem;
+  margin-top: 1rem;
+  padding: .85rem 1rem;
+  color: #1b4176;
+  background: #edf5ff;
+  border: 1px solid #ccdef6;
+  border-radius: .7rem;
+}
+
+.sci-quality__progress progress {
+  display: block;
+  width: 100%;
+  height: .7rem;
+  accent-color: #2563eb;
+}
+
+.sci-quality__progress-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem 1.3rem;
+  font-size: .88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sci-quality__results [data-quality-issue="missing"] {
+  background: #fff8e8;
+  border-color: #f5dc9e;
+}
+
+.sci-quality__results [data-quality-issue="invalid"] {
+  background: #fff2f2;
+  border-color: #f2cdcd;
+}
+
+.sci-quality__note {
+  margin: .8rem 0;
+  padding: .65rem .85rem;
+  border-left: 3px solid #6b9ce8;
+  border-radius: .35rem;
+  background: #f1f6fe;
+  color: #274666;
+}
+
+.sci-quality__results .sci-quality__filter {
+  margin-block: .85rem;
+}
+
+.sci-quality__results .sci-table-wrap {
+  margin-block: .75rem;
+}
+
+.sci-quality__gap-grid,
+.sci-quality__time-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem 1rem;
+}
+
+.sci-quality__cadence {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: .85rem 0;
+  padding: .8rem 1rem;
+  background: #f2f7fd;
+  border-radius: .7rem;
+}
+
+.sci-quality__time-metrics dt {
+  color: #506782;
+  font-size: .85rem;
+}
+
+.sci-quality__time-metrics dd {
+  margin: .2rem 0 0;
+  color: #183957;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.sci-quality__gap-card {
+  min-width: 0;
+  padding: .9rem 1rem;
+  border: 1px solid #dce8f5;
+  border-radius: .75rem;
+}
+
+.sci-quality__gap-card h4 {
+  margin: 0 0 .55rem;
+}
+
+.sci-quality__gap-count {
+  margin: 0;
+  color: #236047;
+}
+
+.sci-quality__gap-count[data-detected="true"] {
+  color: #8a520f;
+}
+
+.sci-quality__gap-count strong {
+  margin-right: .25rem;
+  font-size: 1.35rem;
+}
+
+.sci-quality__gap-card summary {
+  cursor: pointer;
+  color: #315d93;
+}
+
+@media (max-width: 640px) {
+  .sci-quality .sci-quality__scope,
+  .sci-quality__cadence,
+  .sci-quality__gap-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

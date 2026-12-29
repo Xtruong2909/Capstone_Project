@@ -18,6 +18,8 @@ from app.schemas.univariate import UnivariateRequest, UnivariateScope
 from app.services import eda_service as eda
 from app.services import univariate_service as uv
 from app.services.eda_outlier_statistics import summarize
+from app.services.eda_profile_service import select_profile
+from app.services.storage_service import resolve_dataset_file
 from app.services.univariate_statistics import ingest
 
 VERSION = "eda-outliers-v1"
@@ -32,7 +34,7 @@ def _folder(user: User) -> Path:
 
 
 def start(db: Session, user: User, dataset_id: UUID, file_id: UUID, request: EdaOutlierRequest) -> EdaJob:
-    _, entries, identity, _ = eda._inputs(db, user, dataset_id, file_id)
+    dataset, entries, identity, _ = eda._inputs(db, user, dataset_id, file_id)
     selected = str(request.session_id) if request.session_id else None
     entries = [entry for entry in entries if selected is None or selected == entry["id"]]
     if not entries or len(entries) > 500:
@@ -40,7 +42,10 @@ def start(db: Session, user: User, dataset_id: UUID, file_id: UUID, request: Eda
     revisions = [eda._source_revision(entry["path"]) for entry in entries]
     version = eda._digest([identity, revisions])
     threshold = request.threshold if request.threshold is not None else (1.5 if request.method == "iqr" else 3.0)
-    job_id = eda._digest([VERSION, file_id, version, selected, request.column, request.method, threshold])
+    signature = [VERSION, file_id, version, selected, request.column, request.method, threshold]
+    if select_profile(dataset.source, dataset.drone_id) == "swiftraj_yingtian":
+        signature.append("yingtian-outlier-time-v1")
+    job_id = eda._digest(signature)
     folder = _folder(user)
     key = folder / job_id
     with _lock:
@@ -155,8 +160,12 @@ def _calculate(job: EdaJob, folder: Path, item: dict, method: str, threshold: fl
                         eda._save(job, folder=folder)
 
                 scratch = work / "file.sqlite"
+                source_entry = entry
+                if item["profile"] == "swiftraj_yingtian" and entry["path"].startswith("s3://"):
+                    local = resolve_dataset_file(entry["path"], upload_root=eda.DATASET_UPLOAD_DIR)
+                    source_entry = {**entry, "path": str(local)}
                 with closing(sqlite3.connect(scratch)) as source:
-                    excluded = ingest(source, entry, eda.DATASET_UPLOAD_DIR, item["profile"], item["aliases"],
+                    excluded = ingest(source, source_entry, eda.DATASET_UPLOAD_DIR, item["profile"], item["aliases"],
                                       item["column"], 60, progress, track_column=item["track_column"],
                                       raw_only=True, keep_details=True)
                     valid = source.execute("SELECT count(*) FROM records").fetchone()[0]

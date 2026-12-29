@@ -19,6 +19,8 @@ test('quality report distinguishes rows, cells and interpolation and hides uncon
     assert.match(html, /Bản ghi có ô thiếu/)
     assert.match(html, /Ô bị thiếu/)
     assert.match(html, /25%/)
+    assert.match(html, /Cách tính và nguồn tham khảo/)
+    assert.match(html, /p = \(1 \/ 4\) × 100% ≈ 25%/)
     assert.doesNotMatch(html, /<h4>Dữ liệu nội suy<\/h4>/)
     assert.match(render({ ...result, interpolation: { valid: 2, count: 1, unknown: 2 } }), /50%/)
     const flags = render({ ...result, interpolation: { valid: 2, count: 1, unknown: 1, missing: 1, invalid: 0 } })

@@ -13,6 +13,26 @@ def analyze(folder: Path, name: str, contents: str) -> dict:
     return inspect_file(name, folder, folder / f"{name}.db", "tumdot", [], {}, 1.5, lambda _: None)
 
 
+@pytest.mark.parametrize(("filename", "step"), [
+    ("Yingtian_20220707_Y1Y2_F1_A.csv", .1),
+    ("Yingtian_20220707_Y1Y2_F1_B.csv", 1 / 6),
+])
+def test_swiftraj_quality_uses_native_vehicle_and_frame_columns(tmp_path: Path, filename: str, step: float) -> None:
+    path = tmp_path / "storage-key.csv"
+    path.write_text("vehicle_id,frame_index,lane_id,is_imputed\n"
+                    "1,0,20,0\n2,0,21,0\n2,1,21,1\n1,2,22,0\n2,2,22,0\n1,4,22,0\n",
+                    encoding="utf-8")
+    result = inspect_file(path.name, tmp_path, tmp_path / "quality.db", "swiftraj_yingtian",
+                          [], {"vehicle_id": "track_id"}, 1.5, lambda _: None, filename=filename)
+    assert result["missing_rows"] == 0
+    assert result["time"]["step"] == pytest.approx(step)
+    assert result["time"]["session"]["count"] == 1
+    assert result["time"]["tracks"]["count"] == 2
+    assert result["time"]["tracks"]["affected_tracks"] == 1
+    assert result["time"]["tracks"]["examples"][0]["track"] == "1"
+    assert result["time"]["tracks"]["largest_seconds"] == pytest.approx(2 * step)
+
+
 def test_quality_cells_flags_and_duplicates(tmp_path: Path) -> None:
     result = analyze(tmp_path, "part.csv",
         "timestamp,category,track_id,velocity_x,interpolated\n"

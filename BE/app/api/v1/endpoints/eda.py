@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Path, Query
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user
+from app.api.v1.endpoints.eda_features import features_router
 from app.database.database import get_db
 from app.models.user import User
 from app.schemas.eda import (
@@ -25,6 +26,7 @@ from app.services import (
 )
 
 router = APIRouter()
+router.include_router(features_router)
 
 
 @router.get("/{dataset_id}/files/{file_id}/relationships/variables")

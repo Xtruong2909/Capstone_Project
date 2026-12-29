@@ -16,6 +16,7 @@ from app.schemas.eda import EdaJob, EdaQualityRequest
 from app.services import eda_service as eda
 from app.services.eda_profile_service import select_profile
 from app.services.eda_quality_statistics import inspect_file
+from app.services.storage_service import resolve_dataset_file
 
 VERSION = "eda-quality-v5"
 PREVIOUS_VERSION = "eda-quality-v4"
@@ -66,10 +67,13 @@ def start(db: Session, user: User, dataset_id: UUID, file_id: UUID, request: Eda
         raise HTTPException(422, "Invalid file scope for quality analysis")
     revisions = [eda._source_revision(item["path"]) for item in chosen]
     version = eda._digest([identity, revisions])
-    job_id = eda._digest([VERSION, version, file_id, sorted(selected), request.multiplier])
+    profile_key = select_profile(dataset.source, dataset.drone_id)
+    signature = [VERSION, version, file_id, sorted(selected), request.multiplier]
+    if profile_key == "swiftraj_yingtian":
+        signature.append("yingtian-frame-gaps-v1")
+    job_id = eda._digest(signature)
     folder = _folder(user)
     key = folder / job_id
-    profile_key = select_profile(dataset.source, dataset.drone_id)
     with _lock:
         cached = _load(folder, job_id)
         if cached and cached.status == "COMPLETED":
@@ -168,8 +172,12 @@ def _run(job: EdaJob, folder: Path, entries: list[dict], revisions: list[str],
                     eda._save(job, folder=folder)
 
             with tempfile.TemporaryDirectory(prefix="quality-", dir=folder) as temporary:
-                result = inspect_file(entry["path"], eda.DATASET_UPLOAD_DIR, Path(temporary) / "quality.db",
-                                      profile, columns[entry["id"]], aliases, multiplier, progress)
+                path = entry["path"]
+                if profile == "swiftraj_yingtian" and path.startswith("s3://"):
+                    path = str(resolve_dataset_file(path, upload_root=eda.DATASET_UPLOAD_DIR))
+                result = inspect_file(path, eda.DATASET_UPLOAD_DIR, Path(temporary) / "quality.db",
+                                      profile, columns[entry["id"]], aliases, multiplier, progress,
+                                      filename=entry["filename"])
             if eda._source_revision(entry["path"]) != revision:
                 raise RuntimeError("Source data changed during analysis")
             files.append({**result, "id": entry["id"], "filename": entry["filename"]})

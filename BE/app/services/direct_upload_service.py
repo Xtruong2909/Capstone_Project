@@ -89,6 +89,11 @@ def start_direct_upload(db: Session, owner_id: UUID, payload: DirectUploadReques
         for metadata in parsed:
             dataset = crud_dataset.get_dataset_by_name(db, metadata.dataset_name)
             if dataset is not None and dataset.created_by != owner_id:
+                if metadata.drone_id.startswith(("continuous-timelines-", "swiftraj-yingtian-")):
+                    if payload.group_name and payload.group_name.strip():
+                        # Registration resolves the owner's isolated named batch and still checks dataset ownership.
+                        continue
+                    raise ValueError('Dataset đã thuộc tài khoản khác. Nhập tên batch mới để tải vào batch riêng.')
                 raise ValueError('Dataset đã thuộc tài khoản khác.')
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

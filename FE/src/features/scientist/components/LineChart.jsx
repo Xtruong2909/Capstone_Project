@@ -10,11 +10,12 @@ const PAD = { top: 16, right: 18, bottom: 28, left: 46 }
  * Clean dependency-free SVG line + area chart with data points and summary stats.
  * labels: string[] (x axis, ISO timestamps or text); values: (number|null)[]
  */
-export default function LineChart({ title, unit, labels = [], values = [], color = '#1668e3' }) {
+export default function LineChart({ title, unit, labels = [], values = [], color = '#1668e3', tickFormatter = formatTick,
+  tooltipFormatter = formatTooltipTime, minutes, minuteLabel, endMinute }) {
   const gradId = useId()
   const isSpeed = /speed|tốc độ/i.test(title)
 
-  const { linePath, areaPath, points, ticks, xLabels, min, max, avg, hasData } = useMemo(() => {
+  const { linePath, areaPath, points, ticks, xLabels, gaps, min, max, avg, hasData } = useMemo(() => {
     const nums = values.filter((v) => typeof v === 'number' && Number.isFinite(v))
     if (nums.length === 0) return { hasData: false }
 
@@ -36,7 +37,12 @@ export default function LineChart({ title, unit, labels = [], values = [], color
     const innerW = WIDTH - PAD.left - PAD.right
     const innerH = HEIGHT - PAD.top - PAD.bottom
     const stepX = values.length > 1 ? innerW / (values.length - 1) : 0
-    const toX = (i) => (values.length === 1 ? PAD.left + innerW / 2 : PAD.left + i * stepX)
+    const firstMinute = minutes?.[0]
+    const lastMinute = endMinute ?? minutes?.at(-1)
+    const timeScale = minutes?.length === values.length && lastMinute > firstMinute
+    const xAtMinute = (minute) => PAD.left + innerW * (minute - firstMinute) / (lastMinute - firstMinute)
+    const toX = (i) => timeScale ? xAtMinute(minutes[i]) :
+      values.length === 1 ? PAD.left + innerW / 2 : PAD.left + i * stepX
     const toY = (v) => PAD.top + innerH - ((v - lo) / (hi - lo)) * innerH
     const baselineY = PAD.top + innerH
 
@@ -45,15 +51,22 @@ export default function LineChart({ title, unit, labels = [], values = [], color
     let segmentStart = null
     let lastValidX = null
     const pts = []
+    const gaps = []
 
     values.forEach((v, i) => {
-      if (typeof v !== 'number' || !Number.isFinite(v)) {
+      const missing = typeof v !== 'number' || !Number.isFinite(v)
+      if (timeScale && missing) {
+        const left = Math.max(firstMinute, minutes[i] - .5)
+        const right = Math.min(lastMinute, (minutes[i + 1] ?? lastMinute + 1) - .5)
+        if (right > left) gaps.push({ x: xAtMinute(left), width: xAtMinute(right) - xAtMinute(left) })
+      }
+      if (missing || (timeScale && i > 0 && minutes[i] - minutes[i - 1] > 1)) {
         if (segmentStart !== null && lastValidX !== null) {
           area += `L${lastValidX.toFixed(1)},${baselineY.toFixed(1)} L${segmentStart.toFixed(1)},${baselineY.toFixed(1)} Z `
         }
         segmentStart = null
         lastValidX = null
-        return
+        if (missing) return
       }
       const x = toX(i)
       const y = toY(v)
@@ -71,8 +84,6 @@ export default function LineChart({ title, unit, labels = [], values = [], color
 
     if (segmentStart !== null && lastValidX !== null && pts.length > 1) {
       area += `L${lastValidX.toFixed(1)},${baselineY.toFixed(1)} L${segmentStart.toFixed(1)},${baselineY.toFixed(1)} Z`
-    } else {
-      area = ''
     }
 
     const yTicks = [0, 0.5, 1].map((r) => {
@@ -83,7 +94,10 @@ export default function LineChart({ title, unit, labels = [], values = [], color
     const pickIdx = [0, Math.floor((labels.length - 1) / 2), labels.length - 1].filter(
       (v, i, arr) => v >= 0 && arr.indexOf(v) === i
     )
-    const xl = pickIdx.map((i) => ({ x: toX(i), label: formatTick(labels[i]) }))
+    const middleMinute = Math.floor((firstMinute + lastMinute) / 2)
+    const xl = timeScale && minuteLabel
+      ? [...new Set([firstMinute, middleMinute, lastMinute])].map((value) => ({ x: xAtMinute(value), label: minuteLabel(value) }))
+      : pickIdx.map((i) => ({ x: toX(i), label: tickFormatter(labels[i]) }))
 
     return {
       linePath: d.trim(),
@@ -91,12 +105,13 @@ export default function LineChart({ title, unit, labels = [], values = [], color
       points: pts,
       ticks: yTicks,
       xLabels: xl,
+      gaps,
       min: rawMin,
       max: rawMax,
       avg: mean,
       hasData: true,
     }
-  }, [labels, values, isSpeed])
+  }, [labels, values, isSpeed, tickFormatter, minutes, minuteLabel, endMinute])
 
   const { activePoint, hoverHandlers } = useChartHover(points, {
     left: PAD.left, right: WIDTH - PAD.right, top: PAD.top, bottom: HEIGHT - PAD.bottom,
@@ -140,6 +155,8 @@ export default function LineChart({ title, unit, labels = [], values = [], color
             </linearGradient>
           </defs>
 
+          {gaps.map((gap, index) => <rect key={index} x={gap.x} y={PAD.top} width={gap.width}
+            height={HEIGHT - PAD.top - PAD.bottom} fill="#edf2f7" />)}
           {ticks.map((t, idx) => (
             <g key={idx}>
               <line
@@ -193,7 +210,7 @@ export default function LineChart({ title, unit, labels = [], values = [], color
                 stroke={color}
                 strokeWidth="2"
               >
-                <title>{`${formatTick(pt.label)}: ${isSpeed ? pt.v.toLocaleString('en-GB', { maximumFractionDigits: 2 }) : formatTrafficFlow(pt.v)}`}</title>
+                <title>{`${tickFormatter(pt.label)}: ${isSpeed ? pt.v.toLocaleString('en-GB', { maximumFractionDigits: 2 }) : formatTrafficFlow(pt.v)}`}</title>
               </circle>
             ))}
             {activePoint && (
@@ -209,7 +226,7 @@ export default function LineChart({ title, unit, labels = [], values = [], color
           </svg>
           {activePoint && (
             <div className="sci-chart__tooltip" style={tooltipPosition} aria-hidden="true">
-              <time>{formatTooltipTime(activePoint.label)}</time>
+              <time>{tooltipFormatter(activePoint.label)}</time>
               <strong style={{ color }}>
                 {isSpeed ? activePoint.v.toLocaleString('vi-VN', { maximumFractionDigits: 2 }) : formatTrafficFlow(activePoint.v)}
               </strong>

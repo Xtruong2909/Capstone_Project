@@ -123,11 +123,16 @@ def browser_upload(direct: SimpleNamespace, ticket: object, content: bytes) -> C
     return CompleteFileRequest(parts=parts)
 
 
+@pytest.mark.parametrize(("filename", "expected_source"), [
+    ("20181024_d1_0830_0900.csv", "pNEUMA"),
+    ("Intersection_1_pool-d1_15_54_47_16_1.csv", "TUMDOT-ING"),
+    ("Yingtian_20220707_Y1Y2_F1_A.csv", "SWIFTraj-Yingtian"),
+])
 def test_browser_upload_registers_all_sessions_without_local_staging(
-    direct: SimpleNamespace, tmp_path: Path,
+    direct: SimpleNamespace, tmp_path: Path, filename: str, expected_source: str,
 ) -> None:
     content = b'track_id,type\n1,car\n'
-    ticket = start(direct, '20181024_d1_0830_0900.csv', content)
+    ticket = start(direct, filename, content)
     urls = service.get_part_urls(direct.db, direct.owner, ticket.job_id, ticket.files[0].file_id,
                                  PartUrlsRequest(part_numbers=[1, 2]))
     assert len(urls.parts) == 2
@@ -140,12 +145,40 @@ def test_browser_upload_registers_all_sessions_without_local_staging(
     assert job.status == 'COMPLETED'
     assert job.result['uploaded_count'] == 1
     assert direct.db.sessions[0].checksum is None
+    assert direct.db.sessions[0].original_filename == filename
+    assert next(iter(direct.db.datasets.values())).source == expected_source
     assert job.upload_state['stage'] == 'DONE'
     assert result.stage == 'SAVING'
     assert direct.db.sessions[0].file_path.startswith('s3://test-private-bucket/')
     assert len(direct.s3.objects) == 1
     assert not list(tmp_path.rglob('*.csv'))
     assert not list(tmp_path.rglob('*.parquet'))
+
+
+def test_engineer_can_upload_existing_tumdot_recording_to_own_named_batch(direct: SimpleNamespace) -> None:
+    filename = "Intersection_1_pool-d1_15_54_47_16_1.csv"
+    content = b'timestep,track_id\n0.24,car-1\n'
+
+    def register(ticket: object, owner: object) -> None:
+        parts = browser_upload(direct, ticket, content)
+        service.complete_direct_file(direct.db, owner, ticket.job_id, ticket.files[0].file_id, parts)
+        assert service.queue_direct_upload(direct.db, owner, ticket.job_id)[1]
+        service.run_direct_upload(ticket.job_id, None)
+        assert direct.jobs[ticket.job_id].result['uploaded_count'] == 1
+
+    register(start(direct, filename, content), direct.owner)
+    engineer = uuid4()
+    files = [DirectFileRequest(filename=filename, size=len(content))]
+    with pytest.raises(HTTPException) as conflict:
+        service.start_direct_upload(direct.db, engineer, DirectUploadRequest(files=files))
+    assert conflict.value.status_code == 422
+    own_batch = service.start_direct_upload(
+        direct.db, engineer, DirectUploadRequest(files=files, group_name='DE Ingolstadt'),
+    )
+    register(own_batch, engineer)
+    assert {item.created_by for item in direct.db.datasets.values()} == {engineer, direct.owner}
+    assert len({item.group_id for item in direct.db.datasets.values()}) == 2
+    assert len(direct.s3.objects) == 2
 
 
 def test_completion_and_queue_retries_are_idempotent(direct: SimpleNamespace) -> None:

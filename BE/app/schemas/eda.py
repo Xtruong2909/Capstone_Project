@@ -16,8 +16,8 @@ class EdaQualityRequest(EdaRequest):
 
 
 class EdaRelationshipRequest(EdaRequest):
-    columns: list[str] = Field(min_length=2)
-    mode: Literal["pair", "matrix"] = "pair"
+    columns: list[str] = Field(default_factory=list)
+    mode: Literal["pair", "matrix", "auto"] = "pair"
 
 
 class EdaOutlierRequest(BaseModel):
@@ -34,6 +34,7 @@ class EdaSessionSource(BaseModel):
     filename: str
     size: int
     scheduled_start: datetime | None = None
+    scheduled_end: datetime | None = None
 
 
 class EdaSource(BaseModel):
@@ -41,6 +42,7 @@ class EdaSource(BaseModel):
     dataset_name: str
     source: str
     batch: str | None
+    batch_scope: bool = False
     format: str
     profile: str
     version: str
