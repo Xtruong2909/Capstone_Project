@@ -1,0 +1,164 @@
+{
+  "files": [
+    {
+      "file": "20180112.traffic",
+      "bytes": 26834377,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180112.traffic"
+    },
+    {
+      "file": "20180113.traffic",
+      "bytes": 24677772,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180113.traffic"
+    },
+    {
+      "file": "20180114.traffic",
+      "bytes": 23133527,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180114.traffic"
+    },
+    {
+      "file": "20180115.traffic",
+      "bytes": 25661476,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180115.traffic"
+    },
+    {
+      "file": "20180116.traffic",
+      "bytes": 26392011,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180116.traffic"
+    },
+    {
+      "file": "20180117.traffic",
+      "bytes": 26530287,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180117.traffic"
+    },
+    {
+      "file": "20180118.traffic",
+      "bytes": 26659010,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180118.traffic"
+    },
+    {
+      "file": "20180119.traffic",
+      "bytes": 26888618,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180119.traffic"
+    },
+    {
+      "file": "20180120.traffic",
+      "bytes": 25059057,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180120.traffic"
+    },
+    {
+      "file": "20180121.traffic",
+      "bytes": 23278165,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180121.traffic"
+    },
+    {
+      "file": "20180122.traffic",
+      "bytes": 23897595,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180122.traffic"
+    },
+    {
+      "file": "20180123.traffic",
+      "bytes": 25397162,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180123.traffic"
+    },
+    {
+      "file": "20180124.traffic",
+      "bytes": 26627720,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180124.traffic"
+    },
+    {
+      "file": "20180125.traffic",
+      "bytes": 26833942,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180125.traffic"
+    },
+    {
+      "file": "20180126.traffic",
+      "bytes": 26989057,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180126.traffic"
+    },
+    {
+      "file": "20180127.traffic",
+      "bytes": 25173910,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180127.traffic"
+    },
+    {
+      "file": "20180128.traffic",
+      "bytes": 23533208,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180128.traffic"
+    },
+    {
+      "file": "20180129.traffic",
+      "bytes": 26030905,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180129.traffic"
+    },
+    {
+      "file": "20180130.traffic",
+      "bytes": 26461650,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180130.traffic"
+    },
+    {
+      "file": "20180131.traffic",
+      "bytes": 26855065,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180131.traffic"
+    },
+    {
+      "file": "20180201.traffic",
+      "bytes": 26827681,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180201.traffic"
+    },
+    {
+      "file": "20180202.traffic",
+      "bytes": 26997731,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180202.traffic"
+    },
+    {
+      "file": "20180203.traffic",
+      "bytes": 25079552,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180203.traffic"
+    },
+    {
+      "file": "20180204.traffic",
+      "bytes": 23345487,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180204.traffic"
+    },
+    {
+      "file": "20180205.traffic",
+      "bytes": 26415659,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180205.traffic"
+    },
+    {
+      "file": "20180206.traffic",
+      "bytes": 26206796,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180206.traffic"
+    },
+    {
+      "file": "20180207.traffic",
+      "bytes": 26541034,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180207.traffic"
+    },
+    {
+      "file": "20180208.traffic",
+      "bytes": 26602185,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180208.traffic"
+    },
+    {
+      "file": "20180209.traffic",
+      "bytes": 26814294,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180209.traffic"
+    },
+    {
+      "file": "20180210.traffic",
+      "bytes": 24968790,
+      "source": "https://www.d.umn.edu/tdrl/traffic/20180210.traffic"
+    }
+  ],
+  "archive_bytes": 772713723,
+  "rows": 432000,
+  "columns": [
+    "timestamp",
+    "detector_id",
+    "traffic_volume",
+    "occupancy",
+    "speed"
+  ],
+  "csv_bytes": 13813191
+}

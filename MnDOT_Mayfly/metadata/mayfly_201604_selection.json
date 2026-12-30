@@ -1,0 +1,62 @@
+{
+  "start": "2016-04-01",
+  "end": "2016-04-30",
+  "source": "https://data.dot.state.mn.us/mayfly/",
+  "configuration_source": "https://data.dot.state.mn.us/iris_xml/metro_config.xml.gz",
+  "configuration_note": "IRIS current configuration used for detector metadata; coordinates are node positions, not independently verified as a historical survey. IDs and data availability were independently checked against April 2016 archives.",
+  "route": "I-94",
+  "direction": "WB",
+  "bin_seconds": 30,
+  "timestamp_convention": "Start of archive-local bin; slot 0 is 00:00:00, slot 2879 is 23:59:30. No UTC offset assigned.",
+  "units": {
+    "traffic_volume": "vehicles per 30 seconds",
+    "occupancy": "percent, as returned by Mayfly"
+  },
+  "detectors": [
+    {
+      "detector_id": "5001",
+      "label": "94/XiminsW4",
+      "category": "",
+      "abandoned": "f",
+      "node": "Ximinies Ln",
+      "latitude": "45.08667",
+      "longitude": "-93.41508"
+    },
+    {
+      "detector_id": "940",
+      "label": "94/US169W2",
+      "category": "",
+      "abandoned": "f",
+      "node": "U.S.169",
+      "latitude": "45.08395",
+      "longitude": "-93.40443"
+    },
+    {
+      "detector_id": "927",
+      "label": "94/HemlckW1",
+      "category": "",
+      "abandoned": "f",
+      "node": "Hemlock Ln",
+      "latitude": "45.08942",
+      "longitude": "-93.42909"
+    },
+    {
+      "detector_id": "953",
+      "label": "94/BooneAW1",
+      "category": "",
+      "abandoned": "f",
+      "node": "Boone Ave",
+      "latitude": "45.07965",
+      "longitude": "-93.3911"
+    },
+    {
+      "detector_id": "961",
+      "label": "94/WintkaW1",
+      "category": "",
+      "abandoned": "f",
+      "node": "Winnetka Ave",
+      "latitude": "45.07837",
+      "longitude": "-93.37883"
+    }
+  ]
+}

@@ -1,0 +1,151 @@
+{
+  "browser": "HTTP 200 for all five supplied endpoints; bodies retrieved through the shared browser",
+  "terminal_curl": "TCP connection timeout on the five supplied URLs",
+  "samples": [
+    {
+      "detector_id": "940",
+      "date": "20160401",
+      "counts": {
+        "bins": 2880,
+        "valid": 2880
+      },
+      "occupancy": {
+        "bins": 2880,
+        "valid": 2880
+      }
+    },
+    {
+      "detector_id": "940",
+      "date": "20160415",
+      "counts": {
+        "bins": 2880,
+        "valid": 2880
+      },
+      "occupancy": {
+        "bins": 2880,
+        "valid": 2880
+      }
+    },
+    {
+      "detector_id": "940",
+      "date": "20160430",
+      "counts": {
+        "bins": 2880,
+        "valid": 2880
+      },
+      "occupancy": {
+        "bins": 2880,
+        "valid": 2880
+      }
+    },
+    {
+      "detector_id": "927",
+      "date": "20160401",
+      "counts": {
+        "bins": 2880,
+        "valid": 2880
+      },
+      "occupancy": {
+        "bins": 2880,
+        "valid": 2879
+      }
+    },
+    {
+      "detector_id": "927",
+      "date": "20160415",
+      "counts": {
+        "bins": 2880,
+        "valid": 2880
+      },
+      "occupancy": {
+        "bins": 2880,
+        "valid": 2877
+      }
+    },
+    {
+      "detector_id": "927",
+      "date": "20160430",
+      "counts": {
+        "bins": 2880,
+        "valid": 2880
+      },
+      "occupancy": {
+        "bins": 2880,
+        "valid": 2880
+      }
+    },
+    {
+      "detector_id": "953",
+      "date": "20160401",
+      "counts": {
+        "bins": 2880,
+        "valid": 2880
+      },
+      "occupancy": {
+        "bins": 2880,
+        "valid": 2880
+      }
+    },
+    {
+      "detector_id": "953",
+      "date": "20160415",
+      "counts": {
+        "bins": 2880,
+        "valid": 2880
+      },
+      "occupancy": {
+        "bins": 2880,
+        "valid": 2880
+      }
+    },
+    {
+      "detector_id": "953",
+      "date": "20160430",
+      "counts": {
+        "bins": 2880,
+        "valid": 2880
+      },
+      "occupancy": {
+        "bins": 2880,
+        "valid": 2880
+      }
+    },
+    {
+      "detector_id": "961",
+      "date": "20160401",
+      "counts": {
+        "bins": 2880,
+        "valid": 2880
+      },
+      "occupancy": {
+        "bins": 2880,
+        "valid": 2880
+      }
+    },
+    {
+      "detector_id": "961",
+      "date": "20160415",
+      "counts": {
+        "bins": 2880,
+        "valid": 2878
+      },
+      "occupancy": {
+        "bins": 2880,
+        "valid": 2880
+      }
+    },
+    {
+      "detector_id": "961",
+      "date": "20160430",
+      "counts": {
+        "bins": 2880,
+        "valid": 2880
+      },
+      "occupancy": {
+        "bins": 2880,
+        "valid": 2880
+      }
+    }
+  ],
+  "terminal_python": "HTTP 200"
+}

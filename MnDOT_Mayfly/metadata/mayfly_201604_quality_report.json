@@ -1,0 +1,119 @@
+{
+  "rows": 432000,
+  "columns": [
+    "timestamp",
+    "detector_id",
+    "traffic_volume",
+    "occupancy"
+  ],
+  "csv_bytes": 13867583,
+  "start_date": "2016-04-01",
+  "end_date": "2016-04-30",
+  "bin_seconds": 30,
+  "detectors": [
+    {
+      "detector_id": "5001",
+      "expected_bins": 86400,
+      "first_timestamp": "2016-04-01T00:00:00",
+      "last_timestamp": "2016-04-30T23:59:30",
+      "absent_timestamps": 0,
+      "duplicate_timestamps": 0,
+      "out_of_grid_timestamps": 0,
+      "consecutive_deltas_not_30s": 0,
+      "valid_volume_and_occupancy_percent": 99.9699074074074,
+      "missing_or_invalid_percent_by_field": {
+        "traffic_volume": 0.008101851851851851,
+        "occupancy": 0.028935185185185185
+      },
+      "rows": 86400,
+      "valid_volume_and_occupancy": 86374,
+      "traffic_volume_missing": 7,
+      "occupancy_missing": 7,
+      "occupancy_out_of_range": 18
+    },
+    {
+      "detector_id": "940",
+      "expected_bins": 86400,
+      "first_timestamp": "2016-04-01T00:00:00",
+      "last_timestamp": "2016-04-30T23:59:30",
+      "absent_timestamps": 0,
+      "duplicate_timestamps": 0,
+      "out_of_grid_timestamps": 0,
+      "consecutive_deltas_not_30s": 0,
+      "valid_volume_and_occupancy_percent": 99.92245370370371,
+      "missing_or_invalid_percent_by_field": {
+        "traffic_volume": 0.006944444444444444,
+        "occupancy": 0.0775462962962963
+      },
+      "rows": 86400,
+      "valid_volume_and_occupancy": 86333,
+      "traffic_volume_missing": 6,
+      "occupancy_missing": 10,
+      "occupancy_out_of_range": 57
+    },
+    {
+      "detector_id": "927",
+      "expected_bins": 86400,
+      "first_timestamp": "2016-04-01T00:00:00",
+      "last_timestamp": "2016-04-30T23:59:30",
+      "absent_timestamps": 0,
+      "duplicate_timestamps": 0,
+      "out_of_grid_timestamps": 0,
+      "consecutive_deltas_not_30s": 0,
+      "valid_volume_and_occupancy_percent": 99.94097222222223,
+      "missing_or_invalid_percent_by_field": {
+        "traffic_volume": 0.008101851851851851,
+        "occupancy": 0.059027777777777776
+      },
+      "rows": 86400,
+      "valid_volume_and_occupancy": 86349,
+      "occupancy_out_of_range": 43,
+      "traffic_volume_missing": 7,
+      "occupancy_missing": 8
+    },
+    {
+      "detector_id": "953",
+      "expected_bins": 86400,
+      "first_timestamp": "2016-04-01T00:00:00",
+      "last_timestamp": "2016-04-30T23:59:30",
+      "absent_timestamps": 0,
+      "duplicate_timestamps": 0,
+      "out_of_grid_timestamps": 0,
+      "consecutive_deltas_not_30s": 0,
+      "valid_volume_and_occupancy_percent": 99.98726851851852,
+      "missing_or_invalid_percent_by_field": {
+        "traffic_volume": 0.006944444444444444,
+        "occupancy": 0.01273148148148148
+      },
+      "rows": 86400,
+      "valid_volume_and_occupancy": 86389,
+      "traffic_volume_missing": 6,
+      "occupancy_missing": 6,
+      "occupancy_out_of_range": 5
+    },
+    {
+      "detector_id": "961",
+      "expected_bins": 86400,
+      "first_timestamp": "2016-04-01T00:00:00",
+      "last_timestamp": "2016-04-30T23:59:30",
+      "absent_timestamps": 0,
+      "duplicate_timestamps": 0,
+      "out_of_grid_timestamps": 0,
+      "consecutive_deltas_not_30s": 0,
+      "valid_volume_and_occupancy_percent": 99.94907407407408,
+      "missing_or_invalid_percent_by_field": {
+        "traffic_volume": 0.046296296296296294,
+        "occupancy": 0.011574074074074073
+      },
+      "rows": 86400,
+      "valid_volume_and_occupancy": 86356,
+      "traffic_volume_missing": 40,
+      "occupancy_missing": 6,
+      "occupancy_out_of_range": 4
+    }
+  ],
+  "negative_codes": {
+    "traffic_volume": {},
+    "occupancy": {}
+  }
+}

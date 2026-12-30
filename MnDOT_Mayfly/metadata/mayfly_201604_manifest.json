@@ -1,0 +1,3005 @@
+{
+  "files": [
+    {
+      "date": "2016-04-01",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160401_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160401&detector=5001",
+      "bytes": 6325,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-01",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160401_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160401&detector=5001",
+      "bytes": 12896,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-01",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160401_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160401&detector=940",
+      "bytes": 6246,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-01",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160401_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160401&detector=940",
+      "bytes": 13726,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-01",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160401_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160401&detector=927",
+      "bytes": 6325,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-01",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160401_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160401&detector=927",
+      "bytes": 14243,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-01",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160401_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160401&detector=953",
+      "bytes": 6655,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-01",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160401_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160401&detector=953",
+      "bytes": 14476,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-01",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160401_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160401&detector=961",
+      "bytes": 6866,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-01",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160401_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160401&detector=961",
+      "bytes": 14550,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-02",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160402_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160402&detector=5001",
+      "bytes": 5836,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-02",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160402_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160402&detector=5001",
+      "bytes": 12035,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-02",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160402_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160402&detector=940",
+      "bytes": 6034,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-02",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160402_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160402&detector=940",
+      "bytes": 13286,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-02",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160402_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160402&detector=927",
+      "bytes": 5953,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-02",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160402_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160402&detector=927",
+      "bytes": 13543,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-02",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160402_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160402&detector=953",
+      "bytes": 6185,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-02",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160402_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160402&detector=953",
+      "bytes": 13790,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-02",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160402_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160402&detector=961",
+      "bytes": 6304,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-02",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160402_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160402&detector=961",
+      "bytes": 13880,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-03",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160403_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160403&detector=5001",
+      "bytes": 5814,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-03",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160403_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160403&detector=5001",
+      "bytes": 11413,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-03",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160403_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160403&detector=940",
+      "bytes": 5911,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-03",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160403_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160403&detector=940",
+      "bytes": 12870,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-03",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160403_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160403&detector=927",
+      "bytes": 5915,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-03",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160403_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160403&detector=927",
+      "bytes": 13074,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-03",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160403_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160403&detector=953",
+      "bytes": 6044,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-03",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160403_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160403&detector=953",
+      "bytes": 13298,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-03",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160403_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160403&detector=961",
+      "bytes": 6105,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-03",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160403_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160403&detector=961",
+      "bytes": 13389,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-04",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160404_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160404&detector=5001",
+      "bytes": 6218,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-04",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160404_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160404&detector=5001",
+      "bytes": 12481,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-04",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160404_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160404&detector=940",
+      "bytes": 6142,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-04",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160404_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160404&detector=940",
+      "bytes": 13419,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-04",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160404_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160404&detector=927",
+      "bytes": 6218,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-04",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160404_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160404&detector=927",
+      "bytes": 13859,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-04",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160404_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160404&detector=953",
+      "bytes": 6524,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-04",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160404_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160404&detector=953",
+      "bytes": 14109,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-04",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160404_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160404&detector=961",
+      "bytes": 6740,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-04",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160404_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160404&detector=961",
+      "bytes": 14260,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-05",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160405_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160405&detector=5001",
+      "bytes": 6231,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-05",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160405_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160405&detector=5001",
+      "bytes": 12629,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-05",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160405_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160405&detector=940",
+      "bytes": 6134,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-05",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160405_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160405&detector=940",
+      "bytes": 13420,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-05",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160405_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160405&detector=927",
+      "bytes": 6271,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-05",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160405_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160405&detector=927",
+      "bytes": 13955,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-05",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160405_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160405&detector=953",
+      "bytes": 6539,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-05",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160405_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160405&detector=953",
+      "bytes": 14281,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-05",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160405_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160405&detector=961",
+      "bytes": 6773,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-05",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160405_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160405&detector=961",
+      "bytes": 14449,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-06",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160406_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160406&detector=5001",
+      "bytes": 6240,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-06",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160406_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160406&detector=5001",
+      "bytes": 12607,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-06",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160406_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160406&detector=940",
+      "bytes": 6161,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-06",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160406_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160406&detector=940",
+      "bytes": 13507,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-06",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160406_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160406&detector=927",
+      "bytes": 6244,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-06",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160406_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160406&detector=927",
+      "bytes": 13958,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-06",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160406_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160406&detector=953",
+      "bytes": 6566,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-06",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160406_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160406&detector=953",
+      "bytes": 14286,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-06",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160406_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160406&detector=961",
+      "bytes": 6777,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-06",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160406_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160406&detector=961",
+      "bytes": 14376,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-07",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160407_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160407&detector=5001",
+      "bytes": 6276,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-07",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160407_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160407&detector=5001",
+      "bytes": 12833,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-07",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160407_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160407&detector=940",
+      "bytes": 6125,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-07",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160407_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160407&detector=940",
+      "bytes": 13631,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-07",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160407_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160407&detector=927",
+      "bytes": 6251,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-07",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160407_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160407&detector=927",
+      "bytes": 14086,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-07",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160407_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160407&detector=953",
+      "bytes": 6634,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-07",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160407_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160407&detector=953",
+      "bytes": 14405,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-07",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160407_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160407&detector=961",
+      "bytes": 6847,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-07",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160407_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160407&detector=961",
+      "bytes": 14463,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-08",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160408_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160408&detector=5001",
+      "bytes": 6267,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-08",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160408_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160408&detector=5001",
+      "bytes": 12815,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-08",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160408_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160408&detector=940",
+      "bytes": 6198,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-08",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160408_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160408&detector=940",
+      "bytes": 13656,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-08",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160408_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160408&detector=927",
+      "bytes": 6228,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-08",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160408_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160408&detector=927",
+      "bytes": 14126,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-08",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160408_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160408&detector=953",
+      "bytes": 6626,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-08",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160408_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160408&detector=953",
+      "bytes": 14485,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-08",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160408_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160408&detector=961",
+      "bytes": 6819,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-08",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160408_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160408&detector=961",
+      "bytes": 14461,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-09",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160409_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160409&detector=5001",
+      "bytes": 5834,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-09",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160409_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160409&detector=5001",
+      "bytes": 11873,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-09",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160409_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160409&detector=940",
+      "bytes": 6038,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-09",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160409_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160409&detector=940",
+      "bytes": 13271,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-09",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160409_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160409&detector=927",
+      "bytes": 6052,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-09",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160409_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160409&detector=927",
+      "bytes": 13607,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-09",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160409_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160409&detector=953",
+      "bytes": 6317,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-09",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160409_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160409&detector=953",
+      "bytes": 13928,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-09",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160409_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160409&detector=961",
+      "bytes": 6370,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-09",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160409_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160409&detector=961",
+      "bytes": 13972,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-10",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160410_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160410&detector=5001",
+      "bytes": 5793,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-10",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160410_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160410&detector=5001",
+      "bytes": 11450,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-10",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160410_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160410&detector=940",
+      "bytes": 5921,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-10",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160410_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160410&detector=940",
+      "bytes": 12892,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-10",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160410_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160410&detector=927",
+      "bytes": 5927,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-10",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160410_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160410&detector=927",
+      "bytes": 13112,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-10",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160410_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160410&detector=953",
+      "bytes": 6062,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-10",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160410_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160410&detector=953",
+      "bytes": 13227,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-10",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160410_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160410&detector=961",
+      "bytes": 6100,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-10",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160410_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160410&detector=961",
+      "bytes": 13491,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-11",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160411_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160411&detector=5001",
+      "bytes": 6246,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-11",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160411_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160411&detector=5001",
+      "bytes": 12510,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-11",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160411_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160411&detector=940",
+      "bytes": 6139,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-11",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160411_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160411&detector=940",
+      "bytes": 13421,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-11",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160411_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160411&detector=927",
+      "bytes": 6236,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-11",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160411_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160411&detector=927",
+      "bytes": 13858,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-11",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160411_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160411&detector=953",
+      "bytes": 6560,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-11",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160411_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160411&detector=953",
+      "bytes": 14156,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-11",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160411_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160411&detector=961",
+      "bytes": 6742,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-11",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160411_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160411&detector=961",
+      "bytes": 14278,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-12",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160412_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160412&detector=5001",
+      "bytes": 6289,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-12",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160412_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160412&detector=5001",
+      "bytes": 12607,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-12",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160412_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160412&detector=940",
+      "bytes": 6205,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-12",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160412_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160412&detector=940",
+      "bytes": 13577,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-12",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160412_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160412&detector=927",
+      "bytes": 6291,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-12",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160412_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160412&detector=927",
+      "bytes": 14096,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-12",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160412_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160412&detector=953",
+      "bytes": 6618,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-12",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160412_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160412&detector=953",
+      "bytes": 14230,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-12",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160412_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160412&detector=961",
+      "bytes": 6838,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-12",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160412_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160412&detector=961",
+      "bytes": 14396,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-13",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160413_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160413&detector=5001",
+      "bytes": 6326,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-13",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160413_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160413&detector=5001",
+      "bytes": 12786,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-13",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160413_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160413&detector=940",
+      "bytes": 6205,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-13",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160413_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160413&detector=940",
+      "bytes": 13586,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-13",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160413_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160413&detector=927",
+      "bytes": 6298,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-13",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160413_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160413&detector=927",
+      "bytes": 14149,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-13",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160413_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160413&detector=953",
+      "bytes": 6659,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-13",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160413_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160413&detector=953",
+      "bytes": 14343,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-13",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160413_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160413&detector=961",
+      "bytes": 6882,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-13",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160413_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160413&detector=961",
+      "bytes": 14477,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-14",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160414_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160414&detector=5001",
+      "bytes": 6354,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-14",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160414_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160414&detector=5001",
+      "bytes": 12694,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-14",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160414_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160414&detector=940",
+      "bytes": 6199,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-14",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160414_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160414&detector=940",
+      "bytes": 13692,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-14",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160414_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160414&detector=927",
+      "bytes": 6320,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-14",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160414_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160414&detector=927",
+      "bytes": 14178,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-14",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160414_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160414&detector=953",
+      "bytes": 6624,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-14",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160414_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160414&detector=953",
+      "bytes": 14401,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-14",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160414_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160414&detector=961",
+      "bytes": 6846,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-14",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160414_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160414&detector=961",
+      "bytes": 14513,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-15",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160415_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160415&detector=5001",
+      "bytes": 6362,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-15",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160415_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160415&detector=5001",
+      "bytes": 12881,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-15",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160415_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160415&detector=940",
+      "bytes": 6238,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-15",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160415_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160415&detector=940",
+      "bytes": 13828,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-15",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160415_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160415&detector=927",
+      "bytes": 6327,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-15",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160415_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160415&detector=927",
+      "bytes": 14269,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-15",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160415_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160415&detector=953",
+      "bytes": 6688,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-15",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160415_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160415&detector=953",
+      "bytes": 14438,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-15",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160415_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160415&detector=961",
+      "bytes": 6879,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-15",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160415_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160415&detector=961",
+      "bytes": 14529,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-16",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160416_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160416&detector=5001",
+      "bytes": 5847,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-16",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160416_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160416&detector=5001",
+      "bytes": 12167,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-16",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160416_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160416&detector=940",
+      "bytes": 6041,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-16",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160416_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160416&detector=940",
+      "bytes": 13305,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-16",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160416_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160416&detector=927",
+      "bytes": 6076,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-16",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160416_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160416&detector=927",
+      "bytes": 13617,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-16",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160416_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160416&detector=953",
+      "bytes": 6342,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-16",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160416_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160416&detector=953",
+      "bytes": 13916,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-16",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160416_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160416&detector=961",
+      "bytes": 6444,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-16",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160416_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160416&detector=961",
+      "bytes": 13885,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-17",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160417_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160417&detector=5001",
+      "bytes": 5806,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-17",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160417_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160417&detector=5001",
+      "bytes": 11516,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-17",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160417_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160417&detector=940",
+      "bytes": 5939,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-17",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160417_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160417&detector=940",
+      "bytes": 12899,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-17",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160417_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160417&detector=927",
+      "bytes": 5974,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-17",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160417_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160417&detector=927",
+      "bytes": 13070,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-17",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160417_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160417&detector=953",
+      "bytes": 6147,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-17",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160417_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160417&detector=953",
+      "bytes": 13482,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-17",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160417_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160417&detector=961",
+      "bytes": 6209,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-17",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160417_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160417&detector=961",
+      "bytes": 13586,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-18",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160418_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160418&detector=5001",
+      "bytes": 6282,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-18",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160418_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160418&detector=5001",
+      "bytes": 12623,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-18",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160418_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160418&detector=940",
+      "bytes": 6161,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-18",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160418_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160418&detector=940",
+      "bytes": 13414,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-18",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160418_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160418&detector=927",
+      "bytes": 6318,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-18",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160418_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160418&detector=927",
+      "bytes": 13903,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-18",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160418_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160418&detector=953",
+      "bytes": 6563,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-18",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160418_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160418&detector=953",
+      "bytes": 14242,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-18",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160418_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160418&detector=961",
+      "bytes": 6833,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-18",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160418_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160418&detector=961",
+      "bytes": 14322,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-19",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160419_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160419&detector=5001",
+      "bytes": 6281,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-19",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160419_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160419&detector=5001",
+      "bytes": 12627,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-19",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160419_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160419&detector=940",
+      "bytes": 6185,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-19",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160419_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160419&detector=940",
+      "bytes": 13598,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-19",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160419_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160419&detector=927",
+      "bytes": 6331,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-19",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160419_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160419&detector=927",
+      "bytes": 14071,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-19",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160419_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160419&detector=953",
+      "bytes": 6610,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-19",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160419_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160419&detector=953",
+      "bytes": 14324,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-19",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160419_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160419&detector=961",
+      "bytes": 6842,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-19",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160419_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160419&detector=961",
+      "bytes": 14350,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-20",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160420_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160420&detector=5001",
+      "bytes": 6175,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-20",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160420_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160420&detector=5001",
+      "bytes": 12831,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-20",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160420_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160420&detector=940",
+      "bytes": 6039,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-20",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160420_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160420&detector=940",
+      "bytes": 13972,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-20",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160420_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160420&detector=927",
+      "bytes": 6427,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-20",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160420_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160420&detector=927",
+      "bytes": 14580,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-20",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160420_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160420&detector=953",
+      "bytes": 6671,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-20",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160420_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160420&detector=953",
+      "bytes": 14415,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-20",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160420_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160420&detector=961",
+      "bytes": 6854,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-20",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160420_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160420&detector=961",
+      "bytes": 14537,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-21",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160421_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160421&detector=5001",
+      "bytes": 6119,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-21",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160421_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160421&detector=5001",
+      "bytes": 12706,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-21",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160421_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160421&detector=940",
+      "bytes": 6064,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-21",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160421_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160421&detector=940",
+      "bytes": 13920,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-21",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160421_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160421&detector=927",
+      "bytes": 6371,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-21",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160421_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160421&detector=927",
+      "bytes": 14537,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-21",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160421_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160421&detector=953",
+      "bytes": 6682,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-21",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160421_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160421&detector=953",
+      "bytes": 14646,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-21",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160421_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160421&detector=961",
+      "bytes": 6819,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-21",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160421_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160421&detector=961",
+      "bytes": 14522,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-22",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160422_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160422&detector=5001",
+      "bytes": 6206,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-22",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160422_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160422&detector=5001",
+      "bytes": 12875,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-22",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160422_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160422&detector=940",
+      "bytes": 6160,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-22",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160422_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160422&detector=940",
+      "bytes": 14073,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-22",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160422_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160422&detector=927",
+      "bytes": 6498,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-22",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160422_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160422&detector=927",
+      "bytes": 14671,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-22",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160422_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160422&detector=953",
+      "bytes": 6742,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-22",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160422_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160422&detector=953",
+      "bytes": 14714,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-22",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160422_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160422&detector=961",
+      "bytes": 6913,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-22",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160422_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160422&detector=961",
+      "bytes": 14740,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-23",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160423_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160423&detector=5001",
+      "bytes": 5767,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-23",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160423_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160423&detector=5001",
+      "bytes": 11631,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-23",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160423_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160423&detector=940",
+      "bytes": 6095,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-23",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160423_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160423&detector=940",
+      "bytes": 14011,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-23",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160423_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160423&detector=927",
+      "bytes": 6262,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-23",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160423_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160423&detector=927",
+      "bytes": 14475,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-23",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160423_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160423&detector=953",
+      "bytes": 6483,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-23",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160423_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160423&detector=953",
+      "bytes": 14159,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-23",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160423_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160423&detector=961",
+      "bytes": 6481,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-23",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160423_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160423&detector=961",
+      "bytes": 13999,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-24",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160424_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160424&detector=5001",
+      "bytes": 5772,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-24",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160424_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160424&detector=5001",
+      "bytes": 10894,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-24",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160424_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160424&detector=940",
+      "bytes": 6182,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-24",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160424_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160424&detector=940",
+      "bytes": 13383,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-24",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160424_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160424&detector=927",
+      "bytes": 6443,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-24",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160424_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160424&detector=927",
+      "bytes": 14241,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-24",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160424_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160424&detector=953",
+      "bytes": 6248,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-24",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160424_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160424&detector=953",
+      "bytes": 13733,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-24",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160424_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160424&detector=961",
+      "bytes": 6223,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-24",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160424_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160424&detector=961",
+      "bytes": 13670,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-25",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160425_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160425&detector=5001",
+      "bytes": 6084,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-25",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160425_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160425&detector=5001",
+      "bytes": 12221,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-25",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160425_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160425&detector=940",
+      "bytes": 6099,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-25",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160425_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160425&detector=940",
+      "bytes": 13596,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-25",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160425_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160425&detector=927",
+      "bytes": 6391,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-25",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160425_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160425&detector=927",
+      "bytes": 14226,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-25",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160425_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160425&detector=953",
+      "bytes": 6611,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-25",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160425_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160425&detector=953",
+      "bytes": 14261,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-25",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160425_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160425&detector=961",
+      "bytes": 6794,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-25",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160425_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160425&detector=961",
+      "bytes": 14175,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-26",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160426_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160426&detector=5001",
+      "bytes": 6110,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-26",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160426_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160426&detector=5001",
+      "bytes": 12347,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-26",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160426_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160426&detector=940",
+      "bytes": 6041,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-26",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160426_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160426&detector=940",
+      "bytes": 13776,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-26",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160426_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160426&detector=927",
+      "bytes": 6411,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-26",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160426_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160426&detector=927",
+      "bytes": 14406,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-26",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160426_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160426&detector=953",
+      "bytes": 6613,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-26",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160426_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160426&detector=953",
+      "bytes": 14352,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-26",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160426_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160426&detector=961",
+      "bytes": 6832,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-26",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160426_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160426&detector=961",
+      "bytes": 14427,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-27",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160427_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160427&detector=5001",
+      "bytes": 6088,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-27",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160427_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160427&detector=5001",
+      "bytes": 12472,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-27",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160427_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160427&detector=940",
+      "bytes": 6087,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-27",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160427_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160427&detector=940",
+      "bytes": 13930,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-27",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160427_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160427&detector=927",
+      "bytes": 6394,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-27",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160427_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160427&detector=927",
+      "bytes": 14469,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-27",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160427_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160427&detector=953",
+      "bytes": 6640,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-27",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160427_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160427&detector=953",
+      "bytes": 14499,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-27",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160427_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160427&detector=961",
+      "bytes": 6868,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-27",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160427_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160427&detector=961",
+      "bytes": 14571,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-28",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160428_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160428&detector=5001",
+      "bytes": 6081,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-28",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160428_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160428&detector=5001",
+      "bytes": 12598,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-28",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160428_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160428&detector=940",
+      "bytes": 6037,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-28",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160428_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160428&detector=940",
+      "bytes": 13931,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-28",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160428_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160428&detector=927",
+      "bytes": 6350,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-28",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160428_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160428&detector=927",
+      "bytes": 14568,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-28",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160428_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160428&detector=953",
+      "bytes": 6640,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-28",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160428_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160428&detector=953",
+      "bytes": 14530,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-28",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160428_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160428&detector=961",
+      "bytes": 6861,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-28",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160428_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160428&detector=961",
+      "bytes": 14576,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-29",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160429_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160429&detector=5001",
+      "bytes": 6212,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-29",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160429_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160429&detector=5001",
+      "bytes": 12877,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-29",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160429_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160429&detector=940",
+      "bytes": 6187,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-29",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160429_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160429&detector=940",
+      "bytes": 14007,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-29",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160429_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160429&detector=927",
+      "bytes": 6612,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-29",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160429_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160429&detector=927",
+      "bytes": 14683,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-29",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160429_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160429&detector=953",
+      "bytes": 6795,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-29",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160429_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160429&detector=953",
+      "bytes": 14703,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-29",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160429_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160429&detector=961",
+      "bytes": 6953,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-29",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160429_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160429&detector=961",
+      "bytes": 14690,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-30",
+      "detector_id": "5001",
+      "metric": "counts",
+      "file": "20160430_5001_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160430&detector=5001",
+      "bytes": 5806,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-30",
+      "detector_id": "5001",
+      "metric": "occupancy",
+      "file": "20160430_5001_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160430&detector=5001",
+      "bytes": 11918,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-30",
+      "detector_id": "940",
+      "metric": "counts",
+      "file": "20160430_940_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160430&detector=940",
+      "bytes": 6117,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-30",
+      "detector_id": "940",
+      "metric": "occupancy",
+      "file": "20160430_940_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160430&detector=940",
+      "bytes": 13509,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-30",
+      "detector_id": "927",
+      "metric": "counts",
+      "file": "20160430_927_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160430&detector=927",
+      "bytes": 6226,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-30",
+      "detector_id": "927",
+      "metric": "occupancy",
+      "file": "20160430_927_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160430&detector=927",
+      "bytes": 14004,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-30",
+      "detector_id": "953",
+      "metric": "counts",
+      "file": "20160430_953_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160430&detector=953",
+      "bytes": 6392,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-30",
+      "detector_id": "953",
+      "metric": "occupancy",
+      "file": "20160430_953_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160430&detector=953",
+      "bytes": 14046,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-30",
+      "detector_id": "961",
+      "metric": "counts",
+      "file": "20160430_961_counts.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/counts?date=20160430&detector=961",
+      "bytes": 6426,
+      "bins": 2880
+    },
+    {
+      "date": "2016-04-30",
+      "detector_id": "961",
+      "metric": "occupancy",
+      "file": "20160430_961_occupancy.json",
+      "source": "cached",
+      "request_url": "https://data.dot.state.mn.us/mayfly/occupancy?date=20160430&detector=961",
+      "bytes": 13963,
+      "bins": 2880
+    }
+  ],
+  "errors": []
+}

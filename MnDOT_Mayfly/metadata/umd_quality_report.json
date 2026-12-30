@@ -1,0 +1,131 @@
+{
+  "rows": 432000,
+  "columns": [
+    "timestamp",
+    "detector_id",
+    "traffic_volume",
+    "occupancy",
+    "speed"
+  ],
+  "csv_bytes": 13813191,
+  "start_date": "2018-01-12",
+  "end_date": "2018-02-10",
+  "bin_seconds": 30,
+  "detectors": [
+    {
+      "detector_id": "1635",
+      "expected_bins": 86400,
+      "first_timestamp": "2018-01-12T00:00:00",
+      "last_timestamp": "2018-02-10T23:59:30",
+      "absent_timestamps": 0,
+      "duplicate_timestamps": 0,
+      "out_of_grid_timestamps": 0,
+      "consecutive_deltas_not_30s": 0,
+      "valid_volume_and_occupancy_percent": 99.98842592592592,
+      "missing_or_invalid_percent_by_field": {
+        "traffic_volume": 0.011574074074074073,
+        "occupancy": 0.011574074074074073,
+        "speed": 100.0
+      },
+      "rows": 86400,
+      "speed_missing": 86400,
+      "valid_volume_and_occupancy": 86390,
+      "traffic_volume_negative": 10,
+      "occupancy_negative": 10
+    },
+    {
+      "detector_id": "1641",
+      "expected_bins": 86400,
+      "first_timestamp": "2018-01-12T00:00:00",
+      "last_timestamp": "2018-02-10T23:59:30",
+      "absent_timestamps": 0,
+      "duplicate_timestamps": 0,
+      "out_of_grid_timestamps": 0,
+      "consecutive_deltas_not_30s": 0,
+      "valid_volume_and_occupancy_percent": 99.98842592592592,
+      "missing_or_invalid_percent_by_field": {
+        "traffic_volume": 0.011574074074074073,
+        "occupancy": 0.011574074074074073,
+        "speed": 100.0
+      },
+      "rows": 86400,
+      "speed_missing": 86400,
+      "valid_volume_and_occupancy": 86390,
+      "traffic_volume_negative": 10,
+      "occupancy_negative": 10
+    },
+    {
+      "detector_id": "1645",
+      "expected_bins": 86400,
+      "first_timestamp": "2018-01-12T00:00:00",
+      "last_timestamp": "2018-02-10T23:59:30",
+      "absent_timestamps": 0,
+      "duplicate_timestamps": 0,
+      "out_of_grid_timestamps": 0,
+      "consecutive_deltas_not_30s": 0,
+      "valid_volume_and_occupancy_percent": 99.99189814814815,
+      "missing_or_invalid_percent_by_field": {
+        "traffic_volume": 0.008101851851851851,
+        "occupancy": 0.008101851851851851,
+        "speed": 100.0
+      },
+      "rows": 86400,
+      "speed_missing": 86400,
+      "valid_volume_and_occupancy": 86393,
+      "traffic_volume_negative": 7,
+      "occupancy_negative": 7
+    },
+    {
+      "detector_id": "1678",
+      "expected_bins": 86400,
+      "first_timestamp": "2018-01-12T00:00:00",
+      "last_timestamp": "2018-02-10T23:59:30",
+      "absent_timestamps": 0,
+      "duplicate_timestamps": 0,
+      "out_of_grid_timestamps": 0,
+      "consecutive_deltas_not_30s": 0,
+      "valid_volume_and_occupancy_percent": 99.92708333333333,
+      "missing_or_invalid_percent_by_field": {
+        "traffic_volume": 0.0625,
+        "occupancy": 0.046296296296296294,
+        "speed": 100.0
+      },
+      "rows": 86400,
+      "speed_missing": 86400,
+      "valid_volume_and_occupancy": 86337,
+      "traffic_volume_negative": 54,
+      "occupancy_negative": 30,
+      "occupancy_out_of_range": 10
+    },
+    {
+      "detector_id": "1719",
+      "expected_bins": 86400,
+      "first_timestamp": "2018-01-12T00:00:00",
+      "last_timestamp": "2018-02-10T23:59:30",
+      "absent_timestamps": 0,
+      "duplicate_timestamps": 0,
+      "out_of_grid_timestamps": 0,
+      "consecutive_deltas_not_30s": 0,
+      "valid_volume_and_occupancy_percent": 99.98842592592592,
+      "missing_or_invalid_percent_by_field": {
+        "traffic_volume": 0.011574074074074073,
+        "occupancy": 0.011574074074074073,
+        "speed": 100.0
+      },
+      "rows": 86400,
+      "speed_missing": 86400,
+      "valid_volume_and_occupancy": 86390,
+      "traffic_volume_negative": 10,
+      "occupancy_negative": 10
+    }
+  ],
+  "negative_codes": {
+    "traffic_volume": {
+      "-1": 91
+    },
+    "occupancy": {
+      "-1": 67
+    },
+    "speed": {}
+  }
+}

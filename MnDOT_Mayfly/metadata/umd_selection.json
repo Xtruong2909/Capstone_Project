@@ -1,0 +1,17 @@
+{
+  "start": "2018-01-12",
+  "end": "2018-02-10",
+  "archive_source": "https://www.d.umn.edu/tdrl/traffic/",
+  "detector_reference": "https://rosap.ntl.bts.gov/view/dot/18084/dot_18084_DS1.pdf#page=85",
+  "reference_note": "Figure 6, printed page 79: historical I-394 eastbound general-purpose lanes. Detector IDs cross-checked with 30 daily archives; exact coordinates at collection date were not verified.",
+  "bin_seconds": 30,
+  "timestamp_convention": "local archive clock, start of bin, no offset inferred",
+  "units": {"traffic_volume": "vehicles per 30 s", "occupancy": "occupied scans per 30 s (0–1800)", "speed": "mph if available"},
+  "detectors": [
+    {"detector_id": "1635", "route": "I-394", "direction": "EB"},
+    {"detector_id": "1641", "route": "I-394", "direction": "EB"},
+    {"detector_id": "1645", "route": "I-394", "direction": "EB"},
+    {"detector_id": "1678", "route": "I-394", "direction": "EB"},
+    {"detector_id": "1719", "route": "I-394", "direction": "EB"}
+  ]
+}
