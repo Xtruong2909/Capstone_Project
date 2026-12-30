@@ -32,7 +32,7 @@ export default function ScientistDatasetPreviewPage() {
   const [pageSize, setPageSize] = useState(20)
   const pendingScrollPosition = useRef(null)
   const { preview, isLoading, error, reload } = useDatasetPreview(datasetId, fileId, {
-    sessionId, page, pageSize, representation: 'normalized',
+    sessionId, page, pageSize, representation: searchParams.get('representation') === 'raw' ? 'raw' : 'normalized',
   })
   const columns = preview?.columns || []
   const rows = preview?.rows || []

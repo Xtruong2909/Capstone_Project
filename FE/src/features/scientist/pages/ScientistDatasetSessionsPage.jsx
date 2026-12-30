@@ -35,7 +35,14 @@ export default function ScientistDatasetSessionsPage() {
     {!isLoading && !error && visibleSessions.length === 0 && <div className="sci-state">{search ? 'Không tìm thấy session phù hợp.' : 'Dataset này chưa có session.'}</div>}
     {!isLoading && !error && visibleSessions.length > 0 && <div className="sci-overview-list sci-hierarchy-list">
       {visibleSessions.map((session) => <button type="button" key={session.session_id} className="sci-overview-row sci-hierarchy-button"
-        onClick={() => navigate(`${basePath}/sessions/${session.session_id}/preview${groupQuery}`)}>
+        onClick={() => {
+          const query = new URLSearchParams(groupQuery)
+          if (session.drone_id === 'mndot-mayfly-i94-wb') query.set('representation', 'raw')
+          navigate({
+            pathname: `${basePath}/sessions/${session.session_id}/preview`,
+            search: query.toString(),
+          })
+        }}>
         <span className="sci-overview-row__left"><span className="sci-overview-row__avatar"><FileSpreadsheet size={22} /></span>
           <span className="sci-overview-row__info"><span className="sci-overview-row__name">{session.original_filename}</span>
             <span className="sci-overview-row__meta"><span className="sci-overview-row__meta-item"><CalendarDays size={13} /> {session.recording_date}</span>
