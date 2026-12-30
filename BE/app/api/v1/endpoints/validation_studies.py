@@ -42,3 +42,9 @@ def run_candidate(study_id: UUID, index: int, db: Session = Depends(get_db),
 def finalize_study(study_id: UUID, db: Session = Depends(get_db),
                    user: User = Depends(get_current_user)) -> ValidationStudyResponse:
     return service.finalize_study(db, user, study_id)
+
+
+@router.post("/{study_id}/select", response_model=ValidationStudyResponse)
+def select_study_candidate(study_id: UUID, db: Session = Depends(get_db),
+                           user: User = Depends(get_current_user)) -> ValidationStudyResponse:
+    return service.select_study_candidate(db, user, study_id)

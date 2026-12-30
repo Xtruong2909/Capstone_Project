@@ -1,4 +1,4 @@
-﻿"""Fit real forests on an immutable supplied split and persist both result tables."""
+"""Fit real forests on an immutable supplied split and persist both result tables."""
 
 import hashlib
 import json
@@ -21,6 +21,7 @@ from app.crud import crud_model_training as repository
 from app.models.model_training import ModelTrainingExperiment
 from app.models.user import User
 from app.schemas.model_training import (
+    STUDY_MODELS,
     Hyperparameters,
     Prediction,
     ResultTables,
@@ -190,7 +191,7 @@ def build_result_tables(prediction_rows: list[dict]) -> ResultTables:
     rows = [Prediction.model_validate(row) for row in prediction_rows]
     forecasts = []
     summaries = []
-    for model in ("RANDOM_FOREST", "PERSISTENCE", "HISTORICAL_AVERAGE"):
+    for model in (*STUDY_MODELS, "PERSISTENCE", "HISTORICAL_AVERAGE"):
         model_rows = [row for row in rows if row.model == model]
         if not model_rows:
             continue
@@ -200,7 +201,7 @@ def build_result_tables(prediction_rows: list[dict]) -> ResultTables:
             "rmse": math.sqrt(mse),
             "mae": math.fsum(row.absolute_error for row in model_rows) / len(model_rows),
         })
-        if model == "RANDOM_FOREST":
+        if model in STUDY_MODELS:
             for horizon in (1, 3, 5):
                 horizon_rows = [row for row in model_rows if row.horizon_minutes == horizon]
                 if not horizon_rows:

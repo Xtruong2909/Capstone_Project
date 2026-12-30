@@ -252,6 +252,7 @@
 }
 .sci-feature-session-picker select { width: min(17rem, 100%); }
 .sci-feature-session-nav { justify-content: flex-end; margin-top: 14px; }
+.sci-feature-split-actions { flex-wrap: wrap; }
 .sci-eda .sci-feature-split-link {
   display: inline-flex;
   align-items: center;

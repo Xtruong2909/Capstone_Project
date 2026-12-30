@@ -11,6 +11,7 @@ export function getScientistSession() {
       datasets: { approvedGroups: null, groupDatasets: new Map(), approvedDatasets: new Map(),
         datasetSessions: new Map(), datasetPreviews: new Map() },
       previewRequests: new Set(), experiments: null, experimentDetails: new Map(),
+      edaSources: new Map(), featureWorkspaces: new Map(),
     }
   }
   return current

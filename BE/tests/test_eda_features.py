@@ -27,6 +27,7 @@ from app.services.eda_feature_statistics import (
 )
 from app.services.eda_profile_service import CONTINUOUS_TIMELINES_FRAME_SECONDS, select_profile
 from app.services.lag_pearson_service import analyze_train_lags
+from app.services.storage_service import StorageUnavailableError
 
 LINE = FeatureLine(name="road", a=(0, 0), b=(10, 0), coordinates="metres")
 
@@ -69,7 +70,7 @@ def test_restore_flow_never_queues_a_missing_or_interrupted_result(tmp_path: Pat
         SimpleNamespace(source="generic", drone_id=None),
         [{"id": str(session_id), "path": "recording.csv"}], "identity", {},
     ))
-    monkeypatch.setattr(features.eda, "_source_revision", lambda *_: "revision")
+    monkeypatch.setattr(features.eda, "_source_revision", lambda *_: pytest.fail("restore must not inspect the CSV"))
     monkeypatch.setattr(features, "_queue", lambda *_a, **_kw: pytest.fail("restore must not queue work"))
 
     with pytest.raises(HTTPException) as missing:
@@ -86,9 +87,21 @@ def test_restore_flow_never_queues_a_missing_or_interrupted_result(tmp_path: Pat
     assert interrupted.value.status_code == 404
 
     job.status = "COMPLETED"
+    job.result = {"kind": "flow"}
     features.eda._save(job, folder=tmp_path)
     features._archive_path(tmp_path, key).touch()
     assert features.start_flow(None, user, dataset_id, file_id, request).id == key
+    assert features.status(None, user, dataset_id, file_id, key).id == key
+
+    with pytest.raises(HTTPException) as mismatched:
+        features.start_flow(None, user, dataset_id, file_id, request.model_copy(update={"frame_seconds": 0.1}))
+    assert mismatched.value.status_code == 404
+
+    job.source_identity = "old-identity"
+    features.eda._save(job, folder=tmp_path)
+    with pytest.raises(HTTPException) as stale:
+        features.start_flow(None, user, dataset_id, file_id, request)
+    assert stale.value.status_code == 404
 
 
 @pytest.mark.parametrize(("day", "group", "frame_seconds"), [
@@ -186,6 +199,14 @@ def test_metadata_restores_last_confirmed_line_and_configuration(tmp_path: Path,
     restored = features.metadata(None, user, dataset_id, file_id, session_id)["active_line"]
     assert restored["name"] == line.name
     assert FeatureFlowRequest.model_validate(restored["feature_request"]) == config
+
+    def unavailable(*_: object) -> None:
+        raise StorageUnavailableError("CSV unavailable")
+
+    monkeypatch.setattr(features, "_records", unavailable)
+    fallback = features.metadata(None, user, dataset_id, file_id, session_id)
+    assert fallback["active_line"] == restored
+    assert fallback["suggestions"]["x"] == "lon"
 
 
 def test_flow_lags_use_contiguous_minutes_without_crossing_sessions() -> None:

@@ -14,6 +14,6 @@ export default function ExperimentEvaluationGuide() {
         <p>Bình phương từng sai số, lấy trung bình rồi căn bậc hai. Nhạy hơn với những dự báo lệch nhiều.</p>
       </article>
     </div>
-    <p className="sci-evaluation-guide__note">MAE và RMSE đều có đơn vị xe/phút; càng thấp càng tốt. Cả Random Forest và hai baseline dùng cùng công thức. Chỉ số được tính từ giá trị gốc, trước khi làm tròn hiển thị 2 chữ số.</p>
+    <p className="sci-evaluation-guide__note">MAE và RMSE đều có đơn vị xe/phút; càng thấp càng tốt. Mô hình và hai baseline dùng cùng công thức. Chỉ số được tính từ giá trị gốc, trước khi làm tròn hiển thị 2 chữ số.</p>
   </details>
 }

@@ -10,5 +10,6 @@ export const validationService = {
   async create(payload) { return (await apiClient.post('/validation-studies', payload, config)).data },
   async get(id) { return (await apiClient.get(`/validation-studies/${id}`, config)).data },
   async run(id, index) { return (await apiClient.post(`/validation-studies/${id}/candidates/${index}/run`, {}, config)).data },
+  async select(id) { return (await apiClient.post(`/validation-studies/${id}/select`, {}, config)).data },
   async finalize(id) { return (await apiClient.post(`/validation-studies/${id}/finalize`, {}, config)).data },
 }

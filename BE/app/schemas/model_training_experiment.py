@@ -4,9 +4,16 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
-from app.schemas.model_training import Hyperparameters, TrainingExperimentResponse
+from app.schemas.model_training import (
+    STUDY_HYPERPARAMETERS,
+    Hyperparameters,
+    ModelName,
+    StudyHyperparameters,
+    StudyModel,
+    TrainingExperimentResponse,
+)
 
 ForecastHorizon = Literal[1, 3, 5]
 
@@ -23,13 +30,18 @@ class TrainingExperimentCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     split_id: UUID
-    model: Literal["RANDOM_FOREST"] = "RANDOM_FOREST"
+    model: StudyModel = "RANDOM_FOREST"
     forecast_horizons: list[ForecastHorizon] = Field(
         default_factory=lambda: [1, 3, 5],
         min_length=1,
         max_length=3,
     )
-    hyperparameters: Hyperparameters = Field(default_factory=Hyperparameters)
+    hyperparameters: StudyHyperparameters = Field(default_factory=Hyperparameters, validate_default=True)
+
+    @field_validator("hyperparameters", mode="before")
+    @classmethod
+    def parse_hyperparameters(cls, value: object, info: ValidationInfo) -> StudyHyperparameters:
+        return STUDY_HYPERPARAMETERS[info.data.get("model", "RANDOM_FOREST")].model_validate(value)
 
     @model_validator(mode="after")
     def unique_horizons(self) -> "TrainingExperimentCreateRequest":
@@ -43,7 +55,7 @@ class ExperimentPrediction(BaseModel):
     session_id: UUID
     input_timestamp: datetime
     forecast_timestamp: datetime
-    model_type: Literal["RANDOM_FOREST", "PERSISTENCE", "HISTORICAL_AVERAGE"]
+    model_type: ModelName
     horizon: ForecastHorizon
     actual_vehicle_count: float
     predicted_vehicle_count: float
@@ -66,7 +78,7 @@ class TrainedModelSummary(BaseModel):
     experiment_id: UUID
     horizon: ForecastHorizon
     model_type: str
-    hyperparameters: Hyperparameters
+    hyperparameters: StudyHyperparameters
     training_time_ms: float | None
     artifact_reference: str | None
     status: Literal["COMPLETED", "FAILED"]

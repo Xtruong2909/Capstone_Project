@@ -1,21 +1,35 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { pause } from '../services/univariateService'
+
+export function useFeatureViewState(api, key, initialValue) {
+  const view = api.memory('view', () => new Map())
+  const [value, setValue] = useState(() => view.has(key) ? view.get(key) : initialValue)
+  useEffect(() => { view.set(key, value) }, [view, key, value])
+  return [value, setValue]
+}
 
 export function useFeatureDateSplit(api, jobId, mode = 'dateSplit', k) {
   const [state, setState] = useState({})
   const [revision, retry] = useState(0)
+  const cache = api.memory('date-splits', () => new Map())
+  const key = JSON.stringify([jobId, mode, k])
   useEffect(() => {
-    if (!jobId) return
+    if (!jobId || cache.has(key)) return
     const controller = new AbortController()
     api[mode](jobId, controller.signal, k).then((data) => {
-      if (!controller.signal.aborted) setState({ jobId, revision, mode, k, data })
+      if (!controller.signal.aborted) {
+        cache.set(key, data)
+        if (cache.size > 24) cache.delete(cache.keys().next().value)
+        setState({ key, revision, data })
+      }
     }).catch((error) => {
-      if (!controller.signal.aborted) setState({ jobId, revision, mode, k, error: true, detail: error.response?.data?.detail })
+      if (!controller.signal.aborted) setState({ key, revision, error: true, detail: error.response?.data?.detail })
     })
     return () => controller.abort()
-  }, [api, jobId, revision, mode, k])
-  return { ...(state.jobId === jobId && state.revision === revision && state.mode === mode && state.k === k ? state : { loading: true }),
-    reload: () => retry((value) => value + 1) }
+  }, [api, jobId, revision, mode, k, cache, key])
+  const result = cache.has(key) ? { data: cache.get(key) }
+    : state.key === key && state.revision === revision ? state : { loading: true }
+  return { ...result, reload: () => { cache.delete(key); retry((value) => value + 1) } }
 }
 
 export function useRq1Summary(api, jobId, k) {
@@ -40,7 +54,7 @@ export function useRq1Summary(api, jobId, k) {
 
 export function useFeatureMetadata(api, session, reload) {
   const [state, setState] = useState({ loading: true })
-  const cache = useMemo(() => new Map(), [api, reload])
+  const cache = api.memory(`metadata:${reload}`, () => new Map())
   useEffect(() => {
     if (cache.has(session)) return
     const controller = new AbortController()
@@ -60,7 +74,7 @@ export function useFeatureMetadata(api, session, reload) {
 
 export function useFeatureTrajectory(api, request, retry, version) {
   const [state, setState] = useState({})
-  const cache = useMemo(() => new Map(), [api, version])
+  const cache = api.memory(`trajectories:${version}`, () => new Map())
   const key = request ? JSON.stringify(request) : null
   useEffect(() => {
     if (!request) return
@@ -97,17 +111,22 @@ export function useFeatureTrajectory(api, request, retry, version) {
 
 export function useFeatureRun(api, request) {
   const [state, setState] = useState({})
+  const completed = api.memory('completed-run', () => ({ current: null }))
+  const cached = completed.current?.request === request ? completed.current : null
   useEffect(() => {
-    if (!request) return
+    if (!request || cached) return
+    completed.current = null
     const controller = new AbortController()
     const { signal } = controller
     async function run() {
-        setState({ request, busy: true, restoring: Boolean(request.cached_only) })
+      setState({ request, busy: true, restoring: Boolean(request.cached_only) })
       try {
         let job = await api.flow(request, signal)
         while (!signal.aborted) {
           const busy = ['QUEUED', 'RUNNING'].includes(job.status)
-          setState({ request, job, busy, error: job.status === 'FAILED' ? job.error : null })
+          const next = { request, job, busy, error: job.status === 'FAILED' ? job.error : null }
+          if (job.status === 'COMPLETED') completed.current = next
+          setState(next)
           if (!busy) break
           await pause(signal)
           job = await api.status(job.id, signal)
@@ -124,13 +143,17 @@ export function useFeatureRun(api, request) {
     }
     run()
     return () => controller.abort()
-  }, [api, request])
-  return request && state.request === request ? state : { busy: Boolean(request), restoring: Boolean(request?.cached_only) }
+  }, [api, request, cached, completed])
+  return cached ?? (request && state.request === request ? state : { busy: Boolean(request), restoring: Boolean(request?.cached_only) })
+}
+
+export function getCompletedFeatureRequest(api) {
+  return api.memory('completed-run', () => ({ current: null })).current?.request ?? null
 }
 
 export function useFeatureRows(api, jobId, offset, limit, sessionId, previousSession, nextSession,
   kind = 'rows', revision = 0, recordings) {
-  const store = useMemo(() => {
+  const store = api.memory(JSON.stringify(['pages', jobId, limit, kind, revision]), () => {
     const pages = new Map()
     const pending = new Map()
     const keyFor = (session, start) => JSON.stringify([session, start])
@@ -147,7 +170,7 @@ export function useFeatureRows(api, jobId, offset, limit, sessionId, previousSes
       return pending.get(key)
     }
     return { load, peek: (session, start) => pages.get(keyFor(session, start)) }
-  }, [api, jobId, limit, kind, revision])
+  })
   const [last, setLast] = useState(null)
   const [failure, setFailure] = useState(null)
   useEffect(() => {

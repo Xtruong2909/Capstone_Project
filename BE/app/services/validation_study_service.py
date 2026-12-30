@@ -13,7 +13,7 @@ from app.crud import crud_validation_study as repo
 from app.models.lag_feature import LagFeatureSample, LagFeatureSplit, LagFeatureSplitSample
 from app.models.user import User
 from app.models.validation_study import ValidationStudy
-from app.schemas.model_training import Hyperparameters, TrainingExperimentResponse
+from app.schemas.model_training import STUDY_HYPERPARAMETERS, TrainingExperimentResponse
 from app.schemas.model_training_experiment import TrainingExperimentCreateRequest
 from app.schemas.validation_study import ValidationStudyCreate, ValidationStudyResponse
 from app.services.lag_feature_service import accessible_generation
@@ -37,6 +37,18 @@ def build_validation_plans(
     final = build_split_plan(records, strategy, (train_groups + validation_groups - 0.5) / len(groups))
     inner = build_split_plan(final.train_rows, strategy, (train_groups - 0.5) / (train_groups + validation_groups))
     return inner, final
+
+
+def summarize_partitions(inner: SplitPlan, final: SplitPlan) -> dict:
+    return {
+        name: {"sample_count": len(rows), "session_count": len(sessions),
+               "recording_dates": sorted({day.isoformat() for _, day in rows}), "sessions": sessions}
+        for name, rows, sessions in (
+            ("train", inner.train_rows, inner.train_sessions),
+            ("validation", inner.test_rows, inner.test_sessions),
+            ("test", final.test_rows, final.test_sessions),
+        )
+    }
 
 
 def _response(study: ValidationStudy) -> ValidationStudyResponse:
@@ -92,22 +104,13 @@ def create_study(db: Session, user: User, payload: ValidationStudyCreate) -> Val
     study_id = uuid4()
     inner_id = _partition(db, generation.id, inner, "VALIDATION", study_id, payload.split_strategy)
     final_id = _partition(db, generation.id, final, "FINAL_TEST", study_id, payload.split_strategy)
-    partition_summary = {}
-    for name, rows, sessions in (
-        ("train", inner.train_rows, inner.train_sessions),
-        ("validation", inner.test_rows, inner.test_sessions),
-        ("test", final.test_rows, final.test_sessions),
-    ):
-        partition_summary[name] = {
-            "sample_count": len(rows), "session_count": len(sessions),
-            "recording_dates": sorted({day.isoformat() for _, day in rows}), "sessions": sessions,
-        }
     study = ValidationStudy(
         id=study_id, created_by=user.id, feature_generation_id=generation.id,
         validation_split_id=inner_id, final_split_id=final_id, status="READY",
         protocol={
+            "model": payload.model,
             "split_strategy": payload.split_strategy, "train_ratio": payload.train_ratio,
-            "validation_ratio": payload.validation_ratio, "partitions": partition_summary,
+            "validation_ratio": payload.validation_ratio, "partitions": summarize_partitions(inner, final),
             "selection_metric": "Mean validation RMSE across horizons 1, 3, 5; ties: mean MAE, candidate order",
             "test_previously_used": payload.test_previously_used,
             "test_independence": "Previously inspected data; descriptive final evaluation" if payload.test_previously_used
@@ -135,9 +138,10 @@ def get_study(db: Session, user: User, study_id: UUID) -> ValidationStudyRespons
 
 
 def _summary(result: TrainingExperimentResponse) -> dict:
-    metrics = result.performance_by_model_and_horizon.get("RANDOM_FOREST", {})
+    metrics = result.performance_by_model_and_horizon.get(result.model, {})
     return {
         "experiment_id": str(result.experiment_id), "status": result.status, "error": result.error,
+        "group_id": str(result.group_id) if result.group_id else None,
         "metrics": result.model_dump(mode="json")["performance_by_model_and_horizon"],
         "mean_rmse": math.fsum(metrics[str(h)].rmse for h in (1, 3, 5)) / 3 if result.status == "COMPLETED" else None,
         "mean_mae": math.fsum(metrics[str(h)].mae for h in (1, 3, 5)) / 3 if result.status == "COMPLETED" else None,
@@ -159,9 +163,11 @@ def run_candidate(db: Session, user: User, study_id: UUID, index: int) -> Valida
     study.candidates = [{**row, "status": "RUNNING"} if i == index else row for i, row in enumerate(study.candidates)]
     db.commit()  # Claim survives experiment service commits; prevents concurrent training/finalization.
     try:
+        model = study.protocol.get("model", "RANDOM_FOREST")
+        schema = STUDY_HYPERPARAMETERS[model]
         result = create_experiment(db, user, TrainingExperimentCreateRequest(
-            split_id=study.validation_split_id,
-            hyperparameters=Hyperparameters.model_validate(candidate["hyperparameters"]),
+            split_id=study.validation_split_id, model=model,
+            hyperparameters=schema.model_validate(candidate["hyperparameters"]),
         ), validation_stage="VALIDATION")
         summary = _summary(result)
     except Exception as exc:
@@ -185,22 +191,42 @@ def choose_candidate(candidates: list[dict]) -> dict:
     return min(candidates, key=lambda row: (row["mean_rmse"], row["mean_mae"], row["index"]))
 
 
+def _freeze_candidate(study: ValidationStudy) -> None:
+    winner = choose_candidate(study.candidates)
+    study.result = {"selected_candidate_index": winner["index"], "hyperparameters": winner["hyperparameters"]}
+
+
+def select_study_candidate(db: Session, user: User, study_id: UUID) -> ValidationStudyResponse:
+    study = _accessible(db, user, study_id, lock=True)
+    if study.status in ("SELECTED", "FINALIZING", "COMPLETED", "FINAL_FAILED"):
+        return _response(study)
+    if study.status != "VALIDATED":
+        raise HTTPException(409, "Finish validation before selecting a configuration")
+    _freeze_candidate(study)
+    study.status = "SELECTED"
+    db.commit()
+    return _response(study)
+
+
 def finalize_study(db: Session, user: User, study_id: UUID) -> ValidationStudyResponse:
     from app.services.model_training_experiment_service import create_experiment
 
     study = _accessible(db, user, study_id, lock=True)
     if study.status == "COMPLETED":
         return _response(study)
-    if study.status != "VALIDATED":
+    if study.status not in ("VALIDATED", "SELECTED"):
         raise HTTPException(409, "Finish validation first; final Test can only be evaluated once per study")
-    winner = choose_candidate(study.candidates)
+    if study.status == "VALIDATED":
+        _freeze_candidate(study)
+    model = (getattr(study, "protocol", None) or {}).get("model", "RANDOM_FOREST")
+    schema = STUDY_HYPERPARAMETERS[model]
+    hyperparameters = schema.model_validate(study.result["hyperparameters"])
     study.status = "FINALIZING"
-    study.result = {"selected_candidate_index": winner["index"], "hyperparameters": winner["hyperparameters"]}
     db.commit()  # Freeze selection BEFORE touching Test targets.
     try:
         result = create_experiment(db, user, TrainingExperimentCreateRequest(
-            split_id=study.final_split_id,
-            hyperparameters=Hyperparameters.model_validate(winner["hyperparameters"]),
+            split_id=study.final_split_id, model=model,
+            hyperparameters=hyperparameters,
         ), validation_stage="FINAL_TEST")
         summary = _summary(result)
     except Exception as exc:

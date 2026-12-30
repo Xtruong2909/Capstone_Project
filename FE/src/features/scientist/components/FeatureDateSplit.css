@@ -21,7 +21,6 @@
   background: #eaf1ff;
   color: #2559c5;
 }
-.feature-date-split__back { display: inline-flex; align-items: center; gap: .45rem; }
 
 .feature-date-split [data-partition] { --accent: #495b72; --tint: #f0f3f6; }
 .feature-date-split [data-partition="train"] { --accent: #2456af; --tint: #edf4ff; }
@@ -67,3 +66,17 @@
 .feature-date-split__recordings h2 { margin: 0 0 10px; font-size: 1.05rem; }
 .feature-date-split__recordings thead th { position: sticky; top: 0; z-index: 1; }
 .feature-date-split__recordings :is(th, td):last-child { text-align: right; font-variant-numeric: tabular-nums; }
+
+.eda-training-models {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 14px;
+}
+.eda-training-models article {
+  padding: 16px;
+  background: #f8faff;
+  border: 1px solid #dbe5f1;
+  border-radius: 12px;
+}
+.eda-training-models h4 { margin: 0; }
+.eda-training-models p { margin: 8px 0 14px; }

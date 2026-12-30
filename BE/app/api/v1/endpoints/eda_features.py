@@ -13,7 +13,8 @@ from app.schemas.eda_features import (
     FeatureFlowRequest, FeatureTrajectoryRequest, FlowDateSplit, FlowDateSplitMI, FlowDateSplitPearson, FlowDateSplitSpearman,
     FlowDateSplitRedundancy, FlowLagPage, SavedFeatureLine,
 )
-from app.services import eda_features_service
+from app.schemas.validation_study import DateSplitRatios, EdaTrainingSplit
+from app.services import eda_features_service, eda_training_service
 from app.services.lag_rq1_summary_service import summary_csv
 
 features_router = APIRouter(prefix="/{dataset_id}/files/{file_id}/features")
@@ -76,6 +77,15 @@ def feature_lags(dataset_id: UUID, file_id: UUID, job_id: str = Path(pattern=r"^
 def feature_date_split(dataset_id: UUID, file_id: UUID, job_id: str = Path(pattern=r"^[0-9a-f]{64}$"),
                        db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
     return eda_features_service.dated_split(db, user, dataset_id, file_id, job_id)
+
+
+@features_router.post("/jobs/{job_id}/training-split", response_model=EdaTrainingSplit)
+def prepare_training_split(
+    dataset_id: UUID, file_id: UUID, ratios: DateSplitRatios,
+    job_id: str = Path(pattern=r"^[0-9a-f]{64}$"),
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+) -> EdaTrainingSplit:
+    return eda_training_service.prepare_training_split(db, user, dataset_id, file_id, job_id, ratios)
 
 
 @features_router.get("/jobs/{job_id}/date-split/pearson", response_model=FlowDateSplitPearson)

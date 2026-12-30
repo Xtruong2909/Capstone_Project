@@ -48,11 +48,32 @@ test('step 6 puts batch calculation behind measurement confirmation and shows a 
     assert.match(chart, /fill="#edf2f7"/)
     assert.match(chart, /d="M46\.0,[\d.]+ M542\.0,[\d.]+"/)
     const { default: LagAnalysis } = await vite.ssrLoadModule('/src/features/scientist/components/LagPearsonAnalysis.jsx')
+    const { featureEdaService } = await vite.ssrLoadModule('/src/services/featureEdaService.js')
     const analysis = renderToStaticMarkup(createElement(LagAnalysis, {
-      api: {}, jobId: 'job', text: (en) => en, number: String,
+      api: featureEdaService('d', 'f'), jobId: 'job', text: (en) => en, number: String,
     }))
     assert.match(analysis, /aria-pressed="true">Pearson Correlation/)
     assert.match(analysis, /aria-pressed="false">RQ1 Summary/)
+  } finally {
+    await vite.close()
+  }
+})
+
+test('feature workspaces reuse cached pages and view state only for the same file, version and login', async () => {
+  const vite = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
+  try {
+    const { featureEdaService } = await vite.ssrLoadModule('/src/services/featureEdaService.js')
+    const { authStorage } = await vite.ssrLoadModule('/src/services/authStorage.js')
+    const workspace = featureEdaService('dataset', 'file', 'v1')
+    workspace.memory('view', () => new Map()).set('result-session', 'selected')
+    const returned = featureEdaService('dataset', 'file', 'v1')
+    assert.equal(returned, workspace)
+    assert.equal(returned.memory('view', () => new Map()).get('result-session'), 'selected')
+    assert.notEqual(featureEdaService('dataset', 'other-file', 'v1'), workspace)
+    assert.notEqual(featureEdaService('dataset', 'file', 'v2'), workspace)
+    authStorage.save({ user: { id: 'scientist' }, csrf_token: 'test' })
+    assert.notEqual(featureEdaService('dataset', 'file', 'v1'), workspace)
+    authStorage.clear()
   } finally {
     await vite.close()
   }

@@ -71,6 +71,14 @@ export function useValidationStudy(featureGenerationId, preferredStudyId = '') {
       }
     }),
     stop: () => { stop.current = true },
+    select: async () => {
+      let selected
+      const success = await perform(async () => {
+        selected = await validationService.select(study.id)
+        update(selected)
+      })
+      return success ? selected : null
+    },
     finalize: () => perform(async () => update(await validationService.finalize(study.id))),
   }
 }

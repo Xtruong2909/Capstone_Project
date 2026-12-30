@@ -48,6 +48,24 @@ def _valid_bin(bin_row: TrafficTimeSeries | None, interval: int) -> bool:
     )
 
 
+def _matches_target(sample: LagFeatureSample, result: ModelTrainingForecastResult | None,
+                    horizon: int, actual: float) -> bool:
+    if result is None or result.dataset_id != sample.dataset_id or result.session_id != sample.session_id:
+        return False
+    origin = _utc(sample.timestamp)
+    target = origin + horizon * MINUTE
+    return (
+        _utc(result.input_timestamp) == origin
+        and _utc(result.actual_timestamp) == _utc(result.forecast_timestamp) == target
+        and actual == float(getattr(sample, f"target_h{horizon}")) == result.actual_vehicle_count
+        and all(math.isfinite(value) and value >= 0 for value in (
+            result.actual_vehicle_count, result.predicted_vehicle_count, result.absolute_error, result.squared_error,
+        ))
+        and math.isclose(result.absolute_error, abs(actual - result.predicted_vehicle_count), abs_tol=1e-6)
+        and math.isclose(result.squared_error, (actual - result.predicted_vehicle_count) ** 2, abs_tol=1e-5)
+    )
+
+
 def _valid_origin(
     sample: LagFeatureSample,
     rows: dict[int, ModelTrainingForecastResult],
@@ -76,26 +94,11 @@ def _valid_origin(
         result = rows.get(horizon)
         if not _valid_bin(observed, interval) or observed.dataset_file_id != job.dataset_file_id or observed.aggregation_id != job.id:
             return False
-        if result is None or result.dataset_id != sample.dataset_id or result.session_id != sample.session_id:
-            return False
-        if _utc(result.input_timestamp) != origin or _utc(result.actual_timestamp) != target_time:
-            return False
-        if _utc(result.forecast_timestamp) != target_time:
-            return False
         try:
             actual = float(training_measurement(observed, job))
         except ValueError:
             return False
-        if actual != float(getattr(sample, f"target_h{horizon}")) or actual != result.actual_vehicle_count:
-            return False
-        if not all(math.isfinite(value) and value >= 0 for value in (
-            result.actual_vehicle_count, result.predicted_vehicle_count,
-            result.absolute_error, result.squared_error,
-        )):
-            return False
-        if not math.isclose(result.absolute_error, abs(actual - result.predicted_vehicle_count), abs_tol=1e-6):
-            return False
-        if not math.isclose(result.squared_error, (actual - result.predicted_vehicle_count) ** 2, abs_tol=1e-5):
+        if not _matches_target(sample, result, horizon, actual):
             return False
     return True
 
@@ -114,8 +117,8 @@ def _metrics(rows: list[dict[int, ModelTrainingForecastResult]]) -> list[Forecas
     ]
 
 
-def _stored_metrics(experiment: ModelTrainingExperiment) -> list[ForecastOriginMetric]:
-    saved = (experiment.performance_by_model_and_horizon or {}).get("RANDOM_FOREST", {})
+def _stored_metrics(experiment: ModelTrainingExperiment, model_type: str = "RANDOM_FOREST") -> list[ForecastOriginMetric]:
+    saved = (experiment.performance_by_model_and_horizon or {}).get(model_type, {})
     metrics = []
     for horizon in HORIZONS:
         values = saved.get(str(horizon)) or saved.get(horizon)
@@ -156,9 +159,6 @@ def get_forecast_origin_analysis(
     split, generation = get_accessible_split(db, user, experiment.lag_feature_split_id)
     if split.leakage_check.get("checked") is not True or split.leakage_check.get("has_leakage") is not False:
         raise HTTPException(409, "Train/Test Split has not passed leakage validation")
-    jobs = get_accessible_temporal_jobs(db, user, generation.aggregation_id)
-    if not jobs or any(job.status != "COMPLETED" or job.aggregation_interval != 60 for job in jobs):
-        raise HTTPException(409, "A completed one-minute aggregation is required")
     test_samples = repo.list_test_samples(db, split.id)
     train_samples = repo.list_train_samples(db, split.id)
     if train_samples and test_samples:
@@ -167,18 +167,36 @@ def get_forecast_origin_analysis(
         if latest_train_target >= earliest_test_history:
             raise HTTPException(409, "Saved Train/Test Split has overlapping target and Test history")
 
-    file_sessions: dict[UUID, tuple[RecordingSession, TrafficAggregationJob]] = {}
-    for job in jobs:
-        for row in repo.list_completed_run_sessions(db, job.id, job.dataset_id):
-            file_sessions[row.id] = (row, job)
-    file_session_ids = {str(key) for key in file_sessions}
-    observations = {
-        (UUID(row.recording_session_id), _utc(row.time_bucket)): row
-        for row in repo.list_observations(db, [job.id for job in jobs])
-        if row.recording_session_id in file_session_ids
-    }
+    configuration = getattr(generation, "configuration", None) or {}
+    eda_snapshot = configuration.get("source") == "eda_lag_snapshot"
+    file_sessions: dict[UUID, tuple[RecordingSession, UUID]] = {}
+    session_jobs: dict[UUID, TrafficAggregationJob] = {}
+    observations = {}
+    if eda_snapshot:
+        # The EDA snapshot contains verified consecutive windows, not separate temporal bins.
+        files = {UUID(dataset): UUID(file) for dataset, file in configuration["source_files"]}
+        for session in repo.list_recording_sessions(db, {sample.session_id for sample in test_samples}):
+            if session.dataset_id in files:
+                file_sessions[session.id] = (session, files[session.dataset_id])
+    else:
+        jobs = get_accessible_temporal_jobs(db, user, generation.aggregation_id)
+        if not jobs or any(job.status != "COMPLETED" or job.aggregation_interval != 60 for job in jobs):
+            raise HTTPException(409, "A completed one-minute aggregation is required")
+        for job in jobs:
+            for row in repo.list_completed_run_sessions(db, job.id, job.dataset_id):
+                file_sessions[row.id] = (row, job.dataset_file_id)
+                session_jobs[row.id] = job
+        file_session_ids = {str(key) for key in file_sessions}
+        observations = {
+            (UUID(row.recording_session_id), _utc(row.time_bucket)): row
+            for row in repo.list_observations(db, [job.id for job in jobs])
+            if row.recording_session_id in file_session_ids
+        }
     predictions: dict[tuple[UUID, datetime], dict[int, ModelTrainingForecastResult]] = defaultdict(dict)
-    for row in repo.list_random_forest_predictions(db, experiment_id):
+    model_type = (getattr(experiment, "configuration", None) or {}).get("model", "RANDOM_FOREST")
+    saved_predictions = (repo.list_model_predictions(db, experiment_id, model_type) if model_type != "RANDOM_FOREST"
+                         else repo.list_random_forest_predictions(db, experiment_id))
+    for row in saved_predictions:
         predictions[row.session_id, _utc(row.input_timestamp)][row.horizon] = row
 
     valid: dict[UUID, list[tuple[datetime, dict[int, ModelTrainingForecastResult]]]] = defaultdict(list)
@@ -186,12 +204,20 @@ def get_forecast_origin_analysis(
         session_and_job = file_sessions.get(sample.session_id)
         if session_and_job is None:
             continue
-        _, job = session_and_job
+        session, _ = session_and_job
         if sample.generation_id != generation.id or sample.aggregation_id != generation.aggregation_id:
             continue
         origin = _utc(sample.timestamp)
         rows = predictions.get((sample.session_id, origin), {})
-        if _valid_origin(sample, rows, observations, job, job.aggregation_interval):
+        if eda_snapshot:
+            valid_origin = sample.dataset_id == session.dataset_id and all(
+                _matches_target(sample, rows.get(horizon), horizon, float(getattr(sample, f"target_h{horizon}")))
+                for horizon in HORIZONS
+            )
+        else:
+            job = session_jobs[sample.session_id]
+            valid_origin = _valid_origin(sample, rows, observations, job, job.aggregation_interval)
+        if valid_origin:
             valid[sample.session_id].append((origin, rows))
 
     sessions = [
@@ -205,7 +231,7 @@ def get_forecast_origin_analysis(
     if session_id is not None and session_id not in valid:
         raise HTTPException(422, "Recording Session has no valid Test forecast origins")
     selected_session_id = session_id or (sessions[0].session_id if sessions else None)
-    selected_file_id = file_sessions[selected_session_id][1].dataset_file_id if selected_session_id else None
+    selected_file_id = file_sessions[selected_session_id][1] if selected_session_id else None
     selected = valid.get(selected_session_id, [])
     origins = [item[0] for item in selected]
     selected_origin = _utc(origin_time) if origin_time is not None else (origins[0] if origins else None)
@@ -224,7 +250,7 @@ def get_forecast_origin_analysis(
         for horizon in HORIZONS
     ] if selected_rows else []
     all_valid_rows = [rows for values in valid.values() for _, rows in values]
-    stored_metrics = _stored_metrics(experiment)
+    stored_metrics = _stored_metrics(experiment, model_type)
     overall_metrics = (
         stored_metrics
         if len(all_valid_rows) == split.test_sample_count

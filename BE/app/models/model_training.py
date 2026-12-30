@@ -125,7 +125,7 @@ class ModelTrainingForecastResult(Base):
             name="ck_training_forecast_values",
         ),
         CheckConstraint(
-            "model_type IN ('RANDOM_FOREST', 'PERSISTENCE', 'HISTORICAL_AVERAGE')",
+            "model_type IN ('RANDOM_FOREST', 'XGBOOST', 'LIGHTGBM', 'PERSISTENCE', 'HISTORICAL_AVERAGE')",
             name="ck_training_forecast_model_type",
         ),
         UniqueConstraint(

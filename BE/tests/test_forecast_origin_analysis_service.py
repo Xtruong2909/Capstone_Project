@@ -97,10 +97,10 @@ def test_aggregate_metrics_use_all_complete_origins() -> None:
     assert [metric.rmse for metric in metrics] == [1, 3, 5]
 
 
-@pytest.mark.parametrize("traffic_flow", [False, True])
-def test_analysis_uses_completed_aggregation_sessions_without_file_link(monkeypatch, traffic_flow) -> None:
+@pytest.mark.parametrize("source", ["count", "flow", "eda_snapshot"])
+def test_analysis_accepts_legacy_bins_and_saved_eda_windows(monkeypatch, source) -> None:
     sample, rows, bins, job = _window()
-    if traffic_flow:
+    if source == "flow":
         job.job_metadata = {"measurement": "line_crossings_per_minute"}
         for observed in bins.values():
             observed.traffic_flow = observed.vehicle_count
@@ -124,6 +124,9 @@ def test_analysis_uses_completed_aggregation_sessions_without_file_link(monkeypa
         test_sample_count=1,
     )
     generation = SimpleNamespace(id=generation_id, aggregation_id=root_id)
+    if source == "eda_snapshot":
+        generation.configuration = {"source": "eda_lag_snapshot",
+                                    "source_files": [(str(sample.dataset_id), str(job.dataset_file_id))]}
     session = SimpleNamespace(id=sample.session_id, dataset_id=sample.dataset_id, original_filename="session.csv")
     for (session_id, timestamp), observed in bins.items():
         observed.recording_session_id = str(session_id)
@@ -136,14 +139,20 @@ def test_analysis_uses_completed_aggregation_sessions_without_file_link(monkeypa
     monkeypatch.setattr(service.repo, "list_test_samples", lambda *_: [sample])
     monkeypatch.setattr(service.repo, "list_train_samples", lambda *_: [])
     monkeypatch.setattr(service.repo, "list_completed_run_sessions", lambda *_: [session])
+    monkeypatch.setattr(service.repo, "list_recording_sessions", lambda *_: [session])
     monkeypatch.setattr(service.repo, "list_observations", lambda *_: list(bins.values()))
     monkeypatch.setattr(service.repo, "list_random_forest_predictions", lambda *_: list(rows.values()))
+    if source == "eda_snapshot":
+        def unexpected_aggregation(*_):
+            pytest.fail("An EDA snapshot must not read legacy aggregation rows")
+        monkeypatch.setattr(service, "get_accessible_temporal_jobs", unexpected_aggregation)
 
     result = service.get_forecast_origin_analysis(
         None, SimpleNamespace(role_id="data_scientist", id="owner"), experiment_id,
     )
     assert len(result.sessions) == 1
     assert result.selected_session_id == sample.session_id
+    assert result.dataset_file_id == job.dataset_file_id
     assert result.origins == [sample.timestamp]
     assert [row.horizon_minutes for row in result.predictions] == [1, 3, 5]
     assert [row.sample_count for row in result.overall_metrics] == [1, 1, 1]

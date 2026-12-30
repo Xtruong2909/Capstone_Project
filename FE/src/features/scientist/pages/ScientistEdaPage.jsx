@@ -365,7 +365,7 @@ function EdaWorkspace({ datasetId, fileId }) {
     {tab === 2 && !source && <p role="status">{loading ? text('Loading dataset…', 'Đang tải dataset…')
       : text('Dataset unavailable.', 'Không tải được dataset.')}</p>}
     {tab === 5 && !source && <p role="status">{error || text('Loading dataset…', 'Đang tải dataset…')}</p>}
-    {(tab === 5) && source && <ScientistFeaturePanel key={`${datasetId}:${fileId}`} datasetId={datasetId} fileId={fileId}
+    {(tab === 5) && source && <ScientistFeaturePanel key={`${datasetId}:${fileId}:${source.version}`} datasetId={datasetId} fileId={fileId}
       source={source} text={text} number={number} measurement={featureView === 'measurement'}
       onMeasurement={(open) => changeFeatureView(open ? 'measurement' : 'results')} />}
     {tab === 0 && <section className="sci-eda__understanding">

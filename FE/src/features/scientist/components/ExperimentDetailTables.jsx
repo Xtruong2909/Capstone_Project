@@ -7,6 +7,8 @@ import { usePredictionSessionMetrics } from '../../../hooks/usePredictionSession
 const formatMetric = (value) => value == null ? '—' : Number(value).toFixed(2)
 const MODEL_DISPLAY_ORDER = new Map([
   ['RANDOM_FOREST', 0],
+  ['XGBOOST', 0],
+  ['LIGHTGBM', 0],
   ['PERSISTENCE', 1],
   ['HISTORICAL_AVERAGE', 2],
 ])

@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarDays, Scissors } from 'lucide-react'
+import { CalendarDays, Scissors } from 'lucide-react'
 import { useFeatureDateSplit } from '../../../hooks/useFeatureEda'
 import './ValidationStudyPanel.css'
 import './FeatureDateSplit.css'
@@ -6,7 +6,7 @@ import './FeatureDateSplit.css'
 const PARTITIONS = [['train', 'Train'], ['validation', 'Validation'], ['test', 'Test']]
 const displayDate = (date) => date?.split('-').reverse().join('/') ?? '—'
 
-export default function FeatureDateSplit({ api, jobId, onBack, text, number }) {
+export default function FeatureDateSplit({ api, jobId, text, number }) {
   const { data, loading, error, reload } = useFeatureDateSplit(api, jobId)
   const unassigned = data?.recordings.filter((recording) => recording.partition === 'unassigned') ?? []
   const visibleRecordings = data?.recordings.filter((recording) => recording.sample_count > 0) ?? []
@@ -14,12 +14,9 @@ export default function FeatureDateSplit({ api, jobId, onBack, text, number }) {
     <header className="validation-heading feature-date-split__hero">
       <div className="feature-date-split__title">
         <span className="feature-date-split__icon"><Scissors size={23} aria-hidden="true" /></span>
-        <div><h1>Train / Validation / Test</h1>
+        <div><h1>{text('Recording-date split for RQ1', 'Phân tập theo ngày cho RQ1')}</h1>
         <p>{text('Split the saved pNEUMA lag samples by recording date.', 'Chia các mẫu lag đã tính của pNEUMA theo ngày ghi hình.')}</p></div>
       </div>
-      <button type="button" className="btn-secondary feature-date-split__back" onClick={onBack}>
-        <ArrowLeft size={16} aria-hidden="true" /> {text('Back to step 6', 'Quay lại bước 6')}
-      </button>
     </header>
     {loading && <p role="status">{text('Loading the date split…', 'Đang tải kết quả chia theo ngày…')}</p>}
     {error && <p role="alert">{text('Could not load the date split.', 'Không tải được kết quả chia theo ngày.')}{' '}

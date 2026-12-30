@@ -3,10 +3,10 @@ const HORIZONS = [1, 3, 5]
 const mean = values => values.length && values.every(Number.isFinite)
   ? values.reduce((sum, value) => sum + value, 0) / values.length : null
 
-export function validationSessionMetrics(predictions) {
+export function validationSessionMetrics(predictions, model = 'RANDOM_FOREST') {
   const sessions = new Map()
   for (const row of predictions) {
-    if (row.model !== 'RANDOM_FOREST' || !row.session_id
+    if (row.model !== model || !row.session_id
       || row.actual_traffic_flow == null || row.predicted_traffic_flow == null) continue
     const actual = Number(row.actual_traffic_flow)
     const predicted = Number(row.predicted_traffic_flow)

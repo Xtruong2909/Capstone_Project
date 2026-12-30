@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { edaService } from '../services/edaService'
+import { getScientistSession } from '../services/scientistSession'
 
 export function useScientistEda(datasetId, fileId) {
-  const [source, setSource] = useState(null)
+  const sources = getScientistSession().edaSources
+  const sourceKey = JSON.stringify([datasetId, fileId])
+  const [source, setSource] = useState(() => sources.get(sourceKey) ?? null)
   const [job, setJob] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => !sources.has(sourceKey))
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState(null)
   const startRequest = useRef(null)
@@ -12,14 +15,27 @@ export function useScientistEda(datasetId, fileId) {
   useEffect(() => {
     const controller = new AbortController()
     edaService.source(datasetId, fileId, controller.signal)
-      .then((data) => { if (!controller.signal.aborted) setSource(data) })
-      .catch((failure) => { if (!controller.signal.aborted) setError(failure.response?.status || 0) })
+      .then((data) => {
+        if (controller.signal.aborted) return
+        sources.set(sourceKey, data)
+        if (sources.size > 24) sources.delete(sources.keys().next().value)
+        setSource(data)
+      })
+      .catch((failure) => {
+        if (controller.signal.aborted) return
+        const status = failure.response?.status || 0
+        if ([401, 403, 404].includes(status)) {
+          sources.delete(sourceKey)
+          setSource(null)
+        }
+        setError(status)
+      })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => {
       controller.abort()
       startRequest.current?.abort()
     }
-  }, [datasetId, fileId])
+  }, [datasetId, fileId, sourceKey, sources])
 
   const jobId = job?.id
   const running = job?.status === 'QUEUED' || job?.status === 'RUNNING'

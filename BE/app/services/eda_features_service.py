@@ -25,6 +25,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.crud import crud_eda_features
+from app.models.dataset import Dataset
 from app.models.user import User
 from app.schemas.eda import EdaJob
 from app.schemas.eda_features import (
@@ -64,6 +65,7 @@ from app.services.lag_rq1_summary_service import summarize_rq1
 from app.services.lag_window_service import HORIZONS
 from app.services.raw_recording_service import parse_raw_recording, yingtian_frame_interval
 from app.services.recording_time_service import recording_start_from_filename
+from app.services.storage_service import StorageUnavailableError
 from app.services.univariate_statistics import _observation
 
 VERSION = "eda-features-v8"
@@ -125,11 +127,22 @@ def metadata(db: Session, user: User, dataset_id: UUID, file_id: UUID, session_i
     dataset, entries, _, aliases = eda._inputs(db, user, dataset_id, file_id)
     entry = _select(entries, [session_id] if session_id else None)[0]
     profile = select_profile(dataset.source, dataset.drone_id)
-    with _records(entry["path"], eda.DATASET_UPLOAD_DIR, profile) as (names, _, _):
-        suggestions = {field: name for field, name in column_mapping(profile, aliases, {}).items() if name in names}
     directory = _lines_folder(user, file_id)
     saved_paths = sorted(directory.glob("*.json"), key=lambda path: (path.stat().st_mtime_ns, path.name), reverse=True)
     lines = [json.loads(path.read_text(encoding="utf-8")) for path in saved_paths]
+    mapping = column_mapping(profile, aliases, {})
+    try:
+        with _records(entry["path"], eda.DATASET_UPLOAD_DIR, profile) as (names, _, _):
+            suggestions = {field: name for field, name in mapping.items() if name in names}
+    except (StorageUnavailableError, FileNotFoundError):
+        if not lines:
+            raise
+        # The saved line and its column mapping do not depend on raw CSV availability.
+        config = lines[0].get("feature_request") or {}
+        suggestions = {field: name for field, name in column_mapping(
+            profile, aliases, config.get("columns") or {},
+        ).items() if name}
+        names = list(dict.fromkeys(suggestions.values()))
     return {"columns": names, "suggestions": suggestions, "profile": profile,
             "active_line": lines[0] if lines else None,
             "lines": sorted(lines, key=lambda line: line["name"]),
@@ -327,6 +340,20 @@ def _flow_cache_keys(request: FeatureFlowRequest, version: str, ids: list[str], 
     ))
 
 
+def _restore_flow(folder: Path, dataset_id: UUID, file_id: UUID, identity: str, ids: list[str],
+                  request: FeatureFlowRequest, mapping: dict, published: list[dict] | None) -> EdaJob:
+    # Rebuild the cache key using the archived revision, not today's raw CSV availability.
+    candidates = sorted(folder.glob("*.sqlite"), key=lambda path: path.stat().st_mtime_ns, reverse=True)
+    for archive in candidates:
+        job = eda._load(archive.stem, folder=folder)
+        if (job and job.status == "COMPLETED" and (job.result or {}).get("kind") == "flow"
+                and (job.dataset_id, job.file_id, job.source_identity) == (dataset_id, file_id, identity)
+                and list(map(str, job.session_ids)) == ids
+                and job.id in _flow_cache_keys(request, job.version, ids, mapping, published)):
+            return job
+    raise HTTPException(404, "Feature engineering result not found")
+
+
 def start_flow(db: Session, user: User, dataset_id: UUID, file_id: UUID, request: FeatureFlowRequest) -> EdaJob:
     dataset, entries, identity, aliases = eda._inputs(db, user, dataset_id, file_id)
     chosen = _select(entries, request.session_ids)
@@ -342,22 +369,18 @@ def start_flow(db: Session, user: User, dataset_id: UUID, file_id: UUID, request
     mapping = column_mapping(profile, aliases, request.columns.model_dump())
     if request.line:
         _validate_coordinates(mapping, profile, request.line.coordinates)
-    revisions = [eda._source_revision(entry["path"]) for entry in chosen]
     ids = [entry["id"] for entry in chosen]
-    version = eda._digest([identity, revisions])
     published = _published_rows(db, file_id, request, ids) if request.aggregation_id else None
+    folder = folder_for(user, file_id)
+    if request.cached_only:
+        return _restore_flow(folder, dataset_id, file_id, identity, ids, request, mapping, published)
+    revisions = [eda._source_revision(entry["path"]) for entry in chosen]
+    version = eda._digest([identity, revisions])
     key, *alternate_keys = _flow_cache_keys(request, version, ids, mapping, published)
     aliases_for_cache = tuple(alternate_keys)
     job = EdaJob(id=key, dataset_id=dataset_id, file_id=file_id, version=version, source_identity=identity,
                  scope="sessions" if request.session_ids else "dataset", session_ids=ids,
                  total_sessions=len(ids), status="QUEUED")
-    folder = folder_for(user, file_id)
-    if request.cached_only:
-        with lock:
-            prior = _reusable_flow(folder, (key, *aliases_for_cache))
-            if prior is None:
-                raise HTTPException(404, "Feature engineering result not found")
-            return prior
     if published is not None:
         return _queue(folder, job, _copy_published, published, chosen, request, dataset.group_id,
                       aliases=aliases_for_cache)
@@ -406,7 +429,7 @@ def _load_job(folder: Path, job_id: str) -> EdaJob:
 
 
 def status(db: Session, user: User, dataset_id: UUID, file_id: UUID, job_id: str) -> EdaJob:
-    _, entries, identity, _ = eda._inputs(db, user, dataset_id, file_id)
+    _, _, identity, _ = eda._inputs(db, user, dataset_id, file_id)
     folder = folder_for(user, file_id)
     with lock:
         job = _load_job(folder, job_id)
@@ -417,17 +440,30 @@ def status(db: Session, user: User, dataset_id: UUID, file_id: UUID, job_id: str
             eda._save(job, folder=folder)
     if identity != job.source_identity:
         raise HTTPException(409, "Dataset version changed")
-    if job.status == "COMPLETED":
-        selected = set(map(str, job.session_ids))
-        current = [eda._source_revision(entry["path"]) for entry in entries if entry["id"] in selected]
-        if eda._digest([identity, current]) != job.version:
-            raise HTTPException(409, "Source files changed")
     return job
 
 
 def _ready(job: EdaJob, kind: str | None = None) -> None:
     if job.status != "COMPLETED" or not job.result or (kind is not None and job.result["kind"] != kind):
         raise HTTPException(409, "Complete the required analysis first")
+
+
+def saved_pneuma_training_flow(
+    db: Session, user: User, dataset_id: UUID, file_id: UUID, job_id: str,
+) -> tuple[EdaJob, Path, Dataset, list[dict]]:
+    """Read the immutable EDA result for training without probing the original CSVs."""
+    dataset, entries, identity, _ = eda._inputs(db, user, dataset_id, file_id)
+    if select_profile(dataset.source, dataset.drone_id) != "pneuma":
+        raise HTTPException(422, "This recording-date split is only available for pNEUMA")
+    folder = folder_for(user, file_id)
+    with lock:
+        job = _load_job(folder, job_id)
+    if (job.dataset_id, job.file_id) != (dataset_id, file_id):
+        raise HTTPException(404, "Feature engineering result not found")
+    if job.source_identity != identity:
+        raise HTTPException(409, "Dataset version changed")
+    _ready(job, "flow")
+    return job, folder, dataset, entries
 
 
 def _run(folder: Path, job: EdaJob, worker: Callable, *args: object) -> None:
@@ -649,12 +685,7 @@ def _dated_split(sessions: list[dict], samples: Iterator[dict]) -> dict:
 
 def _dated_split_context(db: Session, user: User, dataset_id: UUID, file_id: UUID,
                          job_id: str) -> tuple[EdaJob, str, Path, str]:
-    job = status(db, user, dataset_id, file_id, job_id)
-    _ready(job, "flow")
-    dataset, *_ = eda._inputs(db, user, dataset_id, file_id)
-    if select_profile(dataset.source, dataset.drone_id) != "pneuma":
-        raise HTTPException(422, "This recording-date split is only available for pNEUMA")
-    folder = folder_for(user, file_id)
+    job, folder, dataset, _ = saved_pneuma_training_flow(db, user, dataset_id, file_id, job_id)
     split_id = eda._digest([job.id, PNEUMA_SPLIT_DATES, FLOW_LAG_COUNT, HORIZONS])
     return job, dataset.name, folder, split_id
 

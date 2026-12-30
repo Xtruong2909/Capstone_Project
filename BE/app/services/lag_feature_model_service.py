@@ -80,6 +80,7 @@ def fit_saved_split(
     *,
     persist: bool,
     validation_stage: str | None = None,
+    model_type: str = "RANDOM_FOREST",
 ) -> ForestTrainingRun:
     split, generation = get_accessible_split(db, user, split_id)
     purpose = getattr(split, "purpose", "STANDARD") or "STANDARD"
@@ -119,7 +120,22 @@ def fit_saved_split(
     models = {}
     metrics = {}
     predictions_by_horizon: dict[int, list[dict]] = {}
-    model_types = ("RANDOM_FOREST", "PERSISTENCE", "HISTORICAL_AVERAGE")
+    if model_type == "XGBOOST":
+        from xgboost import XGBRegressor
+
+        estimator = XGBRegressor
+        parameters = {**parameters, "objective": "reg:squarederror", "tree_method": "hist", "n_jobs": 1}
+    elif model_type == "LIGHTGBM":
+        from lightgbm import LGBMRegressor
+
+        estimator = LGBMRegressor
+        parameters = {
+            **parameters, "objective": "regression", "n_jobs": 1, "verbosity": -1,
+            "subsample_freq": 1, "deterministic": True, "force_col_wise": True,
+        }
+    else:
+        estimator = RandomForestRegressor
+    model_types = (model_type, "PERSISTENCE", "HISTORICAL_AVERAGE")
     performance = {model_type: {} for model_type in model_types}
     predictions_by_model = {model_type: {} for model_type in model_types}
     training_time_ms: dict[int, float] = {}
@@ -127,19 +143,20 @@ def fit_saved_split(
     for horizon in HORIZONS:
         x_train, y_train = _xy(train, horizon)
         x_test, y_test = _xy(test, horizon)
-        model = RandomForestRegressor(**parameters)
+        model = estimator(**parameters)
         started = time.perf_counter()
         model.fit(x_train, y_train)
         training_time_ms[horizon] = (time.perf_counter() - started) * 1000
         started = time.perf_counter()
+        predicted = model.predict(x_test)
         predictions = {
-            "RANDOM_FOREST": model.predict(x_test),
+            model_type: np.maximum(0, predicted) if model_type != "RANDOM_FOREST" else predicted,
             "PERSISTENCE": x_test[:, 0],
             "HISTORICAL_AVERAGE": np.full(len(y_test), float(np.mean(y_train))),
         }
         prediction_time_ms[horizon] = (time.perf_counter() - started) * 1000
         models[str(horizon)] = model
-        for model_type, predicted_values in predictions.items():
+        for method, predicted_values in predictions.items():
             horizon_predictions = [
                 {
                     "dataset_id": row.dataset_id,
@@ -147,7 +164,7 @@ def fit_saved_split(
                     "input_timestamp": row.timestamp,
                     "forecast_timestamp": row.timestamp + timedelta(minutes=horizon),
                     "actual_timestamp": row.timestamp + timedelta(minutes=horizon),
-                    "model_type": model_type,
+                    "model_type": method,
                     "horizon": horizon,
                     "actual_vehicle_count": float(actual),
                     "predicted_vehicle_count": float(predicted),
@@ -156,27 +173,27 @@ def fit_saved_split(
                 }
                 for row, actual, predicted in zip(test, y_test, predicted_values, strict=True)
             ]
-            predictions_by_model[model_type][horizon] = horizon_predictions
+            predictions_by_model[method][horizon] = horizon_predictions
             mse = float(mean_squared_error(y_test, predicted_values))
-            performance[model_type][str(horizon)] = {
+            performance[method][str(horizon)] = {
                 "mae": float(mean_absolute_error(y_test, predicted_values)),
                 "mse": mse,
                 "rmse": float(math.sqrt(mse)),
                 "sample_count": len(y_test),
             }
-            if model_type == "HISTORICAL_AVERAGE":
-                performance[model_type][str(horizon)]["train_target_mean"] = float(np.mean(y_train))
-        rf_metrics = performance["RANDOM_FOREST"][str(horizon)]
+            if method == "HISTORICAL_AVERAGE":
+                performance[method][str(horizon)]["train_target_mean"] = float(np.mean(y_train))
+        selected_metrics = performance[model_types[0]][str(horizon)]
         metrics[str(horizon)] = {
-            "mae": rf_metrics["mae"],
-            "rmse": rf_metrics["rmse"],
+            "mae": selected_metrics["mae"],
+            "rmse": selected_metrics["rmse"],
         }
-        predictions_by_horizon[horizon] = predictions_by_model["RANDOM_FOREST"][horizon]
+        predictions_by_horizon[horizon] = predictions_by_model[model_types[0]][horizon]
     stream = BytesIO()
     joblib.dump(models, stream)
     content = stream.getvalue()
     if len(content) > MAX_ARTIFACT_BYTES:
-        raise HTTPException(409, "Random Forest artifact exceeds size limit")
+        raise HTTPException(409, "Model artifact exceeds size limit")
     model_id = uuid4()
     path = _artifact_root() / f"{model_id}.joblib"
     path.write_bytes(content)

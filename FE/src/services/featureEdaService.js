@@ -1,4 +1,5 @@
 import apiClient from './apiClient'
+import { getScientistSession } from './scientistSession'
 
 const path = (dataset, file) => `/eda/${dataset}/files/${file}/features`
 
@@ -11,9 +12,21 @@ function downloadBlob(data, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function featureEdaService(dataset, file) {
+export function featureEdaService(dataset, file, version) {
   const base = path(dataset, file)
-  return {
+  const workspaces = getScientistSession().featureWorkspaces
+  const id = JSON.stringify([base, version])
+  const existing = workspaces.get(id)
+  if (existing) return existing
+  const stores = new Map()
+  const service = {
+    memory(key, create) {
+      if (!stores.has(key)) {
+        stores.set(key, create())
+        if (stores.size > 64) stores.delete(stores.keys().next().value)
+      }
+      return stores.get(key)
+    },
     async metadata(sessionId, signal) {
       return (await apiClient.get(`${base}/metadata`, {
         params: { session_id: sessionId || undefined }, signal,
@@ -32,6 +45,11 @@ export function featureEdaService(dataset, file) {
     },
     async dateSplit(id, signal) {
       return (await apiClient.get(`${base}/jobs/${id}/date-split`, { signal })).data
+    },
+    async trainingSplit(id, train, validation) {
+      return (await apiClient.post(`${base}/jobs/${id}/training-split`, {
+        train_ratio: train / 100, validation_ratio: validation / 100,
+      })).data
     },
     async dateSplitPearson(id, signal) {
       return (await apiClient.get(`${base}/jobs/${id}/date-split/pearson`, { signal })).data
@@ -61,4 +79,7 @@ export function featureEdaService(dataset, file) {
       downloadBlob(data, `traffic-series.${format}`)
     },
   }
+  workspaces.set(id, service)
+  if (workspaces.size > 8) workspaces.delete(workspaces.keys().next().value)
+  return service
 }

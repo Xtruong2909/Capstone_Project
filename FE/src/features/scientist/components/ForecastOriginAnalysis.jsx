@@ -19,7 +19,7 @@ function ErrorTooltip({ active, payload }) {
   </div>
 }
 
-export default function ForecastOriginAnalysis({ experimentId }) {
+export default function ForecastOriginAnalysis({ experimentId, modelLabel = 'Random Forest' }) {
   const { data, loading, error, selectSession, selectOrigin } = useForecastOriginAnalysis(experimentId)
   const predictions = data?.predictions || []
   const errorData = predictions.map((row) => ({ ...row, horizonLabel: horizonLabel(row.horizon_minutes) }))
@@ -28,7 +28,7 @@ export default function ForecastOriginAnalysis({ experimentId }) {
     <div className="sci-experiment-chart-card__heading">
       <div>
         <h3 id="sci-origin-analysis-title">Phân tích dự báo theo thời gian gốc</h3>
-        <p>Chọn phiên ghi hình và thời gian gốc thuộc tập Test để so sánh ba mốc dự báo Random Forest.</p>
+        <p>Chọn phiên ghi hình và thời gian gốc thuộc tập Test để so sánh ba mốc dự báo {modelLabel}.</p>
       </div>
     </div>
     <div className="sci-origin-analysis__filters">

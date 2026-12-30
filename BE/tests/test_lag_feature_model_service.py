@@ -66,8 +66,9 @@ def test_training_uses_persisted_split_and_saves_fitted_forest(monkeypatch, tmp_
     assert set(service._load_forest(saved[0])) == {"1", "3", "5"}
 
 
+@pytest.mark.parametrize("study_model", ["RANDOM_FOREST", "XGBOOST", "LIGHTGBM"])
 def test_saved_split_evaluates_baselines_on_the_same_test_rows_without_test_fit(
-    monkeypatch, tmp_path
+    monkeypatch, tmp_path, study_model
 ) -> None:
     split_id = uuid4()
     session_id = uuid4()
@@ -114,12 +115,13 @@ def test_saved_split_evaluates_baselines_on_the_same_test_rows_without_test_fit(
         split_id,
         {"n_estimators": 3, "max_depth": 3, "random_state": 42},
         persist=False,
+        model_type=study_model,
     )
 
     for horizon in (1, 3, 5):
         test_rows = [
             run.predictions_by_model_and_horizon[model_type][horizon]
-            for model_type in ("RANDOM_FOREST", "PERSISTENCE", "HISTORICAL_AVERAGE")
+            for model_type in (study_model, "PERSISTENCE", "HISTORICAL_AVERAGE")
         ]
         assert (
             [row["input_timestamp"] for row in test_rows[0]]
@@ -147,10 +149,10 @@ def test_saved_split_evaluates_baselines_on_the_same_test_rows_without_test_fit(
         ] == expected_average
         assert {
             run.performance_by_model_and_horizon[model_type][str(horizon)]["sample_count"]
-            for model_type in ("RANDOM_FOREST", "PERSISTENCE", "HISTORICAL_AVERAGE")
+            for model_type in (study_model, "PERSISTENCE", "HISTORICAL_AVERAGE")
         } == {len(test)}
         for model_type, method_rows in zip(
-            ("RANDOM_FOREST", "PERSISTENCE", "HISTORICAL_AVERAGE"), test_rows, strict=True
+            (study_model, "PERSISTENCE", "HISTORICAL_AVERAGE"), test_rows, strict=True
         ):
             metric = run.performance_by_model_and_horizon[model_type][str(horizon)]
             assert metric["mae"] == pytest.approx(

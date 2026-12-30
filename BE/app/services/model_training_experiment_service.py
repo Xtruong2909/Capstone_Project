@@ -23,10 +23,10 @@ from app.models.model_training import (
 )
 from app.models.user import User
 from app.schemas.model_training import (
+    STUDY_HYPERPARAMETERS,
     BestOverallSelection,
     ExperimentComparisonRequest,
     ExperimentComparisonResponse,
-    Hyperparameters,
     OverallExperimentScore,
     TrainingExperimentResponse,
 )
@@ -118,7 +118,7 @@ def _new_experiment_response(
         test_samples=configuration.get("test_samples"),
         model=configuration.get("model", "RANDOM_FOREST"),
         forecast_horizons=configuration.get("forecast_horizons", []),
-        hyperparameters=Hyperparameters.model_validate(
+        hyperparameters=STUDY_HYPERPARAMETERS[configuration.get("model", "RANDOM_FOREST")].model_validate(
             configuration.get("hyperparameters", {}),
         ),
         baseline_configuration=configuration.get("baseline_configuration", {}),
@@ -160,6 +160,8 @@ def create_experiment(
     purpose = getattr(split, "purpose", "STANDARD") or "STANDARD"
     if purpose != "STANDARD" and validation_stage != purpose:
         raise HTTPException(409, "Use the validation study workflow for this reserved partition")
+    if payload.model != "RANDOM_FOREST" and validation_stage not in ("VALIDATION", "FINAL_TEST"):
+        raise HTTPException(409, "Use the validation study workflow for this model")
     if tuple(payload.forecast_horizons) != SUPPORTED_HORIZONS:
         raise HTTPException(
             422, "All forecast horizons 1, 3 and 5 are required for prediction compatibility"
@@ -272,6 +274,7 @@ def create_experiment(
             payload.hyperparameters.model_dump(),
             persist=False,
             **({"validation_stage": validation_stage} if validation_stage else {}),
+            **({"model_type": payload.model} if payload.model != "RANDOM_FOREST" else {}),
         )
         model_ids: dict[str, str] = {}
         trained_models = []
@@ -296,14 +299,14 @@ def create_experiment(
             )
             values = run.predictions[horizon]
             performance_by_horizon[str(horizon)] = {
-                "random_forest": {
+                payload.model.lower(): {
                     **run.metrics[str(horizon)],
                     "sample_count": len(values),
                 },
             }
         for model_type, predictions_by_horizon in run.predictions_by_model_and_horizon.items():
             for horizon, values in predictions_by_horizon.items():
-                model_id = UUID(model_ids[str(horizon)]) if model_type == "RANDOM_FOREST" else None
+                model_id = UUID(model_ids[str(horizon)]) if model_type == payload.model else None
                 for value in values:
                     error = value["actual_vehicle_count"] - value["predicted_vehicle_count"]
                     forecast_rows.append(
@@ -358,7 +361,7 @@ def create_experiment(
                 "timestamp": datetime.now(UTC).isoformat(),
                 "level": "INFO",
                 "message": (
-                    f"Random Forest and both baselines were evaluated on the same saved {validation_stage or 'Test'} samples "
+                    f"{payload.model} and both baselines were evaluated on the same saved {validation_stage or 'Test'} samples "
                     "for all forecast horizons."
                 ),
             },
@@ -526,7 +529,8 @@ def get_experiment_models(
                 experiment_id=model.experiment_id,
                 horizon=model.horizon,
                 model_type=model.model_type,
-                hyperparameters=Hyperparameters.model_validate(model.hyperparameters),
+                hyperparameters=STUDY_HYPERPARAMETERS[model.model_type]
+                .model_validate(model.hyperparameters),
                 training_time_ms=model.training_time_ms,
                 artifact_reference=model.artifact_reference,
                 status=model.status,

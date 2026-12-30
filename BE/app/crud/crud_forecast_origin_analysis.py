@@ -47,6 +47,10 @@ def list_completed_run_sessions(
     )
 
 
+def list_recording_sessions(db: Session, session_ids: set[UUID]) -> list[RecordingSession]:
+    return db.query(RecordingSession).filter(RecordingSession.id.in_(session_ids)).all()
+
+
 def list_observations(db: Session, aggregation_ids: list[UUID]) -> list[TrafficTimeSeries]:
     return (
         db.query(TrafficTimeSeries)
@@ -59,11 +63,17 @@ def list_observations(db: Session, aggregation_ids: list[UUID]) -> list[TrafficT
 def list_random_forest_predictions(
     db: Session, experiment_id: UUID,
 ) -> list[ModelTrainingForecastResult]:
+    return list_model_predictions(db, experiment_id, "RANDOM_FOREST")
+
+
+def list_model_predictions(
+    db: Session, experiment_id: UUID, model_type: str,
+) -> list[ModelTrainingForecastResult]:
     return (
         db.query(ModelTrainingForecastResult)
         .filter(
             ModelTrainingForecastResult.experiment_id == experiment_id,
-            ModelTrainingForecastResult.model_type == "RANDOM_FOREST",
+            ModelTrainingForecastResult.model_type == model_type,
         )
         .order_by(
             ModelTrainingForecastResult.session_id,

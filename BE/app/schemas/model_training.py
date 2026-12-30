@@ -12,7 +12,9 @@ from app.schemas.feature_engineering import TargetTimes
 from app.schemas.train_test_split import FEATURE_ORDER, TARGET_ORDER, SplitSample
 
 EvaluationMode = Literal["exploratory", "official"]
-ModelName = Literal["RANDOM_FOREST", "PERSISTENCE", "HISTORICAL_AVERAGE"]
+ModelName = Literal["RANDOM_FOREST", "XGBOOST", "LIGHTGBM", "PERSISTENCE", "HISTORICAL_AVERAGE"]
+StudyModel = Literal["RANDOM_FOREST", "XGBOOST", "LIGHTGBM"]
+STUDY_MODELS = ("RANDOM_FOREST", "XGBOOST", "LIGHTGBM")
 
 
 class Hyperparameters(BaseModel):
@@ -35,6 +37,43 @@ class Hyperparameters(BaseModel):
         if isinstance(value, float) and (not math.isfinite(value) or not 0 < value <= 1):
             raise ValueError("Float max_features must be in (0, 1]")
         return self
+
+
+class XGBoostHyperparameters(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    n_estimators: int = Field(default=100, ge=1, le=1000)
+    max_depth: int = Field(default=4, ge=1, le=16)
+    learning_rate: float = Field(default=0.1, gt=0, le=1)
+    min_child_weight: float = Field(default=1, ge=0, le=1000)
+    subsample: float = Field(default=1, gt=0, le=1)
+    colsample_bytree: float = Field(default=1, gt=0, le=1)
+    random_state: int = Field(default=42, ge=0, le=4294967295)
+
+
+class LightGBMHyperparameters(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    n_estimators: int = Field(default=100, ge=1, le=1000)
+    max_depth: int = Field(default=4, ge=1, le=16)
+    num_leaves: int = Field(default=15, ge=2, le=256)
+    learning_rate: float = Field(default=0.1, gt=0, le=1)
+    min_child_samples: int = Field(default=5, ge=1, le=100000)
+    subsample: float = Field(default=1, gt=0, le=1)
+    colsample_bytree: float = Field(default=1, gt=0, le=1)
+    random_state: int = Field(default=42, ge=0, le=2147483647)
+
+    @model_validator(mode="after")
+    def validate_leaves(self) -> Self:
+        if self.num_leaves > 2 ** self.max_depth:
+            raise ValueError("num_leaves must be at most 2 ** max_depth")
+        return self
+
+
+StudyHyperparameters = Hyperparameters | XGBoostHyperparameters | LightGBMHyperparameters
+STUDY_HYPERPARAMETERS = {
+    "RANDOM_FOREST": Hyperparameters,
+    "XGBOOST": XGBoostHyperparameters,
+    "LIGHTGBM": LightGBMHyperparameters,
+}
 
 
 class TrainingSplitInput(BaseModel):
@@ -285,7 +324,7 @@ class TrainingExperimentResponse(BaseModel):
     test_samples: int | None = None
     model: str
     forecast_horizons: list[int]
-    hyperparameters: Hyperparameters
+    hyperparameters: StudyHyperparameters
     baseline_configuration: dict[str, str] = Field(default_factory=dict)
     model_ids: dict[str, UUID] = Field(default_factory=dict)
     status: Literal["PENDING", "QUEUED", "RUNNING", "COMPLETED", "FAILED"]

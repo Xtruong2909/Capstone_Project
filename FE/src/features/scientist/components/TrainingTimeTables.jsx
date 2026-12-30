@@ -108,7 +108,7 @@ export function FeaturePreviewTable({ result, sessionsById, page, setPage, isLoa
   </div>
 }
 
-export function ChronologicalSplitTable({ split, datasets, sessionsById }) {
+export function ChronologicalSplitTable({ split, datasets, sessionsById, trainLabel = 'Train' }) {
   const requestedRatio = split.train_ratio_requested
   const ratioLabel = Number.isFinite(requestedRatio)
     ? `${Math.round(requestedRatio * 100)}/${Math.round((1 - requestedRatio) * 100)}` : '—'
@@ -125,7 +125,7 @@ export function ChronologicalSplitTable({ split, datasets, sessionsById }) {
       <tbody>{rows.map((row, index) => <tr key={`${row.partition}:${row.session_id}`}><td>{row.recording_date || '—'}</td>
         <td title={row.dataset_id}>{names.get(row.dataset_id) || shortId(row.dataset_id)}</td>
         <td>{sessionsById[row.session_id]?.original_filename || `Phiên ${index + 1}`}</td>
-        <td><span className={`sci-training-partition sci-training-partition--${row.partition.toLowerCase()}`}>{row.partition}</span></td>
+        <td><span className={`sci-training-partition sci-training-partition--${row.partition.toLowerCase()}`}>{row.partition === 'Train' ? trainLabel : row.partition}</span></td>
         <td><strong>{formatNumber(row.sample_count)}</strong></td>
       </tr>)}</tbody></table></div>}
   </div>

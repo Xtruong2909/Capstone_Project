@@ -23,6 +23,7 @@ from app.schemas.lag_feature import (
     LagSummaryResponse,
 )
 from app.services.batch_traffic_flow_service import FLOW_MEASUREMENT, training_measurement
+from app.services.dataset_consumer_service import require_approved_file
 from app.services.ds_temporal_aggregation_service import get_accessible_temporal_jobs
 from app.services.lag_window_service import VehicleObservation, build_training_windows
 from app.services.recording_time_service import recording_start_from_filename, recording_timestamp
@@ -32,6 +33,12 @@ def accessible_generation(db: Session, user: User, generation_id: UUID) -> LagFe
     generation = repo.get_generation(db, generation_id)
     if generation is None:
         raise HTTPException(404, "Feature Generation not found")
+    if generation.configuration.get("source") == "eda_lag_snapshot":
+        if user.role_id != "data_scientist" or generation.configuration["owner_id"] != str(user.id):
+            raise HTTPException(404, "Feature Generation not found")
+        for dataset_id, file_id in generation.configuration["source_files"]:
+            require_approved_file(db, user, UUID(dataset_id), UUID(file_id))
+        return generation
     get_accessible_temporal_jobs(db, user, generation.aggregation_id)
     return generation
 

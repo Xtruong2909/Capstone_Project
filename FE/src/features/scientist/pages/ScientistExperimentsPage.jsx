@@ -1,3 +1,4 @@
+import { validationModels } from '../utils/validationModels'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ChevronRight, Eye, FlaskConical, FolderOpen, GitCompareArrows } from 'lucide-react'
@@ -115,8 +116,9 @@ export default function ScientistExperimentsPage() {
           <MetricsTable metrics={activeDetail.performance_by_model_and_horizon} />
         </section>
         <ActualPredictedChart predictions={activeDetail.result_tables?.prediction_details?.length
-          ? activeDetail.result_tables.prediction_details : activeDetail.prediction_rows || []} sessionsById={sessionsById} />
-        {activeDetail.status === 'COMPLETED' && <ForecastOriginAnalysis key={activeDetail.experiment_id} experimentId={activeDetail.experiment_id} />}
+          ? activeDetail.result_tables.prediction_details : activeDetail.prediction_rows || []} sessionsById={sessionsById} model={activeDetail.model} />
+        {activeDetail.status === 'COMPLETED' && <ForecastOriginAnalysis key={activeDetail.experiment_id} experimentId={activeDetail.experiment_id}
+          modelLabel={validationModels[activeDetail.model]?.label ?? activeDetail.model} />}
         <details><summary>Siêu tham số đã dùng</summary><pre>{JSON.stringify(activeDetail.hyperparameters, null, 2)}</pre></details>
       </>}
     </div></section>}

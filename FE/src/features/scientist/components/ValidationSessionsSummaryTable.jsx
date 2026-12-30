@@ -3,15 +3,15 @@ import { validationSessionMetrics } from '../utils/validationSessionMetrics'
 
 const number = value => Number.isFinite(value) ? value.toFixed(2) : '—'
 
-export default function ValidationSessionsSummaryTable({ predictions, sessionsById, candidate }) {
-  const metrics = useMemo(() => validationSessionMetrics(predictions), [predictions])
+export default function ValidationSessionsSummaryTable({ predictions, sessionsById, candidate, model = 'RANDOM_FOREST' }) {
+  const metrics = useMemo(() => validationSessionMetrics(predictions, model), [predictions, model])
   const rows = [...metrics.rows].sort((left, right) =>
     (sessionsById[left.sessionId]?.original_filename || left.sessionId).localeCompare(
       sessionsById[right.sessionId]?.original_filename || right.sessionId,
     ))
   if (!rows.length) return null
   const label = `C${candidate.index + 1}`
-  const pooled = candidate.metrics?.RANDOM_FOREST
+  const pooled = candidate.metrics?.[model]
   return <section className="sci-experiment-results-section">
     <h3>Tổng hợp các phiên validation · {label}</h3>
     <div className="validation-table-scroll"><table className="validation-table">

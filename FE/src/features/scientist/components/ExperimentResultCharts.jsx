@@ -1,3 +1,4 @@
+import { validationModels } from '../utils/validationModels'
 import { useMemo, useState } from 'react'
 import { CartesianGrid, LabelList, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { formatAthensRecordingDateTime, formatTrafficFlow } from '../utils/formatters'
@@ -60,13 +61,14 @@ export function ForecastHorizonErrorChart({ metrics }) {
   </section>
 }
 
-export function ActualPredictedChart({ predictions = [], sessionsById = {}, subsetLabel = 'Test' }) {
+export function ActualPredictedChart({ predictions = [], sessionsById = {}, subsetLabel = 'Test', model = 'RANDOM_FOREST' }) {
+  const modelLabel = validationModels[model]?.label ?? model
   const [horizon, setHorizon] = useState(1)
   const [selectedSessionId, setSelectedSessionId] = useState('')
   const sessionSeries = useMemo(() => {
     const grouped = new Map()
     predictions
-      .filter((row) => String(row.model).toUpperCase() === 'RANDOM_FOREST'
+      .filter((row) => String(row.model).toUpperCase() === model
         && Number(row.horizon_minutes ?? row.forecast_horizon) === horizon)
       .forEach((row) => {
         const sessionId = String(row.session_id || 'unknown')
@@ -89,14 +91,14 @@ export function ActualPredictedChart({ predictions = [], sessionsById = {}, subs
       }
     }).filter((session) => session.data.length > 0)
       .sort((left, right) => new Date(left.data[0].timestamp) - new Date(right.data[0].timestamp))
-  }, [horizon, predictions, sessionsById])
+  }, [horizon, predictions, sessionsById, model])
   const sessionId = sessionSeries.some((session) => session.sessionId === selectedSessionId)
     ? selectedSessionId : sessionSeries[0]?.sessionId || ''
   const visibleSessionSeries = sessionSeries.filter((session) => session.sessionId === sessionId)
 
   return <section className="sci-experiment-chart-card">
     <div className="sci-experiment-chart-card__heading sci-experiment-chart-card__heading--filter">
-      <div><h3>Thực tế và dự báo Random Forest trên tập {subsetLabel}</h3><p>Mỗi phiên ghi hình là một chuỗi riêng để không nối qua khoảng thời gian gián đoạn.</p></div>
+      <div><h3>Thực tế và dự báo {modelLabel} trên tập {subsetLabel}</h3><p>Mỗi phiên ghi hình là một chuỗi riêng để không nối qua khoảng thời gian gián đoạn.</p></div>
       <div className="sci-experiment-chart-card__filters">
         <label>Phiên ghi hình<select value={sessionId} onChange={(event) => setSelectedSessionId(event.target.value)}>
           {sessionSeries.map((session) => <option key={session.sessionId} value={session.sessionId}>{session.sessionName}</option>)}
@@ -106,7 +108,7 @@ export function ActualPredictedChart({ predictions = [], sessionsById = {}, subs
         </select></label>
       </div>
     </div>
-    {sessionSeries.length === 0 ? <div className="sci-state">Không có dữ liệu thực tế và dự báo Random Forest cho mốc +{horizon} phút.</div>
+    {sessionSeries.length === 0 ? <div className="sci-state">Không có dữ liệu thực tế và dự báo {modelLabel} cho mốc +{horizon} phút.</div>
       : <div className="sci-experiment-session-charts">{visibleSessionSeries.map((session) => <article className="sci-experiment-session-chart" key={session.sessionId}>
         <div className="sci-experiment-session-chart__title"><strong>{session.sessionName}</strong><span>{session.data.length} mẫu dự báo</span></div>
         <div className="sci-experiment-chart-canvas sci-experiment-chart-canvas--prediction" role="img" aria-label={`Thực tế và dự báo của ${session.sessionName}`}>
@@ -116,7 +118,7 @@ export function ActualPredictedChart({ predictions = [], sessionsById = {}, subs
             <YAxis tick={{ fill: '#526987', fontSize: 11 }} tickFormatter={formatTrafficFlow} allowDecimals={false} axisLine={false} tickLine={false} width={58} label={{ value: 'xe/phút', angle: -90, position: 'insideLeft', fill: '#64748b' }} />
             <Tooltip content={<PredictionTooltip mae={session.mae} rmse={session.rmse} />} /><Legend />
             <Line type="linear" dataKey="actual" name="Thực tế" stroke="#1769e0" strokeWidth={2.5} dot={false} activeDot={{ r: 5 }} connectNulls={false} />
-            <Line type="linear" dataKey="predicted" name="Dự báo Random Forest" stroke="#0b9b68" strokeWidth={2.5} dot={false} activeDot={{ r: 5 }} connectNulls={false} />
+            <Line type="linear" dataKey="predicted" name={`Dự báo ${modelLabel}`} stroke="#0b9b68" strokeWidth={2.5} dot={false} activeDot={{ r: 5 }} connectNulls={false} />
           </LineChart></ResponsiveContainer>
         </div>
       </article>)}</div>}

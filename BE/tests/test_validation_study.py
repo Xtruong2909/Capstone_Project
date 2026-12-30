@@ -62,6 +62,17 @@ def test_request_rejects_duplicate_configs_and_no_test_share() -> None:
             ValidationStudyCreate(feature_generation_id=uuid4(), **kwargs)
 
 
+def test_xgboost_requires_boosting_parameters_and_persists_frozen_values() -> None:
+    candidates = [
+        {"n_estimators": 50, "learning_rate": .03, "subsample": .8},
+        {"n_estimators": 100, "learning_rate": .1, "colsample_bytree": .8},
+    ]
+    payload = ValidationStudyCreate(feature_generation_id=uuid4(), model="XGBOOST", candidates=candidates)
+    assert payload.candidates[0].model_dump()["min_child_weight"] == 1
+    with pytest.raises(ValidationError):
+        ValidationStudyCreate(feature_generation_id=uuid4(), candidates=candidates)
+
+
 def test_selection_uses_only_validation_and_stable_tie_breaks() -> None:
     rows = [
         {"index": 0, "status": "COMPLETED", "mean_rmse": 20, "mean_mae": 10, "test_rmse": 1},
@@ -99,6 +110,32 @@ def test_final_selection_frozen_before_test_and_cannot_repeat(monkeypatch) -> No
     service.finalize_study(db, None, study.id)
     service.finalize_study(db, None, study.id)
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("model", ["RANDOM_FOREST", "XGBOOST", "LIGHTGBM"])
+def test_select_does_not_run_test_and_finalization_uses_saved_parameters(monkeypatch, model: str) -> None:
+    from app.services import model_training_experiment_service
+
+    study = SimpleNamespace(id=uuid4(), final_split_id=uuid4(), status="VALIDATED", result=None,
+        candidates=[{"index": 0, "status": "COMPLETED", "mean_rmse": 1, "mean_mae": 1,
+                     "hyperparameters": {"n_estimators": 50}}])
+    monkeypatch.setattr(service, "_accessible", lambda *a, **k: study)
+    monkeypatch.setattr(service, "_response", lambda value: value)
+    monkeypatch.setattr(service, "_summary", lambda value: {"status": value.status})
+    study.protocol = {"model": model}
+    train = MagicMock(return_value=SimpleNamespace(status="COMPLETED"))
+    monkeypatch.setattr(model_training_experiment_service, "create_experiment", train)
+    db = MagicMock()
+
+    service.select_study_candidate(db, None, study.id)
+    assert study.status == "SELECTED"
+    train.assert_not_called()
+    study.candidates[0]["hyperparameters"] = {"n_estimators": 200}
+    service.select_study_candidate(db, None, study.id)
+    service.finalize_study(db, None, study.id)
+    assert train.call_args.args[2].model == model
+    assert train.call_args.args[2].hyperparameters.n_estimators == 50
+    assert train.call_args.args[2].split_id == study.final_split_id
 
 
 @pytest.mark.parametrize("purpose", ["VALIDATION", "FINAL_TEST"])

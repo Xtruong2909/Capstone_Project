@@ -13,6 +13,7 @@ from app.schemas.model_training import (
     BestOverallRequest,
     ExperimentComparisonRequest,
     ExperimentComparisonResponse,
+    ModelName,
     TrainingExperimentResponse,
 )
 from app.schemas.model_training_experiment import (
@@ -124,7 +125,7 @@ def get_forecast_origin_analysis(
 )
 def get_experiment_predictions(
     experiment_id: UUID,
-    model_type: Literal["RANDOM_FOREST", "PERSISTENCE", "HISTORICAL_AVERAGE"] | None = None,
+    model_type: ModelName | None = None,
     horizon: int | None = Query(None, description="Optional forecast horizon: 1, 3 or 5."),
     session_id: UUID | None = None,
     page: int = Query(1, ge=1),

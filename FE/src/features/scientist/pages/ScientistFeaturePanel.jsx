@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, ChevronLeft, ChevronRight, MousePointer2, Scissors } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { useFeatureMetadata, useFeatureRows, useFeatureRun, useFeatureTrajectory } from '../../../hooks/useFeatureEda'
+import { getCompletedFeatureRequest, useFeatureMetadata, useFeatureRows, useFeatureRun, useFeatureTrajectory, useFeatureViewState } from '../../../hooks/useFeatureEda'
 import { featureEdaService } from '../../../services/featureEdaService'
 import TrafficCountingMap from '../components/TrafficCountingMap'
 import FlowLineChart from '../components/LineChart'
@@ -158,7 +158,7 @@ function MinuteFeatureTable({ rows, timeLabel, text, number }) {
 }
 
 function Series({ api, job, session, previousSession, nextSession, profile, recordings, preview = false, trajectory, summary, text, number }) {
-  const [page, setPage] = useState({ session, offset: 0 })
+  const [page, setPage] = useFeatureViewState(api, `series:${job.id}:${preview}`, { session, offset: 0 })
   const offset = page.session === session ? page.offset : 0
   if (page.session !== session) setPage({ session, offset: 0 })
   const state = useFeatureRows(api, job.id, offset, pageSize, session, previousSession, nextSession,
@@ -204,8 +204,8 @@ function Series({ api, job, session, previousSession, nextSession, profile, reco
 }
 
 function FlowLagTable({ api, jobId, sessionCount, filename, profile, recordings, text, number }) {
-  const [page, setPage] = useState(1)
-  const [revision, setRevision] = useState(0)
+  const [page, setPage] = useFeatureViewState(api, `lag-page:${jobId}`, 1)
+  const [revision, setRevision] = useFeatureViewState(api, `lag-revision:${jobId}`, 0)
   const state = useFeatureRows(api, jobId, (page - 1) * pageSize, pageSize,
     undefined, undefined, undefined, 'lags', revision)
   const visible = state.data ? state : state.previous
@@ -456,9 +456,9 @@ function CrossingAudit({ api, rows, trajectory, config, session, summary, timeLa
 }
 
 export default function ScientistFeaturePanel({ datasetId, fileId, source, text, number, measurement, onMeasurement }) {
-  const api = useMemo(() => featureEdaService(datasetId, fileId), [datasetId, fileId])
-  const [session, setSession] = useState(source.sessions[0]?.session_id || '')
-  const [reload, refresh] = useState(0)
+  const api = featureEdaService(datasetId, fileId, source.version)
+  const [session, setSession] = useFeatureViewState(api, 'measurement-session', source.sessions[0]?.session_id || '')
+  const [reload, refresh] = useFeatureViewState(api, 'metadata-revision', 0)
   const metadata = useFeatureMetadata(api, session, reload)
   const [columns, setColumns] = useState({})
   const isContinuousTimelines = source.profile === 'continuous_timelines'
@@ -486,8 +486,8 @@ export default function ScientistFeaturePanel({ datasetId, fileId, source, text,
   const [accel, setAccel] = useState(
     isYingtian || ['tumdot', 'pneuma', 'songdo'].includes(source.profile) ? 'm/s²' : '',
   )
-  const [request, setRequest] = useState(null)
-  const [selected, setSelected] = useState('')
+  const [request, setRequest] = useState(() => getCompletedFeatureRequest(api))
+  const [selected, setSelected] = useFeatureViewState(api, 'result-session', '')
   const [action, setAction] = useState(null)
   const restored = useRef(false)
   const run = useFeatureRun(api, request)
@@ -552,7 +552,7 @@ export default function ScientistFeaturePanel({ datasetId, fileId, source, text,
     setTimeOrigin(savedConfig.timestamp_origin)
     setSpeed(savedConfig.speed_unit ?? '')
     setAccel(savedConfig.acceleration_unit ?? '')
-    setRequest({ ...savedConfig, cached_only: true })
+    setRequest((current) => current ?? { ...savedConfig, cached_only: true })
   }, [metadata.data, allConfig, isYingtian])
   const { cached_only: cacheOnly, ...requestedConfig } = request ?? {}
   const samePreview = request && JSON.stringify(requestedConfig) === JSON.stringify(previewConfig)
@@ -688,7 +688,9 @@ export default function ScientistFeaturePanel({ datasetId, fileId, source, text,
           </button>
           {savedLines.length > 0 && <button type="button" className="flow-preview-outline" disabled={!saved || action?.busy}
             onClick={() => runAction('line', async () => {
-              await api.removeLine(saved); setSaved(''); setName(''); setPoints(blank()); setConfirmed(false); refresh(reload+1)
+              await api.removeLine(saved)
+              api.memory('completed-run', () => ({ current: null })).current = null
+              setRequest(null); setSaved(''); setName(''); setPoints(blank()); setConfirmed(false); refresh(reload+1)
             }, text('Removed saved line.', 'Đã xóa đường đã lưu.'))}>{text('Delete saved line', 'Xóa đường đã lưu')}</button>}
           {notice('line')}
         </div>
@@ -806,9 +808,13 @@ export default function ScientistFeaturePanel({ datasetId, fileId, source, text,
 
 function FeatureSplitLink({ datasetId, fileId, jobId, text }) {
   const { pathname, search } = useLocation()
-  return <div className="sci-feature-session-nav">
+  const splitPath = `/scientist/datasets/${datasetId}/files/${fileId}/feature-splits/${jobId}`
+  return <div className="sci-feature-session-nav sci-feature-split-actions">
+    <Link className="btn-secondary" to={splitPath} state={{ from: pathname + search }}>
+      {text('RQ1 · Lag analysis', 'RQ1 · Phân tích Lag')}
+    </Link>
     <Link className="sci-feature-split-link" state={{ from: pathname + search }}
-      to={`/scientist/datasets/${datasetId}/files/${fileId}/feature-splits/${jobId}`}>
+      to={`${splitPath}/training`}>
       <Scissors size={17} aria-hidden="true" />
       {text('Split Train / Validation / Test', 'Chia Train / Validation / Test')}
       <ChevronRight size={17} aria-hidden="true" />
