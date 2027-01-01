@@ -810,9 +810,6 @@ function FeatureSplitLink({ datasetId, fileId, jobId, text }) {
   const { pathname, search } = useLocation()
   const splitPath = `/scientist/datasets/${datasetId}/files/${fileId}/feature-splits/${jobId}`
   return <div className="sci-feature-session-nav sci-feature-split-actions">
-    <Link className="btn-secondary" to={splitPath} state={{ from: pathname + search }}>
-      {text('RQ1 · Lag analysis', 'RQ1 · Phân tích Lag')}
-    </Link>
     <Link className="sci-feature-split-link" state={{ from: pathname + search }}
       to={`${splitPath}/training`}>
       <Scissors size={17} aria-hidden="true" />

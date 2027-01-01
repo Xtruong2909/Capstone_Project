@@ -2,7 +2,6 @@ import { useEffect, useMemo } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useLanguage } from '../../../hooks/useLanguage'
 import { featureEdaService } from '../../../services/featureEdaService'
-import FeatureDateSplit from '../components/FeatureDateSplit'
 import EdaTrainingSetup from '../components/EdaTrainingSetup'
 import LagPearsonAnalysis from '../components/LagPearsonAnalysis'
 import ValidationStudyPanel from '../components/ValidationStudyPanel'
@@ -38,7 +37,6 @@ export default function ScientistFeatureSplitPage({ training = false, validation
     <Link className="btn-secondary" to={returnTo}>{text('Back to step 6', 'Quay lại bước 6')}</Link>
     {training ? <EdaTrainingSetup key={jobId} api={api} jobId={jobId} validationPath={`${trainingPath}/validation`}
       returnTo={returnTo} previousSplit={prepared} number={number} />
-      : <><FeatureDateSplit api={api} jobId={jobId} text={text} number={number} />
-        <LagPearsonAnalysis api={api} jobId={jobId} text={text} number={number} /></>}
+      : <LagPearsonAnalysis api={api} jobId={jobId} text={text} number={number} />}
   </>
 }
