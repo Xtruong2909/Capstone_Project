@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ChevronRight, Eye, FlaskConical, FolderOpen, GitCompareArrows } from 'lucide-react'
 import { useApprovedGroups, useGroupDatasets, useGroupSessionMetadata } from '../../../hooks/useScientistData'
 import { useScienceExperiments } from '../../../hooks/useScienceWorkflow'
+import { useMayflyEvaluationHistory } from '../../../hooks/useMayflyEvaluationHistory'
 import { MetricsTable, PredictionDetailsTable } from '../components/ExperimentDetailTables'
 import ScientistBackLink from '../components/ScientistBackLink'
 import { ActualPredictedChart } from '../components/ExperimentResultCharts'
@@ -17,6 +18,7 @@ export default function ScientistExperimentsPage() {
   const [search, setSearch] = useState('')
   const { groups, reload: reloadGroups } = useApprovedGroups()
   const { experiments, detail, loading, detailLoading, error, reload } = useScienceExperiments(experimentId)
+  const mayfly = useMayflyEvaluationHistory(groups, groupId, !experimentId)
   const activeDetail = detail?.experiment_id === experimentId ? detail : null
   const groupNames = useMemo(() => new Map(groups.map((group) => [group.group_id, group.group_name])), [groups])
   const groupName = (id) => id === UNASSIGNED_GROUP
@@ -33,8 +35,18 @@ export default function ScientistExperimentsPage() {
       if (!byGroup.has(id)) byGroup.set(id, [])
       byGroup.get(id).push(experiment)
     }
+    for (const item of mayfly.items) {
+      if (!byGroup.has(item.groupId)) byGroup.set(item.groupId, [])
+      byGroup.get(item.groupId).push({
+        experiment_id: item.id,
+        experiment_name: `Đánh giá và so sánh · Detector ${item.detector} · ${item.id.slice(0, 8)}`,
+        status: 'COMPLETED',
+        created_at: item.completed_at,
+        mayfly: item,
+      })
+    }
     return [...byGroup].map(([id, items]) => ({ id, items }))
-  }, [experiments])
+  }, [experiments, mayfly.items])
   const groupExperiments = useMemo(
     () => grouped.find(({ id }) => id === selectedGroupId)?.items || [],
     [grouped, selectedGroupId],
@@ -52,25 +64,26 @@ export default function ScientistExperimentsPage() {
     .filter((item) => `${item.experiment_name} ${item.experiment_id} ${item.status}`.toLocaleLowerCase().includes(query))
     .sort((left, right) => new Date(right.created_at) - new Date(left.created_at))
 
-  const refresh = () => { reload(); reloadGroups() }
+  const refresh = () => { reload(); reloadGroups(); mayfly.reload() }
   return <div className="sci-page">
     {selectedGroupId && <ScientistBackLink to={experimentId ? `/scientist/experiments/groups/${selectedGroupId}` : '/scientist/experiments'}>{experimentId ? 'Danh sách thí nghiệm' : 'Tất cả batch'}</ScientistBackLink>}
     {!experimentId && <section className="admin-card" style={{ marginTop: selectedGroupId ? '1rem' : 0 }}>
       <div className="admin-card__header"><div>
         <h2 className="admin-card__title">{selectedGroupId ? `Thí nghiệm · ${groupName(selectedGroupId)}` : 'Thí nghiệm theo batch'}</h2>
-        <p className="admin-card__subtitle">{selectedGroupId ? 'Các thí nghiệm Train/Test của batch.' : 'Chọn batch để xem các thí nghiệm Train/Test đã tạo.'}</p>
+        <p className="admin-card__subtitle">{selectedGroupId ? 'Các thí nghiệm của batch.' : 'Chọn batch để xem thí nghiệm và lịch sử đánh giá.'}</p>
       </div><div className="sci-experiments-header-actions">
-        {groupId && groupExperiments.some((item) => item.status === 'COMPLETED') && <Link className="sci-training-button sci-training-button--secondary" to={`/scientist/experiments/groups/${groupId}/compare`}><GitCompareArrows size={16} /> So sánh thí nghiệm</Link>}
+        {groupId && groupExperiments.some((item) => !item.mayfly && item.status === 'COMPLETED') && <Link className="sci-training-button sci-training-button--secondary" to={`/scientist/experiments/groups/${groupId}/compare`}><GitCompareArrows size={16} /> So sánh thí nghiệm</Link>}
         {groupId && selectedSplitId && <Link className="sci-training-button" to={`/scientist/experiments/groups/${groupId}/new${splitQuery}`}><FlaskConical size={16} /> Tạo thí nghiệm mới</Link>}
         <span className="sci-pill sci-pill--data">{selectedGroupId ? visibleExperiments.length : grouped.length} {selectedGroupId ? 'thí nghiệm' : 'batch'}</span>
       </div></div>
       <div className="sci-toolbar sci-experiment-toolbar"><input className="admin-input" type="search" aria-label="Tìm thí nghiệm"
         placeholder={selectedGroupId ? 'Tìm thí nghiệm…' : 'Tìm batch hoặc thí nghiệm…'} value={search} onChange={(event) => setSearch(event.target.value)} />
-        <button type="button" className="btn-secondary" disabled={loading} onClick={refresh}>Làm mới</button></div>
+        <button type="button" className="btn-secondary" disabled={loading || mayfly.loading} onClick={refresh}>Làm mới</button></div>
     </section>}
-    {!experimentId && loading && <div className="sci-state"><div className="sci-spinner" /> Đang tải thí nghiệm…</div>}
+    {!experimentId && (loading || mayfly.loading) && <div className="sci-state"><div className="sci-spinner" /> Đang tải thí nghiệm…</div>}
+    {mayfly.error && <div className="sci-state sci-state--error" role="alert">Không tải được thí nghiệm Mayfly: {mayfly.error}</div>}
     {error && <div className="sci-state sci-state--error" role="alert">{error}</div>}
-    {!loading && !error && !experimentId && !selectedGroupId && visibleGroups.length === 0 &&
+    {!loading && !mayfly.loading && !mayfly.error && !error && !experimentId && !selectedGroupId && visibleGroups.length === 0 &&
       <div className="sci-state">{query ? 'Không tìm thấy batch hoặc thí nghiệm phù hợp.' : 'Chưa có thí nghiệm.'}</div>}
     {!loading && !error && !experimentId && !selectedGroupId && visibleGroups.length > 0 && <div className="sci-overview-list sci-hierarchy-list">
       {visibleGroups.map(({ id, items }) => <Link key={id} className="sci-overview-row" to={`/scientist/experiments/groups/${id}`}>
@@ -80,19 +93,21 @@ export default function ScientistExperimentsPage() {
           </span></span><span className="sci-action-chip sci-action-chip--primary">Xem thí nghiệm <ChevronRight size={15} /></span>
       </Link>)}
     </div>}
-    {!loading && !error && !experimentId && selectedGroupId && visibleExperiments.length === 0 &&
+    {!loading && !mayfly.loading && !mayfly.error && !error && !experimentId && selectedGroupId && visibleExperiments.length === 0 &&
       <div className="sci-state">{query ? 'Không tìm thấy thí nghiệm phù hợp.' : 'Batch này chưa có thí nghiệm.'}</div>}
     {!loading && !error && !experimentId && selectedGroupId && visibleExperiments.length > 0 && <section className="admin-card" style={{ marginTop: '1rem' }}>
       <div className="sci-table-wrap"><table className="sci-table"><thead><tr>
-        <th>Thí nghiệm</th><th>Cây / sâu / lá / chia</th><th>Trạng thái</th><th>Train/Test</th><th>Ngày tạo</th><th>Thao tác</th>
+        <th>Thí nghiệm</th><th>Cấu hình / Mô hình</th><th>Trạng thái</th><th>Số mẫu</th><th>Thời gian</th><th>Thao tác</th>
       </tr></thead><tbody>{visibleExperiments.map((item) => <tr key={item.experiment_id}>
         <td><FlaskConical size={15} style={{ verticalAlign: 'middle', marginRight: '.4rem' }} />{item.experiment_name}</td>
-        <td>{[item.hyperparameters?.n_estimators, item.hyperparameters?.max_depth ?? '∞', item.hyperparameters?.min_samples_leaf, item.hyperparameters?.min_samples_split].join(' / ')}</td>
-        <td>{item.status}</td><td>{item.train_samples ?? '—'} / {item.test_samples ?? '—'}</td>
+        <td>{item.mayfly ? item.mayfly.models.join(', ') : [item.hyperparameters?.n_estimators, item.hyperparameters?.max_depth ?? '∞', item.hyperparameters?.min_samples_leaf, item.hyperparameters?.min_samples_split].join(' / ')}</td>
+        <td>{item.mayfly ? (item.mayfly.saved ? 'Đã lưu' : 'Hoàn thành · chưa lưu') : item.status}</td><td>{item.mayfly ? new Intl.NumberFormat('vi-VN').format(item.mayfly.samples) + ' mẫu Test' : `${item.train_samples ?? '—'} / ${item.test_samples ?? '—'}`}</td>
         <td>{new Date(item.created_at).toLocaleString('vi-VN')}</td>
         <td><Link className="sci-action-chip sci-action-chip--primary sci-experiment-view"
           aria-label={`Xem thí nghiệm ${item.experiment_name}`}
-          to={`/scientist/experiments/groups/${selectedGroupId}/${item.experiment_id}`}><Eye size={15} /> Xem</Link></td>
+          to={item.mayfly ? `/scientist/datasets/groups/${selectedGroupId}/mayfly-evaluation-workflow?${new URLSearchParams({
+            experiment: item.mayfly.anchor, stage: 'evaluation', evaluation: item.mayfly.id,
+          })}` : `/scientist/experiments/groups/${selectedGroupId}/${item.experiment_id}`}><Eye size={15} /> Xem</Link></td>
       </tr>)}</tbody></table></div>
     </section>}
     {experimentId && <section className="admin-card" style={{ marginTop: '1rem' }}><div className="sci-card-body sci-experiment-detail">

@@ -1,0 +1,76 @@
+{
+    "start":  "2016-04-01T00:00:00",
+    "end":  "2016-04-30T23:59:30",
+    "intervalSeconds":  30,
+    "csvFiles":  30,
+    "rawFiles":  300,
+    "requiredStations":  45,
+    "selected":  false,
+    "detectors":  [
+                      {
+                          "station":  "S226",
+                          "detector":  "961",
+                          "location":  "Winnetka Ave",
+                          "configuredLanes":  3,
+                          "observedLanes":  1,
+                          "rows":  86400,
+                          "missing":  40,
+                          "invalid":  4,
+                          "valid":  86356,
+                          "missingBins":  0,
+                          "duplicates":  0
+                      },
+                      {
+                          "station":  "S224",
+                          "detector":  "953",
+                          "location":  "Boone Ave",
+                          "configuredLanes":  3,
+                          "observedLanes":  1,
+                          "rows":  86400,
+                          "missing":  6,
+                          "invalid":  5,
+                          "valid":  86389,
+                          "missingBins":  0,
+                          "duplicates":  0
+                      },
+                      {
+                          "station":  "S220",
+                          "detector":  "940",
+                          "location":  "U.S.169",
+                          "configuredLanes":  4,
+                          "observedLanes":  1,
+                          "rows":  86400,
+                          "missing":  10,
+                          "invalid":  57,
+                          "valid":  86333,
+                          "missingBins":  0,
+                          "duplicates":  0
+                      },
+                      {
+                          "station":  "S218",
+                          "detector":  "5001",
+                          "location":  "Ximinies Ln",
+                          "configuredLanes":  4,
+                          "observedLanes":  1,
+                          "rows":  86400,
+                          "missing":  8,
+                          "invalid":  18,
+                          "valid":  86374,
+                          "missingBins":  0,
+                          "duplicates":  0
+                      },
+                      {
+                          "station":  "S216",
+                          "detector":  "927",
+                          "location":  "Hemlock Ln",
+                          "configuredLanes":  3,
+                          "observedLanes":  1,
+                          "rows":  86400,
+                          "missing":  8,
+                          "invalid":  43,
+                          "valid":  86349,
+                          "missingBins":  0,
+                          "duplicates":  0
+                      }
+                  ]
+}

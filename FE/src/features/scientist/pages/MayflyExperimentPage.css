@@ -1,0 +1,54 @@
+.mayfly-experiment .mayfly-temporal__pagination {
+  align-items: center;
+}
+.mayfly-experiment h3 { margin: 8px 0 4px; font-size: 1rem; }
+.mayfly-experiment pre {
+  background: #f2f6fc;
+  padding: 12px;
+  overflow: auto;
+  max-width: 100%;
+}
+.mayfly-experiment__charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 12px;
+}
+.mayfly-experiment__charts > div {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #d8e5f6;
+  border-radius: 10px;
+}
+.mayfly-experiment input[type='number'] { width: 125px; }
+.mayfly-experiment td :is(input, select) { min-height: 30px; }
+.mayfly-experiment code { overflow-wrap: anywhere; }
+
+.mayfly-experiment .mayfly-arima-fields {
+  max-height: none;
+  margin-top: 12px;
+  border: 1px solid #d8e5f6;
+  border-radius: 12px;
+}
+.mayfly-arima-fields tbody tr:nth-child(even) { background: #f8fafd; }
+.mayfly-arima-fields td:nth-child(2) { white-space: normal; min-width: 10rem; }
+.mayfly-arima-fields td:first-child { font-weight: 600; color: #14356b; }
+.mayfly-arima-fields td:last-child { width: 1%; }
+.mayfly-experiment .mayfly-arima-fields td :is(input, select) {
+  box-sizing: border-box;
+  width: clamp(10rem, 22vw, 20rem);
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid #cbd9ec;
+  border-radius: 8px;
+  background: #fff;
+  color: #14356b;
+  font: inherit;
+}
+.mayfly-arima-fields td :is(input, select):focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+}
+.mayfly-arima-fields td :is(input, select):disabled {
+  background: #f1f5f9;
+  color: #64748b;
+}

@@ -1,0 +1,25 @@
+.mayfly-preprocessing__intro {
+  color: #475569;
+  margin: 0;
+}
+
+.mayfly-preprocessing__figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 14px;
+}
+
+.mayfly-preprocessing__figures figure {
+  margin: 0;
+}
+
+.mayfly-preprocessing__figures img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.mayfly-preprocessing__figures figcaption {
+  color: #475569;
+}
+

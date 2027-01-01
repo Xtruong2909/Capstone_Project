@@ -31,6 +31,9 @@ services:
       - ./BE/.env
     environment:
       POSTGRES_HOST: postgres
+      MAYFLY_SPLIT_DIR: /app/mayfly-train-test
+      MAYFLY_TARGET_DIR: /app/mayfly-target-construction
+      MAYFLY_VOLUME_FILE: /app/mayfly-preprocessing/cleaned_data.parquet
       POSTGRES_PORT: 5432
       AUTH_COOKIE_SECURE: "false"
       DATABASE_URL: postgresql://admin:123@postgres:5432/traffic_urban
@@ -38,6 +41,10 @@ services:
       - "8000:8000"
     volumes:
       - ./BE/app:/app/app
+      - ./FE/public/mayfly-train-test:/app/mayfly-train-test:ro
+      - ./FE/public/mayfly-target-construction:/app/mayfly-target-construction:ro
+      - ./FE/public/mayfly-preprocessing:/app/mayfly-preprocessing:ro
+      - ./BE/artifacts/mayfly-normalization:/app/artifacts/mayfly-normalization
       - ./BE/docs:/app/docs:ro
       - ./BE/tests:/app/tests
       - ./BE/migrations:/app/migrations:ro

@@ -6,6 +6,8 @@ import { AggregationTimeTable, ChronologicalSplitTable, FeaturePreviewTable } fr
 import ScientistBackLink from '../components/ScientistBackLink'
 import ScientistAggregationProgress from '../components/ScientistAggregationProgress'
 import ValidationStudyPanel from '../components/ValidationStudyPanel'
+import MayflyAssessment from '../components/MayflyAssessment'
+import { isMayflyAssessmentGroup } from '../utils/mayflyAssessment'
 
 const RUNNING_STATUSES = ['PROCESSING', 'PENDING', 'QUEUED', 'RUNNING']
 
@@ -58,9 +60,12 @@ export default function ScientistTrainingPage({ trainingMode = 'preparation' }) 
   const dataset = datasets.find((item) => item.dataset_id === datasetId && item.file_id === fileId)
   const activeGroupId = groupId || dataset?.group_id
   const group = groups.find((item) => item.group_id === activeGroupId)
-  const { datasets: groupDatasets } = useGroupDatasets(activeGroupId)
+  const showMayflyAssessment = Boolean(group && (
+    dataset ? dataset.dataset_code === 'MNDOT_MAYFLY_I94_WB_201604' : isMayflyAssessmentGroup(group)
+  ))
+  const { datasets: groupDatasets } = useGroupDatasets(showMayflyAssessment ? undefined : activeGroupId)
   const sessionsById = useGroupSessionMetadata(groupDatasets)
-  const { workflow, busy, startingAggregation, aggregationProgressHidden, dismissAggregationProgress, error, loadError, isLoadingWorkflow, reloadWorkflow, refreshAggregation, generateFeatures, refreshFeatures, createSplit } = useScienceTraining(group?.group_id)
+  const { workflow, busy, startingAggregation, aggregationProgressHidden, dismissAggregationProgress, error, loadError, isLoadingWorkflow, reloadWorkflow, refreshAggregation, generateFeatures, refreshFeatures, createSplit } = useScienceTraining(showMayflyAssessment ? undefined : group?.group_id)
   const { aggregation, features, split, experiment } = workflow
   const incomingPreset = location.state?.validationPreset
   const validationPreset = incomingPreset?.groupId === activeGroupId
@@ -86,6 +91,8 @@ export default function ScientistTrainingPage({ trainingMode = 'preparation' }) 
   const experimentState = getStepState(experiment, splitState === 'complete')
   const completedSteps = [aggregationState, featuresState, splitState, experimentState].filter((state) => state === 'complete').length
   const loading = groupsLoading || (!groupId && datasetsLoading)
+
+  if (showMayflyAssessment) return <MayflyAssessment groupName={group.group_name} />
 
   return <div className="sci-page sci-training-page">
     <ScientistBackLink to={isPreparation ? '/scientist/datasets' : `${preparationPath}${sessionQuery}`}>{isPreparation ? 'Tất cả batch' : 'Quay lại chuẩn bị dữ liệu'}</ScientistBackLink>

@@ -5,6 +5,14 @@ import { useDatasetPreview } from '../../../hooks/useScientistData'
 import { formatBytes, formatNumber } from '../utils/formatters'
 
 const TRAJECTORY_POINT_LABELS = ['X (m)', 'Y (m)', 'Tốc độ (km/h)', 'Gia tốc dọc (m/s²)', 'Gia tốc ngang (m/s²)', 'Thời gian (s)']
+const MAYFLY_COLUMN_TYPES = {
+  timestamp: 'datetime',
+  detector_id: 'string',
+  traffic_volume: 'integer',
+  occupancy: 'float',
+  latitude: 'float',
+  longitude: 'float',
+}
 
 function TrajectoryPoints({ row }) {
   const points = row.trajectory_preview ?? []
@@ -35,6 +43,12 @@ export default function ScientistDatasetPreviewPage() {
     sessionId, page, pageSize, representation: searchParams.get('representation') === 'raw' ? 'raw' : 'normalized',
   })
   const columns = preview?.columns || []
+  // The Mayfly CSV preview can return text cells; show the logical schema without coercing them.
+  const isMayflySchema = columns.length === Object.keys(MAYFLY_COLUMN_TYPES).length &&
+    columns.every(({ name }) => Object.hasOwn(MAYFLY_COLUMN_TYPES, name))
+  const schemaColumns = isMayflySchema
+    ? columns.map(column => ({ ...column, type: MAYFLY_COLUMN_TYPES[column.name] }))
+    : columns
   const rows = preview?.rows || []
   const pagination = preview?.pagination
   const totalRows = pagination?.total_rows
@@ -79,7 +93,7 @@ export default function ScientistDatasetPreviewPage() {
             <span>Số dòng: {pagination?.row_count_pending ? 'Đang đếm…' : totalRows == null ? 'Chưa xác định' : formatNumber(totalRows)}</span></div>
           {visibleWarnings.map((warning, index) => <div className="sci-warning" key={index}>{warning}</div>)}
           <div className="sci-preview-columns"><strong>Cấu trúc cột</strong><div className="sci-chips">
-            {columns.map((column) => <span className="sci-chip" data-type={column.type?.toLowerCase()} key={column.name}>
+            {schemaColumns.map((column) => <span className="sci-chip" data-type={column.type?.toLowerCase()} key={column.name}>
               <span className="sci-chip__name" title={column.name}>{column.name}</span><small>{column.type}</small>
             </span>)}
           </div></div>

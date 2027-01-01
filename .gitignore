@@ -33,6 +33,7 @@ build/
 .eslintcache
 
 # Docker
+/BE/artifacts/mayfly-normalization/
 *.log
 
 # IDE / OS

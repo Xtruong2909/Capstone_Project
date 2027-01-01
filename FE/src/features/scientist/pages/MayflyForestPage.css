@@ -1,0 +1,19 @@
+.mayfly-forest .mayfly-forest__editor :is(input, select) {
+  width: 9rem;
+  min-height: 34px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 4px 8px;
+  color: inherit;
+  background: white;
+}
+.mayfly-forest .mayfly-forest__editor h3 { margin: 16px 0 8px; }
+.mayfly-forest__progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.mayfly-forest__progress label { display: grid; gap: 4px; }
+.mayfly-forest__progress progress { accent-color: #2563eb; width: min(52vw, 360px); }
+.mayfly-forest code { overflow-wrap: anywhere; }

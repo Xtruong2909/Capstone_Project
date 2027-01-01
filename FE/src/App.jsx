@@ -36,6 +36,14 @@ import ScientistEdaTrainTestPage from './features/scientist/pages/ScientistEdaTr
 import ScientistDatasetSessionsPage from './features/scientist/pages/ScientistDatasetSessionsPage'
 import ScientistDatasetPreviewPage from './features/scientist/pages/ScientistDatasetPreviewPage'
 import ScientistTrainingPage from './features/scientist/pages/ScientistTrainingPage'
+import MayflyPreprocessingPage from './features/scientist/pages/MayflyPreprocessingPage'
+import MayflyTemporalAggregationPage from './features/scientist/pages/MayflyTemporalAggregationPage'
+import MayflySpatiotemporalFeaturesPage from './features/scientist/pages/MayflySpatiotemporalFeaturesPage'
+import MayflyTargetConstructionPage from './features/scientist/pages/MayflyTargetConstructionPage'
+import MayflyTrainTestPage from './features/scientist/pages/MayflyTrainTestPage'
+import MayflyNormalizationPage from './features/scientist/pages/MayflyNormalizationPage'
+import MayflyForestPage from './features/scientist/pages/MayflyForestPage'
+import MayflyExperimentPage from './features/scientist/pages/MayflyExperimentPage'
 import ScientistValidationCandidatePage from './features/scientist/pages/ScientistValidationCandidatePage'
 import ScientistAggregationChartsPage from './features/scientist/pages/ScientistAggregationChartsPage'
 import ScientistPredictionPage from './features/scientist/pages/ScientistPredictionPage'
@@ -94,6 +102,14 @@ export default function App() {
           <Route path="datasets" element={<ScientistApprovedDatasetsPage />} />
           <Route path="datasets/groups/:groupId" element={<ScientistApprovedDatasetsPage />} />
           <Route path="datasets/groups/:groupId/train" element={<ScientistTrainingPage />} />
+          <Route path="datasets/groups/:groupId/preprocessing" element={<MayflyPreprocessingPage />} />
+          <Route path="datasets/groups/:groupId/mayfly-temporal-aggregation" element={<MayflyTemporalAggregationPage />} />
+          <Route path="datasets/groups/:groupId/mayfly-spatiotemporal-features" element={<MayflySpatiotemporalFeaturesPage />} />
+          <Route path="datasets/groups/:groupId/mayfly-target-construction" element={<MayflyTargetConstructionPage />} />
+          <Route path="datasets/groups/:groupId/mayfly-train-test" element={<MayflyTrainTestPage />} />
+          <Route path="datasets/groups/:groupId/mayfly-normalization" element={<MayflyNormalizationPage />} />
+          <Route path="datasets/groups/:groupId/mayfly-forest" element={<MayflyForestPage />} />
+          <Route path="datasets/groups/:groupId/mayfly-evaluation-workflow" element={<MayflyExperimentPage />} />
           <Route path="datasets/groups/:groupId/train/traffic-flow" element={<TrafficFlowPreviewPage />} />
           <Route path="validation-studies/:studyId/candidates/:candidateIndex" element={<ScientistValidationCandidatePage />} />
           <Route path="datasets/groups/:groupId/train/validation" element={<ScientistTrainingPage trainingMode="validation" />} />

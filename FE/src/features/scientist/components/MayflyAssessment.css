@@ -1,0 +1,52 @@
+.mayfly-assessment__summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 14px;
+}
+
+.mayfly-assessment__summary > div,
+.mayfly-assessment__card {
+  padding: 18px;
+  background: #fff;
+  border: 1px solid #d8e5f6;
+  border-radius: 14px;
+}
+
+.mayfly-assessment__summary span {
+  color: #475569;
+}
+
+.mayfly-assessment__summary strong {
+  display: block;
+  margin-top: 6px;
+  color: #14356b;
+  font-size: 1.35rem;
+}
+
+.mayfly-assessment__card h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.mayfly-assessment__table {
+  overflow-x: auto;
+}
+
+.mayfly-assessment__table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.mayfly-assessment__table th,
+.mayfly-assessment__table td {
+  border-bottom: 1px solid #e2e8f0;
+  padding: 9px 12px;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.mayfly-assessment__table thead { background: #f1f6fc; }
+

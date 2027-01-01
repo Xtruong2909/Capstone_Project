@@ -14,10 +14,16 @@ from app.api.v1.endpoints import (
     ds_temporal_aggregation,
     eda,
     experiment_statistics,
+    mayfly_experiment,
+    mayfly_forest,
+    mayfly_normalization,
     traffic_flow_preview,
 )
 
 api_router = APIRouter()
+api_router.include_router(mayfly_normalization.router, tags=["Mayfly Normalization"])
+api_router.include_router(mayfly_forest.router, tags=["Mayfly Random Forest"])
+api_router.include_router(mayfly_experiment.router, tags=["Mayfly Baselines and Evaluation"])
 api_router.include_router(eda.router, prefix="/eda", tags=["EDA"])
 api_router.include_router(experiment_statistics.router, prefix="/admin/experiment-statistics", tags=["Administration"])
 api_router.include_router(batch_traffic_flow.router, prefix="/ds/traffic-flow", tags=["Batch Traffic Flow"])

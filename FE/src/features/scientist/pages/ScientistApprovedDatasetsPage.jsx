@@ -4,6 +4,7 @@ import { BarChart3, ChevronDown, ChevronRight, Database, FlaskConical, FolderOpe
 import { useApprovedGroups, useGroupDatasets } from '../../../hooks/useScientistData'
 import { useLanguage } from '../../../hooks/useLanguage'
 import ScientistBackLink from '../components/ScientistBackLink'
+import { isMayflyAssessmentGroup } from '../utils/mayflyAssessment'
 import './ScientistApprovedDatasetsPage.css'
 
 const isPneuma = (source) => ['pneuma', 'pneuam', 'pneuma uav swarm'].includes(source?.trim().toLowerCase())
@@ -107,8 +108,14 @@ export default function ScientistApprovedDatasetsPage() {
               <BarChart3 size={15} /> {language === 'vi' ? 'Phân tích EDA' : 'EDA Analysis'}
             </Link>}
             <span className="sci-mode-switch">
-              <Link className="sci-mode-switch__btn sci-mode-switch__btn--train" to={`/scientist/datasets/groups/${item.group_id}/train`}><FlaskConical size={14} /> Huấn luyện</Link>
-              <Link className="sci-mode-switch__btn sci-mode-switch__btn--predict" to={`/scientist/datasets/groups/${item.group_id}/predict`}><TrendingUp size={14} /> Dự báo</Link>
+              {isMayflyAssessmentGroup(item) ? <>
+                <Link className="sci-mode-switch__btn sci-mode-switch__btn--train" to={`/scientist/datasets/groups/${item.group_id}/train`}><BarChart3 size={14} /> Đánh giá dữ liệu</Link>
+                <Link className="sci-mode-switch__btn" to={`/scientist/datasets/groups/${item.group_id}/preprocessing`}>Kiểm tra tiền xử lý</Link>
+                <Link className="sci-mode-switch__btn" to={`/scientist/datasets/groups/${item.group_id}/mayfly-temporal-aggregation`}>Tổng hợp theo thời gian</Link>
+              </> : <>
+                <Link className="sci-mode-switch__btn sci-mode-switch__btn--train" to={`/scientist/datasets/groups/${item.group_id}/train`}><FlaskConical size={14} /> Huấn luyện</Link>
+                <Link className="sci-mode-switch__btn sci-mode-switch__btn--predict" to={`/scientist/datasets/groups/${item.group_id}/predict`}><TrendingUp size={14} /> Dự báo</Link>
+              </>}
             </span>
             <Link className="sci-action-chip sci-action-chip--primary" to={`/scientist/datasets/groups/${item.group_id}`} onClick={() => setSearch('')}>Xem datasets <ChevronRight size={15} /></Link>
           </span>
