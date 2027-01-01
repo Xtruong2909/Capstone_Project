@@ -82,6 +82,12 @@ services:
     volumes:
       - caddy_data:/data
       - caddy_config:/config
+      - ../../FE/public/mayfly-assessment:/srv/mayfly-assessment:ro
+      - ../../FE/public/mayfly-preprocessing:/srv/mayfly-preprocessing:ro
+      - ../../FE/public/mayfly-spatiotemporal-features:/srv/mayfly-spatiotemporal-features:ro
+      - ../../FE/public/mayfly-target-construction:/srv/mayfly-target-construction:ro
+      - ../../FE/public/mayfly-temporal-aggregation:/srv/mayfly-temporal-aggregation:ro
+      - ../../FE/public/mayfly-train-test:/srv/mayfly-train-test:ro
     depends_on:
       backend:
         condition: service_healthy

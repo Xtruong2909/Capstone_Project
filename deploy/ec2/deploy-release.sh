@@ -32,11 +32,15 @@ elif [[ -e $deploy_root/current ]]; then
   echo 'The current release path must be a symlink.' >&2
   exit 1
 fi
-mkdir -p "$release_dir" "$backup_dir"
-if [[ -d $source_dir/.git ]]; then
+mkdir -p "$backup_dir"
+if [[ $source_dir =~ ^$deploy_root/incoming/$sha-[0-9]+/source$ && ! -e $source_dir/.git ]]; then
+  # SSM already extracted a private checkout on the same disk.
+  mv -T -- "$source_dir" "$release_dir"
+elif [[ -d $source_dir/.git ]]; then
+  mkdir -p "$release_dir"
   git -C "$source_dir" archive "$sha" | tar -x -C "$release_dir"
 else
-  # SSM receives a git-archive artifact containing tracked source files only.
+  mkdir -p "$release_dir"
   tar -C "$source_dir" -cf - . | tar -x -C "$release_dir"
 fi
 test -f "$release_dir/deploy/ec2/compose.yml"

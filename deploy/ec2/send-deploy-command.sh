@@ -30,8 +30,9 @@ command = "\n".join([
     "umask 077",
     "command -v aws >/dev/null || { echo 'Install AWS CLI on EC2 first.' >&2; exit 1; }",
     f"mkdir -p {quote(work + '/source')}",
-    f"aws s3 cp {quote(artifact)} {quote(work + '/release.tar.gz')} --only-show-errors --region {quote(env['AWS_REGION'])}",
-    f"tar --no-same-owner -xzf {quote(work + '/release.tar.gz')} -C {quote(work + '/source')}",
+    "if (( $(df -Pk / | awk 'NR == 2 {print $4}') < 8 * 1024 * 1024 )); then sudo -n docker builder prune --all --force; fi",
+    "df -h /",
+    f"aws s3 cp {quote(artifact)} - --only-show-errors --region {quote(env['AWS_REGION'])} | tar --no-same-owner -xzf - -C {quote(work + '/source')}",
     f"bash {quote(work + '/source/deploy/ec2/deploy-release.sh')} {quote(work + '/source')} {quote(env['EC2_ENV_SOURCE'])} {quote(env['GITHUB_SHA'])}",
 ])
 # SSM runs commands as root; execute deployment with the existing ubuntu account.
