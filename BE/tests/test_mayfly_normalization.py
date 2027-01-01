@@ -1,12 +1,13 @@
 """Integration checks against the existing, unmodified Mayfly split."""
 
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import UUID
 
 import numpy as np
 import pandas as pd
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 from app.api.v1.endpoints import mayfly_normalization as api
@@ -16,6 +17,24 @@ from app.services import mayfly_normalization as service
 pytestmark = pytest.mark.skipif(
     not (service.SOURCE / "summary.json").exists(), reason="Mayfly split unavailable"
 )
+
+
+@pytest.mark.parametrize("name,allowed", [
+    ("MnDOT Mayfly - I-94 Westbound", True),
+    ("MnDOT Mayfly - I-94 WB - April 2016", True),
+    ("MnDOT Mayfly - I-94 WB - May 2016", False),
+])
+def test_mayfly_batch_names(monkeypatch: pytest.MonkeyPatch, name: str, allowed: bool) -> None:
+    group_id = UUID(int=1)
+    user = SimpleNamespace(id=UUID(int=2), role_id="data_scientist")
+    monkeypatch.setattr(service.repo, "get_group", lambda *_: SimpleNamespace(name=name, source="MnDOT Mayfly"))
+    monkeypatch.setattr(service.repo, "approved_group_dataset_ids_for_user", lambda *_: [UUID(int=3)])
+    if allowed:
+        assert service.workspace(None, user, group_id) == service.OUTPUT / str(user.id) / str(group_id)
+    else:
+        with pytest.raises(HTTPException) as exc:
+            service.workspace(None, user, group_id)
+        assert exc.value.status_code == 403
 
 
 def test_normalization(tmp_path: Path) -> None:

@@ -28,13 +28,19 @@ BOUNDARY = pd.Timestamp("2016-04-21")
 HORIZON = pd.Timedelta(minutes=5)
 
 
+MAYFLY_GROUP_NAMES = frozenset({
+    "mndot mayfly - i-94 westbound",
+    "mndot mayfly - i-94 wb - april 2016",
+})
+
+
 def workspace(db: Session, user: User, group_id: UUID) -> Path:
     group = repo.get_group(db, group_id)
     if (
         user.role_id != "data_scientist"
         or not group
         or (group.source or "").strip().lower() != "mndot mayfly"
-        or group.name.strip().lower() != "mndot mayfly - i-94 westbound"
+        or group.name.strip().lower() not in MAYFLY_GROUP_NAMES
         or not repo.approved_group_dataset_ids_for_user(db, group_id, user.id)
     ):
         raise HTTPException(403, "Không có quyền truy cập nhóm Mayfly này.")
