@@ -29,6 +29,11 @@ command = "\n".join([
     "set -Eeuo pipefail",
     "umask 077",
     "command -v aws >/dev/null || { echo 'Install AWS CLI on EC2 first.' >&2; exit 1; }",
+    # Incoming archives/extractions are temporary; successful releases and backups live elsewhere.
+    "mkdir -p /home/ubuntu/capstone-deploy/incoming",
+    "find /home/ubuntu/capstone-deploy/incoming -regextype posix-extended -mindepth 1 -maxdepth 1 "
+    "-type d -regex '/home/ubuntu/capstone-deploy/incoming/[0-9a-f]{40,64}-[0-9]+' -mmin +60 "
+    "-exec rm -rf -- {} +",
     f"mkdir -p {quote(work + '/source')}",
     "if (( $(df -Pk / | awk 'NR == 2 {print $4}') < 8 * 1024 * 1024 )); then sudo -n docker builder prune --all --force; fi",
     "df -h /",

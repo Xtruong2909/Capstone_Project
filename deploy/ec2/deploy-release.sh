@@ -111,8 +111,14 @@ if (( available_kb < 8 * 1024 * 1024 )); then
   df -h /
 fi
 
-# Build first; build failures leave the running containers untouched.
-compose build backend web
+# Build first; build failures leave the running containers untouched. A frontend-only
+# release can reuse the running backend from the previously deployed checkout.
+if [[ $previous_dir != "$original_dir" ]] && diff -qr -- "$previous_dir/BE" "$release_dir/BE" >/dev/null; then
+  sudo -n docker tag "$backend_image" capstone-backend-ec2:local
+  compose build web
+else
+  compose build backend web
+fi
 
 # Back up before schema changes. Never automatically restore over live user data.
 compose exec -T postgres sh -c \
