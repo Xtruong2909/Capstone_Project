@@ -58,7 +58,9 @@ def test_real_mayfly_evaluation_workflow(tmp_path: Path) -> None:
     for key in config.models:
         forest.save_model(run_dir, key)
     forest.confirm(run_dir)
-    context = client.get(f"{base}/inputs/{anchor}").json()["context"]
+    inputs = client.get(f"{base}/inputs/{anchor}")
+    assert inputs.status_code == 200, inputs.text
+    context = inputs.json()["context"]
     train, test = context["split"]["train"], context["split"]["test"]
 
     def run_stage(stage: str, settings: dict) -> dict:
