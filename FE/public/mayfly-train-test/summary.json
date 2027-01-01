@@ -1,0 +1,665 @@
+{
+  "config": {
+    "dataset": "MnDOT Mayfly \u00b7 I-94 Westbound",
+    "paper": "https://doi.org/10.1155/2020/7057519",
+    "section": "3.2",
+    "method": "Chronological Holdout Split",
+    "train": {
+      "start": "2016-04-01T00:00:00",
+      "end_exclusive": "2016-04-21T00:00:00"
+    },
+    "test": {
+      "start": "2016-04-21T00:00:00",
+      "end_exclusive": "2016-05-01T00:00:00"
+    },
+    "calendar_timezone": "archive local clock; no offset assigned",
+    "split_boundary": "2016-04-21T00:00:00",
+    "train_days": 20,
+    "test_days": 10,
+    "target_interval": "[target_start, target_end)",
+    "target_minutes": 5,
+    "stride_seconds": 30,
+    "default_target_detector": "940",
+    "input_detectors": [
+      "961",
+      "953",
+      "940",
+      "5001",
+      "927"
+    ],
+    "feature_columns": [
+      "D961_volume_lag01",
+      "D961_volume_lag02",
+      "D961_volume_lag03",
+      "D961_volume_lag04",
+      "D961_volume_lag05",
+      "D961_volume_lag06",
+      "D961_volume_lag07",
+      "D961_volume_lag08",
+      "D961_volume_lag09",
+      "D961_volume_lag10",
+      "D961_volume_lag11",
+      "D961_volume_lag12",
+      "D961_volume_lag13",
+      "D961_volume_lag14",
+      "D961_volume_lag15",
+      "D961_volume_lag16",
+      "D961_volume_lag17",
+      "D961_volume_lag18",
+      "D961_volume_lag19",
+      "D961_volume_lag20",
+      "D961_occupancy_lag01",
+      "D961_occupancy_lag02",
+      "D961_occupancy_lag03",
+      "D961_occupancy_lag04",
+      "D961_occupancy_lag05",
+      "D961_occupancy_lag06",
+      "D961_occupancy_lag07",
+      "D961_occupancy_lag08",
+      "D961_occupancy_lag09",
+      "D961_occupancy_lag10",
+      "D961_occupancy_lag11",
+      "D961_occupancy_lag12",
+      "D961_occupancy_lag13",
+      "D961_occupancy_lag14",
+      "D961_occupancy_lag15",
+      "D961_occupancy_lag16",
+      "D961_occupancy_lag17",
+      "D961_occupancy_lag18",
+      "D961_occupancy_lag19",
+      "D961_occupancy_lag20",
+      "D953_volume_lag01",
+      "D953_volume_lag02",
+      "D953_volume_lag03",
+      "D953_volume_lag04",
+      "D953_volume_lag05",
+      "D953_volume_lag06",
+      "D953_volume_lag07",
+      "D953_volume_lag08",
+      "D953_volume_lag09",
+      "D953_volume_lag10",
+      "D953_volume_lag11",
+      "D953_volume_lag12",
+      "D953_volume_lag13",
+      "D953_volume_lag14",
+      "D953_volume_lag15",
+      "D953_volume_lag16",
+      "D953_volume_lag17",
+      "D953_volume_lag18",
+      "D953_volume_lag19",
+      "D953_volume_lag20",
+      "D953_occupancy_lag01",
+      "D953_occupancy_lag02",
+      "D953_occupancy_lag03",
+      "D953_occupancy_lag04",
+      "D953_occupancy_lag05",
+      "D953_occupancy_lag06",
+      "D953_occupancy_lag07",
+      "D953_occupancy_lag08",
+      "D953_occupancy_lag09",
+      "D953_occupancy_lag10",
+      "D953_occupancy_lag11",
+      "D953_occupancy_lag12",
+      "D953_occupancy_lag13",
+      "D953_occupancy_lag14",
+      "D953_occupancy_lag15",
+      "D953_occupancy_lag16",
+      "D953_occupancy_lag17",
+      "D953_occupancy_lag18",
+      "D953_occupancy_lag19",
+      "D953_occupancy_lag20",
+      "D940_volume_lag01",
+      "D940_volume_lag02",
+      "D940_volume_lag03",
+      "D940_volume_lag04",
+      "D940_volume_lag05",
+      "D940_volume_lag06",
+      "D940_volume_lag07",
+      "D940_volume_lag08",
+      "D940_volume_lag09",
+      "D940_volume_lag10",
+      "D940_volume_lag11",
+      "D940_volume_lag12",
+      "D940_volume_lag13",
+      "D940_volume_lag14",
+      "D940_volume_lag15",
+      "D940_volume_lag16",
+      "D940_volume_lag17",
+      "D940_volume_lag18",
+      "D940_volume_lag19",
+      "D940_volume_lag20",
+      "D940_occupancy_lag01",
+      "D940_occupancy_lag02",
+      "D940_occupancy_lag03",
+      "D940_occupancy_lag04",
+      "D940_occupancy_lag05",
+      "D940_occupancy_lag06",
+      "D940_occupancy_lag07",
+      "D940_occupancy_lag08",
+      "D940_occupancy_lag09",
+      "D940_occupancy_lag10",
+      "D940_occupancy_lag11",
+      "D940_occupancy_lag12",
+      "D940_occupancy_lag13",
+      "D940_occupancy_lag14",
+      "D940_occupancy_lag15",
+      "D940_occupancy_lag16",
+      "D940_occupancy_lag17",
+      "D940_occupancy_lag18",
+      "D940_occupancy_lag19",
+      "D940_occupancy_lag20",
+      "D5001_volume_lag01",
+      "D5001_volume_lag02",
+      "D5001_volume_lag03",
+      "D5001_volume_lag04",
+      "D5001_volume_lag05",
+      "D5001_volume_lag06",
+      "D5001_volume_lag07",
+      "D5001_volume_lag08",
+      "D5001_volume_lag09",
+      "D5001_volume_lag10",
+      "D5001_volume_lag11",
+      "D5001_volume_lag12",
+      "D5001_volume_lag13",
+      "D5001_volume_lag14",
+      "D5001_volume_lag15",
+      "D5001_volume_lag16",
+      "D5001_volume_lag17",
+      "D5001_volume_lag18",
+      "D5001_volume_lag19",
+      "D5001_volume_lag20",
+      "D5001_occupancy_lag01",
+      "D5001_occupancy_lag02",
+      "D5001_occupancy_lag03",
+      "D5001_occupancy_lag04",
+      "D5001_occupancy_lag05",
+      "D5001_occupancy_lag06",
+      "D5001_occupancy_lag07",
+      "D5001_occupancy_lag08",
+      "D5001_occupancy_lag09",
+      "D5001_occupancy_lag10",
+      "D5001_occupancy_lag11",
+      "D5001_occupancy_lag12",
+      "D5001_occupancy_lag13",
+      "D5001_occupancy_lag14",
+      "D5001_occupancy_lag15",
+      "D5001_occupancy_lag16",
+      "D5001_occupancy_lag17",
+      "D5001_occupancy_lag18",
+      "D5001_occupancy_lag19",
+      "D5001_occupancy_lag20",
+      "D927_volume_lag01",
+      "D927_volume_lag02",
+      "D927_volume_lag03",
+      "D927_volume_lag04",
+      "D927_volume_lag05",
+      "D927_volume_lag06",
+      "D927_volume_lag07",
+      "D927_volume_lag08",
+      "D927_volume_lag09",
+      "D927_volume_lag10",
+      "D927_volume_lag11",
+      "D927_volume_lag12",
+      "D927_volume_lag13",
+      "D927_volume_lag14",
+      "D927_volume_lag15",
+      "D927_volume_lag16",
+      "D927_volume_lag17",
+      "D927_volume_lag18",
+      "D927_volume_lag19",
+      "D927_volume_lag20",
+      "D927_occupancy_lag01",
+      "D927_occupancy_lag02",
+      "D927_occupancy_lag03",
+      "D927_occupancy_lag04",
+      "D927_occupancy_lag05",
+      "D927_occupancy_lag06",
+      "D927_occupancy_lag07",
+      "D927_occupancy_lag08",
+      "D927_occupancy_lag09",
+      "D927_occupancy_lag10",
+      "D927_occupancy_lag11",
+      "D927_occupancy_lag12",
+      "D927_occupancy_lag13",
+      "D927_occupancy_lag14",
+      "D927_occupancy_lag15",
+      "D927_occupancy_lag16",
+      "D927_occupancy_lag17",
+      "D927_occupancy_lag18",
+      "D927_occupancy_lag19",
+      "D927_occupancy_lag20"
+    ],
+    "target_manifest_sha256": "06947bd2f5cdd3be8cb9a59d00c7bba5ea4ae08e6772873839be41f36b0eacc6",
+    "feature_manifest_sha256": "c4d6fb7af5a86aea39962b3ff87e05f00913a1794e772dfe2f99ae8f81e35e92",
+    "aggregation_manifest_sha256": "33eb8216cedb9faaa476240c5316962a173e3e68403bec6528cfeda0f4e6117e",
+    "common_test_samples": {
+      "961": 21060,
+      "953": 21090,
+      "940": 21090,
+      "5001": 21090,
+      "927": 21090
+    }
+  },
+  "results": [
+    {
+      "target_detector": "961",
+      "configuration": "A1",
+      "resolution": "30s",
+      "resolution_seconds": 30,
+      "input_steps": 20,
+      "input_features": 200,
+      "supervised_samples": 84320,
+      "training_samples": 56518,
+      "testing_samples": 27793,
+      "cross_boundary_excluded": 9,
+      "source": "detectors/961/supervised_30s.parquet",
+      "source_sha256": "e3d7c246ef81f28c6e1b6d073f810acc609fabd8b1d7b05ad0c2c24353854d62",
+      "files": {
+        "train": {
+          "samples": 56518,
+          "x": "detectors/961/A1/X_train.parquet",
+          "y": "detectors/961/A1/y_train.parquet",
+          "preview": "detectors/961/A1/preview_train.json"
+        },
+        "test": {
+          "samples": 27793,
+          "x": "detectors/961/A1/X_test.parquet",
+          "y": "detectors/961/A1/y_test.parquet",
+          "preview": "detectors/961/A1/preview_test.json"
+        }
+      }
+    },
+    {
+      "target_detector": "953",
+      "configuration": "A1",
+      "resolution": "30s",
+      "resolution_seconds": 30,
+      "input_steps": 20,
+      "input_features": 200,
+      "supervised_samples": 84470,
+      "training_samples": 56618,
+      "testing_samples": 27843,
+      "cross_boundary_excluded": 9,
+      "source": "detectors/953/supervised_30s.parquet",
+      "source_sha256": "a63f8fde86cc1acdd4847ca0951fed6ac65c1213066fa583e527d3adb54233e3",
+      "files": {
+        "train": {
+          "samples": 56618,
+          "x": "detectors/953/A1/X_train.parquet",
+          "y": "detectors/953/A1/y_train.parquet",
+          "preview": "detectors/953/A1/preview_train.json"
+        },
+        "test": {
+          "samples": 27843,
+          "x": "detectors/953/A1/X_test.parquet",
+          "y": "detectors/953/A1/y_test.parquet",
+          "preview": "detectors/953/A1/preview_test.json"
+        }
+      }
+    },
+    {
+      "target_detector": "940",
+      "configuration": "A1",
+      "resolution": "30s",
+      "resolution_seconds": 30,
+      "input_steps": 20,
+      "input_features": 200,
+      "supervised_samples": 84470,
+      "training_samples": 56618,
+      "testing_samples": 27843,
+      "cross_boundary_excluded": 9,
+      "source": "supervised_30s.parquet",
+      "source_sha256": "d895df4d3a6bcb4da5a9e7f817038b754753413945d73b74344734a5faf53074",
+      "files": {
+        "train": {
+          "samples": 56618,
+          "x": "A1/X_train.parquet",
+          "y": "A1/y_train.parquet",
+          "preview": "A1/preview_train.json"
+        },
+        "test": {
+          "samples": 27843,
+          "x": "A1/X_test.parquet",
+          "y": "A1/y_test.parquet",
+          "preview": "A1/preview_test.json"
+        }
+      }
+    },
+    {
+      "target_detector": "5001",
+      "configuration": "A1",
+      "resolution": "30s",
+      "resolution_seconds": 30,
+      "input_steps": 20,
+      "input_features": 200,
+      "supervised_samples": 84470,
+      "training_samples": 56618,
+      "testing_samples": 27843,
+      "cross_boundary_excluded": 9,
+      "source": "detectors/5001/supervised_30s.parquet",
+      "source_sha256": "0034d6897348f0c169fa12efa26d336fbd6a28659d8b9b627b14351a1bc8e249",
+      "files": {
+        "train": {
+          "samples": 56618,
+          "x": "detectors/5001/A1/X_train.parquet",
+          "y": "detectors/5001/A1/y_train.parquet",
+          "preview": "detectors/5001/A1/preview_train.json"
+        },
+        "test": {
+          "samples": 27843,
+          "x": "detectors/5001/A1/X_test.parquet",
+          "y": "detectors/5001/A1/y_test.parquet",
+          "preview": "detectors/5001/A1/preview_test.json"
+        }
+      }
+    },
+    {
+      "target_detector": "927",
+      "configuration": "A1",
+      "resolution": "30s",
+      "resolution_seconds": 30,
+      "input_steps": 20,
+      "input_features": 200,
+      "supervised_samples": 84470,
+      "training_samples": 56618,
+      "testing_samples": 27843,
+      "cross_boundary_excluded": 9,
+      "source": "detectors/927/supervised_30s.parquet",
+      "source_sha256": "5243f889f2134a66f40474bfb968d36a127c6a484d5e3a43f0398ba41e417b1f",
+      "files": {
+        "train": {
+          "samples": 56618,
+          "x": "detectors/927/A1/X_train.parquet",
+          "y": "detectors/927/A1/y_train.parquet",
+          "preview": "detectors/927/A1/preview_train.json"
+        },
+        "test": {
+          "samples": 27843,
+          "x": "detectors/927/A1/X_test.parquet",
+          "y": "detectors/927/A1/y_test.parquet",
+          "preview": "detectors/927/A1/preview_test.json"
+        }
+      }
+    },
+    {
+      "target_detector": "961",
+      "configuration": "A2",
+      "resolution": "5min",
+      "resolution_seconds": 300,
+      "input_steps": 20,
+      "input_features": 200,
+      "supervised_samples": 76674,
+      "training_samples": 51506,
+      "testing_samples": 25159,
+      "cross_boundary_excluded": 9,
+      "source": "detectors/961/supervised_5min.parquet",
+      "source_sha256": "b3bff95adc5bc71cfb3b6b71bd88235d05e1279e8e514c35b075fdb8a4413644",
+      "files": {
+        "train": {
+          "samples": 51506,
+          "x": "detectors/961/A2/X_train.parquet",
+          "y": "detectors/961/A2/y_train.parquet",
+          "preview": "detectors/961/A2/preview_train.json"
+        },
+        "test": {
+          "samples": 25159,
+          "x": "detectors/961/A2/X_test.parquet",
+          "y": "detectors/961/A2/y_test.parquet",
+          "preview": "detectors/961/A2/preview_test.json"
+        }
+      }
+    },
+    {
+      "target_detector": "953",
+      "configuration": "A2",
+      "resolution": "5min",
+      "resolution_seconds": 300,
+      "input_steps": 20,
+      "input_features": 200,
+      "supervised_samples": 76784,
+      "training_samples": 51586,
+      "testing_samples": 25189,
+      "cross_boundary_excluded": 9,
+      "source": "detectors/953/supervised_5min.parquet",
+      "source_sha256": "717dfe70ce72a7ab48b125c79a87f7677d9123f696ae3e738587041e8df4e4a6",
+      "files": {
+        "train": {
+          "samples": 51586,
+          "x": "detectors/953/A2/X_train.parquet",
+          "y": "detectors/953/A2/y_train.parquet",
+          "preview": "detectors/953/A2/preview_train.json"
+        },
+        "test": {
+          "samples": 25189,
+          "x": "detectors/953/A2/X_test.parquet",
+          "y": "detectors/953/A2/y_test.parquet",
+          "preview": "detectors/953/A2/preview_test.json"
+        }
+      }
+    },
+    {
+      "target_detector": "940",
+      "configuration": "A2",
+      "resolution": "5min",
+      "resolution_seconds": 300,
+      "input_steps": 20,
+      "input_features": 200,
+      "supervised_samples": 76784,
+      "training_samples": 51586,
+      "testing_samples": 25189,
+      "cross_boundary_excluded": 9,
+      "source": "supervised_5min.parquet",
+      "source_sha256": "9ca7b2496a28bba54073903b5eac69db5dad90e743938d81f372f621d44671db",
+      "files": {
+        "train": {
+          "samples": 51586,
+          "x": "A2/X_train.parquet",
+          "y": "A2/y_train.parquet",
+          "preview": "A2/preview_train.json"
+        },
+        "test": {
+          "samples": 25189,
+          "x": "A2/X_test.parquet",
+          "y": "A2/y_test.parquet",
+          "preview": "A2/preview_test.json"
+        }
+      }
+    },
+    {
+      "target_detector": "5001",
+      "configuration": "A2",
+      "resolution": "5min",
+      "resolution_seconds": 300,
+      "input_steps": 20,
+      "input_features": 200,
+      "supervised_samples": 76784,
+      "training_samples": 51586,
+      "testing_samples": 25189,
+      "cross_boundary_excluded": 9,
+      "source": "detectors/5001/supervised_5min.parquet",
+      "source_sha256": "73bae1b77258d339efebaadf4ccbe766633003cfbd38f4609d8624b38ec7a905",
+      "files": {
+        "train": {
+          "samples": 51586,
+          "x": "detectors/5001/A2/X_train.parquet",
+          "y": "detectors/5001/A2/y_train.parquet",
+          "preview": "detectors/5001/A2/preview_train.json"
+        },
+        "test": {
+          "samples": 25189,
+          "x": "detectors/5001/A2/X_test.parquet",
+          "y": "detectors/5001/A2/y_test.parquet",
+          "preview": "detectors/5001/A2/preview_test.json"
+        }
+      }
+    },
+    {
+      "target_detector": "927",
+      "configuration": "A2",
+      "resolution": "5min",
+      "resolution_seconds": 300,
+      "input_steps": 20,
+      "input_features": 200,
+      "supervised_samples": 76784,
+      "training_samples": 51586,
+      "testing_samples": 25189,
+      "cross_boundary_excluded": 9,
+      "source": "detectors/927/supervised_5min.parquet",
+      "source_sha256": "303a38c8b7179fe91fd49f9ee3ed5f1249a36a4a6b88d58f7cd2f35a277d722e",
+      "files": {
+        "train": {
+          "samples": 51586,
+          "x": "detectors/927/A2/X_train.parquet",
+          "y": "detectors/927/A2/y_train.parquet",
+          "preview": "detectors/927/A2/preview_train.json"
+        },
+        "test": {
+          "samples": 25189,
+          "x": "detectors/927/A2/X_test.parquet",
+          "y": "detectors/927/A2/y_test.parquet",
+          "preview": "detectors/927/A2/preview_test.json"
+        }
+      }
+    },
+    {
+      "target_detector": "961",
+      "configuration": "A3",
+      "resolution": "15min",
+      "resolution_seconds": 900,
+      "input_steps": 20,
+      "input_features": 200,
+      "supervised_samples": 63168,
+      "training_samples": 42099,
+      "testing_samples": 21060,
+      "cross_boundary_excluded": 9,
+      "source": "detectors/961/supervised_15min.parquet",
+      "source_sha256": "2604aaf2f995d93d8d8854ed16b3065ce22b1ccdec9f765276bc971dee8cab9a",
+      "files": {
+        "train": {
+          "samples": 42099,
+          "x": "detectors/961/A3/X_train.parquet",
+          "y": "detectors/961/A3/y_train.parquet",
+          "preview": "detectors/961/A3/preview_train.json"
+        },
+        "test": {
+          "samples": 21060,
+          "x": "detectors/961/A3/X_test.parquet",
+          "y": "detectors/961/A3/y_test.parquet",
+          "preview": "detectors/961/A3/preview_test.json"
+        }
+      }
+    },
+    {
+      "target_detector": "953",
+      "configuration": "A3",
+      "resolution": "15min",
+      "resolution_seconds": 900,
+      "input_steps": 20,
+      "input_features": 200,
+      "supervised_samples": 63278,
+      "training_samples": 42179,
+      "testing_samples": 21090,
+      "cross_boundary_excluded": 9,
+      "source": "detectors/953/supervised_15min.parquet",
+      "source_sha256": "35bada3b1d40b01a51246e32d807953b547a4d9f232883c04f50393b35595408",
+      "files": {
+        "train": {
+          "samples": 42179,
+          "x": "detectors/953/A3/X_train.parquet",
+          "y": "detectors/953/A3/y_train.parquet",
+          "preview": "detectors/953/A3/preview_train.json"
+        },
+        "test": {
+          "samples": 21090,
+          "x": "detectors/953/A3/X_test.parquet",
+          "y": "detectors/953/A3/y_test.parquet",
+          "preview": "detectors/953/A3/preview_test.json"
+        }
+      }
+    },
+    {
+      "target_detector": "940",
+      "configuration": "A3",
+      "resolution": "15min",
+      "resolution_seconds": 900,
+      "input_steps": 20,
+      "input_features": 200,
+      "supervised_samples": 63278,
+      "training_samples": 42179,
+      "testing_samples": 21090,
+      "cross_boundary_excluded": 9,
+      "source": "supervised_15min.parquet",
+      "source_sha256": "b13e84735b53eda92ea061e5df122bf4bb3cc70ea74718f8cb5bb708e545bcf7",
+      "files": {
+        "train": {
+          "samples": 42179,
+          "x": "A3/X_train.parquet",
+          "y": "A3/y_train.parquet",
+          "preview": "A3/preview_train.json"
+        },
+        "test": {
+          "samples": 21090,
+          "x": "A3/X_test.parquet",
+          "y": "A3/y_test.parquet",
+          "preview": "A3/preview_test.json"
+        }
+      }
+    },
+    {
+      "target_detector": "5001",
+      "configuration": "A3",
+      "resolution": "15min",
+      "resolution_seconds": 900,
+      "input_steps": 20,
+      "input_features": 200,
+      "supervised_samples": 63278,
+      "training_samples": 42179,
+      "testing_samples": 21090,
+      "cross_boundary_excluded": 9,
+      "source": "detectors/5001/supervised_15min.parquet",
+      "source_sha256": "1297f569eaa9b5156da991d90c89b9916912215d68d96dac4f733981145ab28e",
+      "files": {
+        "train": {
+          "samples": 42179,
+          "x": "detectors/5001/A3/X_train.parquet",
+          "y": "detectors/5001/A3/y_train.parquet",
+          "preview": "detectors/5001/A3/preview_train.json"
+        },
+        "test": {
+          "samples": 21090,
+          "x": "detectors/5001/A3/X_test.parquet",
+          "y": "detectors/5001/A3/y_test.parquet",
+          "preview": "detectors/5001/A3/preview_test.json"
+        }
+      }
+    },
+    {
+      "target_detector": "927",
+      "configuration": "A3",
+      "resolution": "15min",
+      "resolution_seconds": 900,
+      "input_steps": 20,
+      "input_features": 200,
+      "supervised_samples": 63278,
+      "training_samples": 42179,
+      "testing_samples": 21090,
+      "cross_boundary_excluded": 9,
+      "source": "detectors/927/supervised_15min.parquet",
+      "source_sha256": "308885fbc50fa6cf11e3769744fadea4024a3a7b7339a58eb080ca166676e942",
+      "files": {
+        "train": {
+          "samples": 42179,
+          "x": "detectors/927/A3/X_train.parquet",
+          "y": "detectors/927/A3/y_train.parquet",
+          "preview": "detectors/927/A3/preview_train.json"
+        },
+        "test": {
+          "samples": 21090,
+          "x": "detectors/927/A3/X_test.parquet",
+          "y": "detectors/927/A3/y_test.parquet",
+          "preview": "detectors/927/A3/preview_test.json"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+route,direction,stations_observed,stations_required,route_length_km,observed_endpoints_geodesic_km,data_availability,usable_pct_observed,status
+I-94,WB,5,45,,4.132899999999999,30 days for the five observed lane detectors only,99.95393518518519,FAIL_EXTRACT_NOT_FULL_ROUTE

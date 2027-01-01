@@ -1,0 +1,1 @@
+timestamp,detector_id,volume,occupancy,latitude,longitude,timestamp_source,conflicting_key,invalid_timestamp,period,volume_raw,volume_missing_original,volume_invalid,occupancy_raw,occupancy_missing_original,occupancy_invalid,volume_before_winsorization,measurement_missing,eligible,volume_changed

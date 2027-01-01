@@ -1,0 +1,377 @@
+{
+  "config": {
+    "dataset": "MnDOT Mayfly \u00b7 I-94 Westbound",
+    "scope": "reduced replication at lane detector level; no lane aggregation",
+    "detectors": [
+      "961",
+      "953",
+      "940",
+      "5001",
+      "927"
+    ],
+    "bin_seconds": 30,
+    "timezone": "archive local clock; no offset assigned",
+    "train": {
+      "start": "2016-04-01T00:00:00",
+      "end_exclusive": "2016-04-21T00:00:00"
+    },
+    "test": {
+      "start": "2016-04-21T00:00:00",
+      "end_exclusive": "2016-05-01T00:00:00"
+    },
+    "winsorization": {
+      "variable": "volume",
+      "quantile": 0.9997,
+      "fit": "Train per detector",
+      "interpolation": "linear"
+    },
+    "paper": "https://doi.org/10.1155/2020/7057519",
+    "section": "3.2"
+  },
+  "quality": [
+    {
+      "detector_id": "961",
+      "rows_before": 86400,
+      "rows_after": 86400,
+      "expected_timestamps": 86400,
+      "missing_timestamps": 0,
+      "missing_timestamp_pct": 0.0,
+      "duplicate_keys_extra_rows": 0,
+      "exact_duplicates_removed": 0,
+      "conflicting_rows_retained": 0,
+      "missing_rows_before": 40,
+      "missing_rows_before_pct": 0.0462962962962963,
+      "missing_rows_after": 44,
+      "missing_rows_after_pct": 0.05092592592592592,
+      "volume_missing_before": 40,
+      "occupancy_missing_before": 6,
+      "volume_missing_after": 40,
+      "occupancy_missing_after": 10,
+      "volume_invalid": 0,
+      "volume_negative_codes": 0,
+      "occupancy_invalid": 4,
+      "invalid_timestamp_rows": 0,
+      "invalid_rows": 4,
+      "rows_valid_before": 86356,
+      "rows_eligible": 86356,
+      "volume_changed": 20
+    },
+    {
+      "detector_id": "953",
+      "rows_before": 86400,
+      "rows_after": 86400,
+      "expected_timestamps": 86400,
+      "missing_timestamps": 0,
+      "missing_timestamp_pct": 0.0,
+      "duplicate_keys_extra_rows": 0,
+      "exact_duplicates_removed": 0,
+      "conflicting_rows_retained": 0,
+      "missing_rows_before": 6,
+      "missing_rows_before_pct": 0.006944444444444444,
+      "missing_rows_after": 11,
+      "missing_rows_after_pct": 0.01273148148148148,
+      "volume_missing_before": 6,
+      "occupancy_missing_before": 6,
+      "volume_missing_after": 6,
+      "occupancy_missing_after": 11,
+      "volume_invalid": 0,
+      "volume_negative_codes": 0,
+      "occupancy_invalid": 5,
+      "invalid_timestamp_rows": 0,
+      "invalid_rows": 5,
+      "rows_valid_before": 86389,
+      "rows_eligible": 86389,
+      "volume_changed": 12
+    },
+    {
+      "detector_id": "940",
+      "rows_before": 86400,
+      "rows_after": 86400,
+      "expected_timestamps": 86400,
+      "missing_timestamps": 0,
+      "missing_timestamp_pct": 0.0,
+      "duplicate_keys_extra_rows": 0,
+      "exact_duplicates_removed": 0,
+      "conflicting_rows_retained": 0,
+      "missing_rows_before": 10,
+      "missing_rows_before_pct": 0.011574074074074075,
+      "missing_rows_after": 67,
+      "missing_rows_after_pct": 0.0775462962962963,
+      "volume_missing_before": 6,
+      "occupancy_missing_before": 10,
+      "volume_missing_after": 6,
+      "occupancy_missing_after": 67,
+      "volume_invalid": 0,
+      "volume_negative_codes": 0,
+      "occupancy_invalid": 57,
+      "invalid_timestamp_rows": 0,
+      "invalid_rows": 57,
+      "rows_valid_before": 86333,
+      "rows_eligible": 86333,
+      "volume_changed": 18
+    },
+    {
+      "detector_id": "5001",
+      "rows_before": 86400,
+      "rows_after": 86400,
+      "expected_timestamps": 86400,
+      "missing_timestamps": 0,
+      "missing_timestamp_pct": 0.0,
+      "duplicate_keys_extra_rows": 0,
+      "exact_duplicates_removed": 0,
+      "conflicting_rows_retained": 0,
+      "missing_rows_before": 8,
+      "missing_rows_before_pct": 0.009259259259259259,
+      "missing_rows_after": 26,
+      "missing_rows_after_pct": 0.030092592592592594,
+      "volume_missing_before": 7,
+      "occupancy_missing_before": 7,
+      "volume_missing_after": 7,
+      "occupancy_missing_after": 25,
+      "volume_invalid": 0,
+      "volume_negative_codes": 0,
+      "occupancy_invalid": 18,
+      "invalid_timestamp_rows": 0,
+      "invalid_rows": 18,
+      "rows_valid_before": 86374,
+      "rows_eligible": 86374,
+      "volume_changed": 9
+    },
+    {
+      "detector_id": "927",
+      "rows_before": 86400,
+      "rows_after": 86400,
+      "expected_timestamps": 86400,
+      "missing_timestamps": 0,
+      "missing_timestamp_pct": 0.0,
+      "duplicate_keys_extra_rows": 0,
+      "exact_duplicates_removed": 0,
+      "conflicting_rows_retained": 0,
+      "missing_rows_before": 8,
+      "missing_rows_before_pct": 0.009259259259259259,
+      "missing_rows_after": 51,
+      "missing_rows_after_pct": 0.059027777777777776,
+      "volume_missing_before": 7,
+      "occupancy_missing_before": 8,
+      "volume_missing_after": 7,
+      "occupancy_missing_after": 51,
+      "volume_invalid": 0,
+      "volume_negative_codes": 0,
+      "occupancy_invalid": 43,
+      "invalid_timestamp_rows": 0,
+      "invalid_rows": 43,
+      "rows_valid_before": 86349,
+      "rows_eligible": 86349,
+      "volume_changed": 14
+    }
+  ],
+  "thresholds": [
+    {
+      "detector_id": "961",
+      "period": "Train",
+      "quantile": 0.9997,
+      "threshold": 24.0,
+      "train_fit_count": 57577,
+      "valid_volume_count": 57577,
+      "changed_count": 16,
+      "changed_pct": 0.027788874
+    },
+    {
+      "detector_id": "961",
+      "period": "Test",
+      "quantile": 0.9997,
+      "threshold": 24.0,
+      "train_fit_count": 57577,
+      "valid_volume_count": 28783,
+      "changed_count": 4,
+      "changed_pct": 0.013897092
+    },
+    {
+      "detector_id": "953",
+      "period": "Train",
+      "quantile": 0.9997,
+      "threshold": 23.0,
+      "train_fit_count": 57595,
+      "valid_volume_count": 57595,
+      "changed_count": 11,
+      "changed_pct": 0.0190988801
+    },
+    {
+      "detector_id": "953",
+      "period": "Test",
+      "quantile": 0.9997,
+      "threshold": 23.0,
+      "train_fit_count": 57595,
+      "valid_volume_count": 28799,
+      "changed_count": 1,
+      "changed_pct": 0.0034723428
+    },
+    {
+      "detector_id": "940",
+      "period": "Train",
+      "quantile": 0.9997,
+      "threshold": 18.7218,
+      "train_fit_count": 57595,
+      "valid_volume_count": 57595,
+      "changed_count": 18,
+      "changed_pct": 0.0312527129
+    },
+    {
+      "detector_id": "940",
+      "period": "Test",
+      "quantile": 0.9997,
+      "threshold": 18.7218,
+      "train_fit_count": 57595,
+      "valid_volume_count": 28799,
+      "changed_count": 0,
+      "changed_pct": 0.0
+    },
+    {
+      "detector_id": "5001",
+      "period": "Train",
+      "quantile": 0.9997,
+      "threshold": 23.0,
+      "train_fit_count": 57594,
+      "valid_volume_count": 57594,
+      "changed_count": 9,
+      "changed_pct": 0.0156266278
+    },
+    {
+      "detector_id": "5001",
+      "period": "Test",
+      "quantile": 0.9997,
+      "threshold": 23.0,
+      "train_fit_count": 57594,
+      "valid_volume_count": 28799,
+      "changed_count": 0,
+      "changed_pct": 0.0
+    },
+    {
+      "detector_id": "927",
+      "period": "Train",
+      "quantile": 0.9997,
+      "threshold": 19.0,
+      "train_fit_count": 57595,
+      "valid_volume_count": 57595,
+      "changed_count": 11,
+      "changed_pct": 0.0190988801
+    },
+    {
+      "detector_id": "927",
+      "period": "Test",
+      "quantile": 0.9997,
+      "threshold": 19.0,
+      "train_fit_count": 57595,
+      "valid_volume_count": 28798,
+      "changed_count": 3,
+      "changed_pct": 0.0104173901
+    }
+  ],
+  "examples": [
+    {
+      "timestamp": "2016-04-01T13:24:00.000",
+      "detector_id": "927",
+      "period": "Train",
+      "volume_before_winsorization": 20.0,
+      "volume": 19.0
+    },
+    {
+      "timestamp": "2016-04-01T15:27:00.000",
+      "detector_id": "940",
+      "period": "Train",
+      "volume_before_winsorization": 20.0,
+      "volume": 18.7218
+    },
+    {
+      "timestamp": "2016-04-04T16:23:00.000",
+      "detector_id": "5001",
+      "period": "Train",
+      "volume_before_winsorization": 25.0,
+      "volume": 23.0
+    },
+    {
+      "timestamp": "2016-04-04T16:39:00.000",
+      "detector_id": "961",
+      "period": "Train",
+      "volume_before_winsorization": 29.0,
+      "volume": 24.0
+    },
+    {
+      "timestamp": "2016-04-04T17:07:00.000",
+      "detector_id": "5001",
+      "period": "Train",
+      "volume_before_winsorization": 25.0,
+      "volume": 23.0
+    },
+    {
+      "timestamp": "2016-04-04T17:08:00.000",
+      "detector_id": "953",
+      "period": "Train",
+      "volume_before_winsorization": 25.0,
+      "volume": 23.0
+    },
+    {
+      "timestamp": "2016-04-05T15:40:00.000",
+      "detector_id": "927",
+      "period": "Train",
+      "volume_before_winsorization": 20.0,
+      "volume": 19.0
+    },
+    {
+      "timestamp": "2016-04-05T15:56:30.000",
+      "detector_id": "940",
+      "period": "Train",
+      "volume_before_winsorization": 19.0,
+      "volume": 18.7218
+    },
+    {
+      "timestamp": "2016-04-05T16:23:00.000",
+      "detector_id": "961",
+      "period": "Train",
+      "volume_before_winsorization": 25.0,
+      "volume": 24.0
+    },
+    {
+      "timestamp": "2016-04-05T16:44:00.000",
+      "detector_id": "953",
+      "period": "Train",
+      "volume_before_winsorization": 25.0,
+      "volume": 23.0
+    },
+    {
+      "timestamp": "2016-04-21T15:15:00.000",
+      "detector_id": "961",
+      "period": "Test",
+      "volume_before_winsorization": 25.0,
+      "volume": 24.0
+    },
+    {
+      "timestamp": "2016-04-21T18:11:00.000",
+      "detector_id": "961",
+      "period": "Test",
+      "volume_before_winsorization": 27.0,
+      "volume": 24.0
+    },
+    {
+      "timestamp": "2016-04-23T11:34:30.000",
+      "detector_id": "927",
+      "period": "Test",
+      "volume_before_winsorization": 20.0,
+      "volume": 19.0
+    },
+    {
+      "timestamp": "2016-04-27T07:54:30.000",
+      "detector_id": "927",
+      "period": "Test",
+      "volume_before_winsorization": 22.0,
+      "volume": 19.0
+    },
+    {
+      "timestamp": "2016-04-28T14:44:30.000",
+      "detector_id": "953",
+      "period": "Test",
+      "volume_before_winsorization": 24.0,
+      "volume": 23.0
+    }
+  ]
+}

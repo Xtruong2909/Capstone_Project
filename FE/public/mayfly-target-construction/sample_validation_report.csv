@@ -1,0 +1,16 @@
+configuration,resolution,target_detector,input_features,target,valid_inputs,valid_samples,excluded_outside_dataset,excluded_incomplete_target,configuration_mask,output
+A1,30s,961,200,Volume,84520,84320,10,190,1,detectors/961/supervised_30s.parquet
+A1,30s,953,200,Volume,84520,84470,10,40,1,detectors/953/supervised_30s.parquet
+A1,30s,940,200,Volume,84520,84470,10,40,1,supervised_30s.parquet
+A1,30s,5001,200,Volume,84520,84470,10,40,1,detectors/5001/supervised_30s.parquet
+A1,30s,927,200,Volume,84520,84470,10,40,1,detectors/927/supervised_30s.parquet
+A2,5min,961,200,Volume,76834,76674,10,150,2,detectors/961/supervised_5min.parquet
+A2,5min,953,200,Volume,76834,76784,10,40,2,detectors/953/supervised_5min.parquet
+A2,5min,940,200,Volume,76834,76784,10,40,2,supervised_5min.parquet
+A2,5min,5001,200,Volume,76834,76784,10,40,2,detectors/5001/supervised_5min.parquet
+A2,5min,927,200,Volume,76834,76784,10,40,2,detectors/927/supervised_5min.parquet
+A3,15min,961,200,Volume,63298,63168,10,120,4,detectors/961/supervised_15min.parquet
+A3,15min,953,200,Volume,63298,63278,10,10,4,detectors/953/supervised_15min.parquet
+A3,15min,940,200,Volume,63298,63278,10,10,4,supervised_15min.parquet
+A3,15min,5001,200,Volume,63298,63278,10,10,4,detectors/5001/supervised_15min.parquet
+A3,15min,927,200,Volume,63298,63278,10,10,4,detectors/927/supervised_15min.parquet

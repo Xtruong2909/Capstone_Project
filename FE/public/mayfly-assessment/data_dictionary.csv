@@ -1,0 +1,11 @@
+attribute,data_type,unit,description,source
+timestamp,datetime without UTC offset,local clock,"Start of the observed 30-second bin; original archive clock preserved",CSV and normalized Parquet
+detector_id,string,none,"Detector identifier; use jointly with timestamp as the record key",CSV and normalized Parquet
+traffic_volume,nullable integer in source,vehicles per 30 seconds,"Number of detected vehicles; not a flow rate per hour",CSV
+volume,nullable numeric,vehicles per 30 seconds,"traffic_volume renamed without imputation or clipping",normalized Parquet
+occupancy,nullable float,percent,"Percentage of detector-occupied time; missing and out-of-domain source values are retained for audit",CSV and normalized Parquet
+latitude,float,decimal degrees,"Station node latitude from 2026 IRIS snapshot; not a lane coordinate",CSV and detector metadata
+longitude,float,decimal degrees,"Station node longitude from 2026 IRIS snapshot; not a lane coordinate",CSV and detector metadata
+station_id,string,none,"Station identifier joined from snapshot metadata; historical geometry unverified",normalized Parquet
+lane,nullable integer,none,"Lane number from right to left as recorded in the IRIS snapshot",normalized Parquet
+segment_id,nullable string,none,"Not assigned: 45-station corridor has not been qualified",normalized Parquet

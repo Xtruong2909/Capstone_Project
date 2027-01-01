@@ -1,0 +1,56 @@
+{
+  "dataset": "MnDOT Mayfly \u00b7 I-94 Westbound",
+  "paper": "https://doi.org/10.1155/2020/7057519",
+  "sections": [
+    "3.1",
+    "3.2"
+  ],
+  "input_detectors": [
+    "961",
+    "953",
+    "940",
+    "5001",
+    "927"
+  ],
+  "spatial_order": [
+    {
+      "detector_id": "961",
+      "station_id": "S226",
+      "cross_section": "Winnetka Ave"
+    },
+    {
+      "detector_id": "953",
+      "station_id": "S224",
+      "cross_section": "Boone Ave"
+    },
+    {
+      "detector_id": "940",
+      "station_id": "S220",
+      "cross_section": "U.S.169"
+    },
+    {
+      "detector_id": "5001",
+      "station_id": "S218",
+      "cross_section": "Ximinies Ln"
+    },
+    {
+      "detector_id": "927",
+      "station_id": "S216",
+      "cross_section": "Hemlock Ln"
+    }
+  ],
+  "spatial_snapshot": "2026-12-30T02:00:04Z",
+  "metadata_sha256": "8fe4aa10fc22771dd012e12a8ee84e6620c160a29371e053542de0b1e5b576b1",
+  "default_target_detector": "940",
+  "target_variable": "Volume",
+  "target_window": "[forecast_origin, forecast_origin + 5 minutes)",
+  "output_minutes": 5,
+  "target_bins": 10,
+  "stride_seconds": 30,
+  "input_features": 200,
+  "first_day": "2016-04-01",
+  "last_day": "2016-04-30",
+  "end_exclusive": "2016-05-01T00:00:00",
+  "preprocessed_sha256": "ce79a5fb136ca673344e3aa8f4231e25782ffeb11ccd6cde1d5223b4b09acefd",
+  "features_manifest_sha256": "c4d6fb7af5a86aea39962b3ff87e05f00913a1794e772dfe2f99ae8f81e35e92"
+}

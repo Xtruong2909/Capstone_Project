@@ -1,0 +1,6 @@
+detector_id,rows_before,rows_after,expected_timestamps,missing_timestamps,missing_timestamp_pct,duplicate_keys_extra_rows,exact_duplicates_removed,conflicting_rows_retained,missing_rows_before,missing_rows_before_pct,missing_rows_after,missing_rows_after_pct,volume_missing_before,occupancy_missing_before,volume_missing_after,occupancy_missing_after,volume_invalid,volume_negative_codes,occupancy_invalid,invalid_timestamp_rows,invalid_rows,rows_valid_before,rows_eligible,volume_changed
+961,86400,86400,86400,0,0.0,0,0,0,40,0.0462962962962963,44,0.05092592592592592,40,6,40,10,0,0,4,0,4,86356,86356,20
+953,86400,86400,86400,0,0.0,0,0,0,6,0.006944444444444444,11,0.01273148148148148,6,6,6,11,0,0,5,0,5,86389,86389,12
+940,86400,86400,86400,0,0.0,0,0,0,10,0.011574074074074075,67,0.0775462962962963,6,10,6,67,0,0,57,0,57,86333,86333,18
+5001,86400,86400,86400,0,0.0,0,0,0,8,0.009259259259259259,26,0.030092592592592594,7,7,7,25,0,0,18,0,18,86374,86374,9
+927,86400,86400,86400,0,0.0,0,0,0,8,0.009259259259259259,51,0.059027777777777776,7,8,7,51,0,0,43,0,43,86349,86349,14

@@ -1,0 +1,181 @@
+{
+  "dataset": "MnDOT Mayfly \u00b7 I-94 Westbound",
+  "scope": "reduced replication at lane detector level; no lane aggregation",
+  "detectors": [
+    "961",
+    "953",
+    "940",
+    "5001",
+    "927"
+  ],
+  "bin_seconds": 30,
+  "timezone": "archive local clock; no offset assigned",
+  "train": {
+    "start": "2016-04-01T00:00:00",
+    "end_exclusive": "2016-04-21T00:00:00"
+  },
+  "test": {
+    "start": "2016-04-21T00:00:00",
+    "end_exclusive": "2016-05-01T00:00:00"
+  },
+  "winsorization": {
+    "variable": "volume",
+    "quantile": 0.9997,
+    "fit": "Train per detector",
+    "interpolation": "linear"
+  },
+  "paper": "https://doi.org/10.1155/2020/7057519",
+  "section": "3.2",
+  "input_files": [
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-01_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "adbdd7ffefa2c1b54ef17a313dbfa1bb1d1d26b622d8fdc43977501f7f9fd01c"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-02_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "463737f7f08ce9affd80ace3a0244304ed3a1d25c066c897b30d7b5c3a339eb0"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-03_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "bb23c2819029f50d62b940960a42f5f2b85ccef032d550d295cbcd77f6ee0ba6"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-04_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "3c88dd7129a85917e28371c574038e71e6b0c6630d5c42f9adc3e103db175442"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-05_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "fe18d4c175c746c86bb6d36ae6ff9f818bf7ece9ac03c2989e6f0a91bd6eab04"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-06_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "91caedc70f6fc9d03cb8c104281f014d72a123014ffc4002ad6140add0ffd656"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-07_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "b3be5ea8093959e537e682092f82e131df18ce169116964634dba91752741cd9"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-08_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "0870893ba591fa1f99124be9e36fcf6f152bf34de4b35408fcb9a5ac1964dd95"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-09_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "12876409c76ff9b0b78169cf3db111a2944df7b1bf10fccf99b8dc1446d420d6"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-10_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "4cec399c26783f159dcb2d21174a626a3a9c89e5650918d33832044d4407ad10"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-11_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "250fe3fe3171e1a927764528a44334cea988ce74ccd66773240e5621f01eec40"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-12_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "aa383b70ac98b4d9d6f095d838576f15e318786783a7d5f90a80ae13a98e0e1e"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-13_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "e7c3a145f7883f13841a741f75cae075a496b3c29830f241318cb16233fa96e1"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-14_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "90951ad853f81dcf1c0b9b57bd3738bb720858df663c8b86b51a1469d8372837"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-15_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "8bd5c1903e70cb79309a0e0dfdb46a0806d1097546abdcd00e2389838866c7f9"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-16_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "557a6d5de34df3f5c5dc71da7a2a71834ed534bd8518dd99d79f7e3f6b4ca195"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-17_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "23fbee0830270d1b4dc08c7b3b65246278e3e4ceb198864604920b3596c6ba1f"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-18_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "b2166378b8aedfdb2b3af6fd162f3cfdb0937e0ba64c79d09314052cfdffa18b"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-19_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "bdaaf2e2cdb5664e682104a187e62a4996dbae657a367740df0f8ca6bf037054"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-20_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "4a57dd44d8d1a53a28f74e5dae1d64d8819febbadc89f78b20d0fa4ac440c3f8"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-21_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "d56565104ffedc5ee4dd5c571ba88fecb31078572d26d484fc49b318c1e9f897"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-22_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "aac752f7808fc6589b42b02dc6d76b19890eafbe07a314d43c164ee23aa8692e"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-23_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "1581e1c650ce2c28596a5ab1d841f6760dafcd13197ad0ea71bb1c24c01a4a47"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-24_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "fbe5f79c49a16a6e9b7dc5c33a3ca9a1ccc707ad243e8ed073c10d24ef30f4d1"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-25_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "061c5478e78118ce5228e74e41209648ff4d59ee7d17ac0656dfec6c5d33b7a5"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-26_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "305b3fe037dde5f0002c8b3a8c188a47d90a0ccfdec907f13e174f51b0d6559d"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-27_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "37341d38ed288d48f836a34fbef5d9fcfdaf7624464861af51e3a6be617174d3"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-28_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "1b9c83856ca929066fe053da95c2f07beea79a7e430ff6df60b2e88a071cab5e"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-29_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "b07309b6a68f7d6d295638540e0460542d292e3afd5c9619671fd0c8b221974e"
+    },
+    {
+      "file": "processed/mayfly_201604_with_coordinates/sessions/mndot_mayfly_i94_wb_2016-04-30_with_coordinates.csv",
+      "rows": 14400,
+      "sha256": "56e5a25a39b2abfc20fb80c2610bf8a6a69e4cdc9db0add1a8c54223e2c8278a"
+    }
+  ]
+}

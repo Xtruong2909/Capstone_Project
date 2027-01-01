@@ -45,10 +45,16 @@ services:
       DATASET_UPLOAD_DIR: /app/uploads/datasets
       LAG_FEATURE_MODEL_DIR: /app/artifacts/lag_feature_forests
       FINAL_MODEL_DIR: /app/artifacts/final_models
+      MAYFLY_SPLIT_DIR: /app/mayfly-train-test
+      MAYFLY_TARGET_DIR: /app/mayfly-target-construction
+      MAYFLY_VOLUME_FILE: /app/mayfly-preprocessing/cleaned_data.parquet
     command: [/app/.venv/bin/uvicorn, app.main:app, --host, 0.0.0.0, --port, "8000", --proxy-headers, --forwarded-allow-ips, "*"]
     volumes:
       - dataset_uploads:/app/uploads/datasets
       - model_artifacts:/app/artifacts
+      - ../../FE/public/mayfly-train-test:/app/mayfly-train-test:ro
+      - ../../FE/public/mayfly-target-construction:/app/mayfly-target-construction:ro
+      - ../../FE/public/mayfly-preprocessing:/app/mayfly-preprocessing:ro
     depends_on:
       postgres:
         condition: service_healthy

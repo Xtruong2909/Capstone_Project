@@ -1,0 +1,43 @@
+{
+  "dataset": "MnDOT Mayfly \u00b7 I-94 Westbound",
+  "paper": "https://doi.org/10.1155/2020/7057519",
+  "section": "3.2",
+  "detectors": [
+    "961",
+    "953",
+    "940",
+    "5001",
+    "927"
+  ],
+  "first_day": "2016-04-01",
+  "last_day": "2016-04-30",
+  "stride_seconds": 30,
+  "resolutions": {
+    "30s": 1,
+    "5min": 10,
+    "15min": 30
+  },
+  "clock": "Archive local clock, no offset assigned",
+  "source_timestamp": "start of the 30-second observation interval",
+  "output_timestamp": {
+    "30s": "original start of bin",
+    "5min": "exclusive end",
+    "15min": "exclusive end"
+  },
+  "window": "[window_start, window_end)",
+  "input": {
+    "file": "cleaned_data.parquet",
+    "sha256": "ce79a5fb136ca673344e3aa8f4231e25782ffeb11ccd6cde1d5223b4b09acefd",
+    "config_sha256": "2dfdf35ccf83cccf3e13c5aff15a1b34fdb667bc12fdad7e96fda5f0d79a02d3",
+    "rows": 432000,
+    "missing_timestamps": 0,
+    "ineligible_rows": 199,
+    "invalid_measurement_rows": 127,
+    "winsorized_volume_count": 73
+  },
+  "series_fields": [
+    "volume",
+    "occupancy",
+    "valid_observations"
+  ]
+}
