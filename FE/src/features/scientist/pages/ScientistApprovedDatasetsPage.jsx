@@ -33,7 +33,7 @@ export default function ScientistApprovedDatasetsPage() {
     return [
       { name: 'pNEUMA', total: pneumaBatches.length, batches: pneumaBatches.filter(matchesSearch) },
       { name: 'TUMDOT-MUC', total: tumdotBatches.length, batches: tumdotBatches.filter(matchesSearch) },
-      ...['Songdo', 'CityArtery', 'TUMDOT-ING', 'SWIFTraj-Yingtian', 'MnDOT Mayfly'].map((name) => {
+      ...['CityArtery', 'TUMDOT-ING', 'SWIFTraj-Yingtian', 'MnDOT Mayfly'].map((name) => {
         const batches = groups.filter((item) => item.source?.trim().toLowerCase() === name.toLowerCase())
           .sort((left, right) => (left.group_name || '').localeCompare(right.group_name || '', undefined, { numeric: true }))
         return { name, total: batches.length, batches: batches.filter(matchesSearch) }
