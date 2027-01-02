@@ -13,6 +13,55 @@ const MAYFLY_COLUMN_TYPES = {
   latitude: 'float',
   longitude: 'float',
 }
+// Match the logical types in the SWIFTraj-Yingtian EDA profile; CSV cells remain unchanged.
+const YINGTIAN_COLUMN_TYPES = {
+  vehicle_id: 'integer',
+  vehicle_class: 'string',
+  vehicle_width: 'float',
+  vehicle_length: 'float',
+  frame_index: 'integer',
+  frenet_s: 'float',
+  frenet_d: 'float',
+  frenet_s_speed: 'float',
+  frenet_d_speed: 'float',
+  frenet_s_accel: 'float',
+  frenet_d_accel: 'float',
+  lane_id: 'integer',
+  pixel_x: 'float',
+  pixel_y: 'float',
+  ground_x: 'float',
+  ground_y: 'float',
+  pixel_corners: 'string',
+  ground_corners: 'string',
+  is_imputed: 'boolean',
+}
+const INGOLSTADT_COLUMN_TYPES = {
+  timestep: 'float',
+  track_id: 'string',
+  category: 'string',
+  x_local: 'float',
+  y_local: 'float',
+  length: 'float',
+  width: 'float',
+  vel_x_glob: 'float',
+  vel_y_glob: 'float',
+  abs_velocity: 'float',
+  x_glob_utm32n: 'float',
+  y_glob_utm32n: 'float',
+  rotation: 'float',
+}
+const INGOLSTADT_COLUMN_UNITS = {
+  timestep: 's',
+  x_local: 'm',
+  y_local: 'm',
+  length: 'm',
+  width: 'm',
+  vel_x_glob: 'm/s',
+  vel_y_glob: 'm/s',
+  abs_velocity: 'm/s',
+  x_glob_utm32n: 'm',
+  y_glob_utm32n: 'm',
+}
 
 function TrajectoryPoints({ row }) {
   const points = row.trajectory_preview ?? []
@@ -43,11 +92,17 @@ export default function ScientistDatasetPreviewPage() {
     sessionId, page, pageSize, representation: searchParams.get('representation') === 'raw' ? 'raw' : 'normalized',
   })
   const columns = preview?.columns || []
-  // The Mayfly CSV preview can return text cells; show the logical schema without coercing them.
-  const isMayflySchema = columns.length === Object.keys(MAYFLY_COLUMN_TYPES).length &&
-    columns.every(({ name }) => Object.hasOwn(MAYFLY_COLUMN_TYPES, name))
-  const schemaColumns = isMayflySchema
-    ? columns.map(column => ({ ...column, type: MAYFLY_COLUMN_TYPES[column.name] }))
+  const columnNames = new Set(columns.map(({ name }) => name.toLowerCase()))
+  const logicalTypes = [MAYFLY_COLUMN_TYPES, YINGTIAN_COLUMN_TYPES, INGOLSTADT_COLUMN_TYPES].find(types =>
+    columnNames.size === columns.length &&
+    columns.length === Object.keys(types).length &&
+    Object.keys(types).every(name => columnNames.has(name)))
+  const schemaColumns = logicalTypes
+    ? columns.map(column => ({
+      ...column,
+      type: logicalTypes[column.name.toLowerCase()],
+      unit: logicalTypes === INGOLSTADT_COLUMN_TYPES ? INGOLSTADT_COLUMN_UNITS[column.name.toLowerCase()] : undefined,
+    }))
     : columns
   const rows = preview?.rows || []
   const pagination = preview?.pagination
@@ -94,7 +149,7 @@ export default function ScientistDatasetPreviewPage() {
           {visibleWarnings.map((warning, index) => <div className="sci-warning" key={index}>{warning}</div>)}
           <div className="sci-preview-columns"><strong>Cấu trúc cột</strong><div className="sci-chips">
             {schemaColumns.map((column) => <span className="sci-chip" data-type={column.type?.toLowerCase()} key={column.name}>
-              <span className="sci-chip__name" title={column.name}>{column.name}</span><small>{column.type}</small>
+              <span className="sci-chip__name" title={column.name}>{column.name}</span><small>{column.type}{column.unit ? ` · ${column.unit}` : ''}</small>
             </span>)}
           </div></div>
           {rows.length === 0 ? <div className="sci-state">Session này chưa có dòng dữ liệu để xem trước.</div> : <>

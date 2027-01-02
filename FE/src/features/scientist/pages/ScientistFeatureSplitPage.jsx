@@ -16,7 +16,7 @@ export default function ScientistFeatureSplitPage({ training = false, validation
   const { language } = useLanguage()
   const api = useMemo(() => featureEdaService(datasetId, fileId), [datasetId, fileId])
   const formatter = new Intl.NumberFormat(language === 'vi' ? 'vi-VN' : 'en-US')
-  const returnTo = state?.from ?? `/scientist/datasets/${datasetId}/files/${fileId}/eda?feature=results`
+  const returnTo = state?.from ?? `/scientist/datasets/${datasetId}/files/${fileId}/train?feature=results#traffic-features`
   const trainingPath = `/scientist/datasets/${datasetId}/files/${fileId}/feature-splits/${jobId}/training`
   const prepared = state?.edaTrainingSplit
 
@@ -34,7 +34,7 @@ export default function ScientistFeatureSplitPage({ training = false, validation
   </div>
 
   return <>
-    <Link className="btn-secondary" to={returnTo}>{text('Back to step 6', 'Quay lại bước 6')}</Link>
+    <Link className="btn-secondary" to={returnTo}>{text('Back to traffic features', 'Quay lại xây dựng đặc trưng')}</Link>
     {training ? <EdaTrainingSetup key={jobId} api={api} jobId={jobId} validationPath={`${trainingPath}/validation`}
       returnTo={returnTo} previousSplit={prepared} number={number} />
       : <LagPearsonAnalysis api={api} jobId={jobId} text={text} number={number} />}

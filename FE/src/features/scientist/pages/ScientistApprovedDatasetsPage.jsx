@@ -104,7 +104,7 @@ export default function ScientistApprovedDatasetsPage() {
             <span className="sci-overview-row__meta"><span className="sci-overview-row__meta-item"><Database size={13} /> {item.approved_datasets} dataset đã duyệt</span>
               <span className="sci-overview-row__meta-item"><Layers size={13} /> {item.source}</span></span>
           </span></Link><span className="sci-batch-actions">
-            {collection.name === 'pNEUMA' && <Link className="sci-action-chip" to={`/scientist/datasets/groups/${item.group_id}/eda`}>
+            {['pNEUMA', 'TUMDOT-ING'].includes(collection.name) && <Link className="sci-action-chip" to={`/scientist/datasets/groups/${item.group_id}/eda`}>
               <BarChart3 size={15} /> {language === 'vi' ? 'Phân tích EDA' : 'EDA Analysis'}
             </Link>}
             <span className="sci-mode-switch">
@@ -112,10 +112,7 @@ export default function ScientistApprovedDatasetsPage() {
                 <Link className="sci-mode-switch__btn sci-mode-switch__btn--train" to={`/scientist/datasets/groups/${item.group_id}/train`}><BarChart3 size={14} /> Đánh giá dữ liệu</Link>
                 <Link className="sci-mode-switch__btn" to={`/scientist/datasets/groups/${item.group_id}/preprocessing`}>Kiểm tra tiền xử lý</Link>
                 <Link className="sci-mode-switch__btn" to={`/scientist/datasets/groups/${item.group_id}/mayfly-temporal-aggregation`}>Tổng hợp theo thời gian</Link>
-              </> : <>
-                <Link className="sci-mode-switch__btn sci-mode-switch__btn--train" to={`/scientist/datasets/groups/${item.group_id}/train`}><FlaskConical size={14} /> Huấn luyện</Link>
-                <Link className="sci-mode-switch__btn sci-mode-switch__btn--predict" to={`/scientist/datasets/groups/${item.group_id}/predict`}><TrendingUp size={14} /> Dự báo</Link>
-              </>}
+              </> : <DatasetModeLinks path={`/scientist/datasets/groups/${item.group_id}`} />}
             </span>
             <Link className="sci-action-chip sci-action-chip--primary" to={`/scientist/datasets/groups/${item.group_id}`} onClick={() => setSearch('')}>Xem datasets <ChevronRight size={15} /></Link>
           </span>
@@ -129,7 +126,19 @@ export default function ScientistApprovedDatasetsPage() {
   </div>
 }
 
+function DatasetModeLinks({ path, query = '' }) {
+  return <>
+    <Link className="sci-mode-switch__btn sci-mode-switch__btn--train" to={path + '/train' + query}>
+      <FlaskConical size={14} /> Huấn luyện
+    </Link>
+    <Link className="sci-mode-switch__btn sci-mode-switch__btn--predict" to={path + '/predict' + query}>
+      <TrendingUp size={14} /> Dự báo
+    </Link>
+  </>
+}
+
 function ApprovedDatasetList({ datasets, groupId, source, language }) {
+  const isYingtian = source?.trim().toLowerCase() === 'swiftraj-yingtian'
   return <div className="sci-overview-list sci-hierarchy-list">
       {datasets.map((item) => {
         const sessionPath = `/scientist/datasets/${item.dataset_id}/files/${item.file_id}`
@@ -143,6 +152,7 @@ function ApprovedDatasetList({ datasets, groupId, source, language }) {
             </span>
           </Link>
           <div className="sci-dataset-card__actions">
+            {isYingtian && <span className="sci-mode-switch"><DatasetModeLinks path={sessionPath} query={groupQuery} /></span>}
             {!isPneuma(source) && <Link className="sci-action-chip" to={sessionPath + '/eda' + groupQuery}>
               <BarChart3 size={15} /> {language === 'vi' ? 'Phân tích EDA' : 'EDA Analysis'}
             </Link>}

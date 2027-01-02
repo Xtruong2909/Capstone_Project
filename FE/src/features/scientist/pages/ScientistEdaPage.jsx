@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, BarChart3, Play } from 'lucide-react'
 import { useLanguage } from '../../../hooks/useLanguage'
 import { useScientistEda } from '../../../hooks/useScientistEda'
@@ -9,7 +9,6 @@ import ScientistUnivariatePanel from './ScientistUnivariatePanel'
 import ScientistQualityPanel from './ScientistQualityPanel'
 import ScientistOutlierPanel from './ScientistOutlierPanel'
 import ScientistRelationshipPanel from './ScientistRelationshipPanel'
-import ScientistFeaturePanel from './ScientistFeaturePanel'
 import EdaMethods from '../components/EdaMethods'
 import './ScientistEdaPage.css'
 
@@ -19,7 +18,6 @@ const tabs = [
   ['Bivariate & Multivariate Analysis', 'Phân tích mối quan hệ giữa các biến'],
   ['Missing Value Analysis', 'Phân tích dữ liệu thiếu'],
   ['Outlier Detection', 'Phát hiện ngoại lệ'],
-  ['Traffic Feature Engineering', 'Xây dựng đặc trưng giao thông'],
 ]
 const terms = {
   'Korean local time': 'Giờ địa phương Hàn Quốc', 'Drone ID': 'Mã drone',
@@ -284,17 +282,9 @@ function Result({ job, text, term, number, unknown, organization, locale, yingti
 }
 
 function EdaWorkspace({ datasetId, fileId }) {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
   const { language } = useLanguage()
-  const [selectedTab, setTab] = useState(0)
-  const featureView = searchParams.get('feature')
-  const tab = featureView ? 5 : selectedTab
-  const changeFeatureView = (view) => setSearchParams((current) => {
-    const next = new URLSearchParams(current)
-    if (view) next.set('feature', view)
-    else next.delete('feature')
-    return next
-  })
+  const [tab, setTab] = useState(0)
   const [openedUnivariate, setOpenedUnivariate] = useState(false)
   const [openedQuality, setOpenedQuality] = useState(false)
   const [openedOutliers, setOpenedOutliers] = useState(false)
@@ -340,7 +330,6 @@ function EdaWorkspace({ datasetId, fileId }) {
         {tabs.map(([en, vi], index) => <button type="button" className={tab === index ? 'btn-primary' : 'btn-secondary'}
           aria-pressed={tab === index} key={en} onClick={() => {
             setTab(index)
-            changeFeatureView(index === 5 ? 'results' : null)
             if (index === 1) setOpenedUnivariate(true)
             if (index === 2) setOpenedRelationships(true)
             if (index === 3) setOpenedQuality(true)
@@ -364,10 +353,6 @@ function EdaWorkspace({ datasetId, fileId }) {
       source={source} visible={tab === 2} text={text} number={number} />}
     {tab === 2 && !source && <p role="status">{loading ? text('Loading dataset…', 'Đang tải dataset…')
       : text('Dataset unavailable.', 'Không tải được dataset.')}</p>}
-    {tab === 5 && !source && <p role="status">{error || text('Loading dataset…', 'Đang tải dataset…')}</p>}
-    {(tab === 5) && source && <ScientistFeaturePanel key={`${datasetId}:${fileId}:${source.version}`} datasetId={datasetId} fileId={fileId}
-      source={source} text={text} number={number} measurement={featureView === 'measurement'}
-      onMeasurement={(open) => changeFeatureView(open ? 'measurement' : 'results')} />}
     {tab === 0 && <section className="sci-eda__understanding">
       <h2>{text(...tabs[0])}{source ? ` · ${source.dataset_name}` : ''}</h2>
       {loading && <div className="sci-state" role="status">{text('Loading dataset…', 'Đang tải thông tin dataset…')}</div>}
@@ -423,6 +408,13 @@ function EdaWorkspace({ datasetId, fileId }) {
 
 export default function ScientistEdaPage() {
   const { datasetId, fileId, groupId } = useParams()
+  const [searchParams] = useSearchParams()
+  if (searchParams.has('feature')) {
+    const path = groupId
+      ? `/scientist/datasets/groups/${groupId}/train`
+      : `/scientist/datasets/${datasetId}/files/${fileId}/train`
+    return <Navigate replace to={{ pathname: path, search: searchParams.toString(), hash: '#traffic-features' }} />
+  }
   if (groupId) return <BatchEdaWorkspace key={groupId} groupId={groupId} />
   return <EdaWorkspace key={`${datasetId}:${fileId}`} datasetId={datasetId} fileId={fileId} />
 }

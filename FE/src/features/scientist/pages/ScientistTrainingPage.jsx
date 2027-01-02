@@ -1,12 +1,12 @@
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowRight, Check, Clock3, Database, FlaskConical, Layers3, LoaderCircle, RefreshCw, Scissors, Sparkles } from 'lucide-react'
+import { ArrowRight, Check, Clock3, FlaskConical, LoaderCircle, RefreshCw, Scissors } from 'lucide-react'
 import { useApprovedDatasets, useApprovedGroups, useGroupDatasets, useGroupSessionMetadata } from '../../../hooks/useScientistData'
-import { useAggregationResults, useFeaturePreview, useScienceTraining } from '../../../hooks/useScienceWorkflow'
-import { AggregationTimeTable, ChronologicalSplitTable, FeaturePreviewTable } from '../components/TrainingTimeTables'
+import { useScienceTraining } from '../../../hooks/useScienceWorkflow'
+import { ChronologicalSplitTable } from '../components/TrainingTimeTables'
 import ScientistBackLink from '../components/ScientistBackLink'
-import ScientistAggregationProgress from '../components/ScientistAggregationProgress'
 import ValidationStudyPanel from '../components/ValidationStudyPanel'
 import MayflyAssessment from '../components/MayflyAssessment'
+import TrainingTrafficFeatures from '../components/TrainingTrafficFeatures'
 import { isMayflyAssessmentGroup } from '../utils/mayflyAssessment'
 
 const RUNNING_STATUSES = ['PROCESSING', 'PENDING', 'QUEUED', 'RUNNING']
@@ -48,7 +48,7 @@ function TrainingStep({ number, icon: Icon, title, description, state, headerAct
 export default function ScientistTrainingPage({ trainingMode = 'preparation' }) {
   const { groupId, datasetId, fileId } = useParams()
   const location = useLocation()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
   const selectedSessionId = searchParams.get('sessionId') || ''
   const preparationPath = groupId
     ? `/scientist/datasets/groups/${groupId}/train`
@@ -63,29 +63,15 @@ export default function ScientistTrainingPage({ trainingMode = 'preparation' }) 
   const showMayflyAssessment = Boolean(group && (
     dataset ? dataset.dataset_code === 'MNDOT_MAYFLY_I94_WB_201604' : isMayflyAssessmentGroup(group)
   ))
-  const { datasets: groupDatasets } = useGroupDatasets(showMayflyAssessment ? undefined : activeGroupId)
+  const { datasets: groupDatasets, isLoading: groupDatasetsLoading, error: groupDatasetsError } = useGroupDatasets(showMayflyAssessment ? undefined : activeGroupId)
+  const featureDataset = groupId ? groupDatasets[0] : dataset
   const sessionsById = useGroupSessionMetadata(groupDatasets)
-  const { workflow, busy, startingAggregation, aggregationProgressHidden, dismissAggregationProgress, error, loadError, isLoadingWorkflow, reloadWorkflow, refreshAggregation, generateFeatures, refreshFeatures, createSplit } = useScienceTraining(showMayflyAssessment ? undefined : group?.group_id)
+  const { workflow, busy, error, loadError, isLoadingWorkflow, reloadWorkflow, createSplit } = useScienceTraining(showMayflyAssessment ? undefined : group?.group_id)
   const { aggregation, features, split, experiment } = workflow
   const incomingPreset = location.state?.validationPreset
   const validationPreset = incomingPreset?.groupId === activeGroupId
     && incomingPreset?.featureGenerationId === features?.feature_generation_id ? incomingPreset : null
-  const aggregationTable = useAggregationResults(
-    aggregation?.aggregation_id,
-    ['COMPLETED', 'PARTIAL_SUCCESS'].includes(aggregation?.status),
-    selectedSessionId,
-  )
-  const selectAggregationSession = (sessionId) => {
-    aggregationTable.setSessionId(sessionId)
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current)
-      if (sessionId) next.set('sessionId', sessionId)
-      else next.delete('sessionId')
-      return next
-    }, { replace: true })
-  }
-  const featureTable = useFeaturePreview(features?.feature_generation_id, features?.status === 'COMPLETED')
-  const aggregationState = startingAggregation ? 'processing' : getStepState(aggregation, true)
+  const aggregationState = getStepState(aggregation, true)
   const featuresState = getStepState(features, aggregationState === 'complete')
   const splitState = getStepState(split?.train_ratio_requested === 0.75 && split?.split_strategy === 'DAY_BASED' ? split : null, featuresState === 'complete')
   const experimentState = getStepState(experiment, splitState === 'complete')
@@ -101,9 +87,9 @@ export default function ScientistTrainingPage({ trainingMode = 'preparation' }) 
       <div className="sci-training-hero__text">
         <span className="sci-training-hero__eyebrow">DATA SCIENCE WORKFLOW</span>
         <h1>{isPreparation ? 'Huấn luyện mô hình' : trainingMode === 'validation' ? 'Train / Validation / Test' : 'Test/train'}</h1>
-        <p>{group?.group_name || 'Batch'} · {isPreparation ? 'Tính Traffic Flow và tạo đặc trưng trước khi chọn luồng đánh giá' : 'Sử dụng đặc trưng đã chuẩn bị để huấn luyện và đánh giá Random Forest'}</p>
+        <p>{group?.group_name || 'Batch'} · {isPreparation ? 'Xây dựng đặc trưng giao thông và chọn luồng đánh giá' : 'Sử dụng đặc trưng đã chuẩn bị để huấn luyện và đánh giá Random Forest'}</p>
       </div>
-      {group && <div className="sci-training-hero__progress"><strong>{isPreparation ? `${[aggregationState, featuresState].filter((state) => state === 'complete').length}/2` : trainingMode === 'validation' ? '3 tập' : `${completedSteps}/4`}</strong><span>{isPreparation ? 'bước chuẩn bị' : trainingMode === 'validation' ? 'Train · Validation · Test' : 'bước hoàn tất'}</span></div>}
+      {group && !isPreparation && <div className="sci-training-hero__progress"><strong>{trainingMode === 'validation' ? '3 tập' : `${completedSteps}/4`}</strong><span>{trainingMode === 'validation' ? 'Train · Validation · Test' : 'bước hoàn tất'}</span></div>}
     </header>
 
     {loading && <div className="sci-state"><div className="sci-spinner" /> Đang tải batch…</div>}
@@ -119,37 +105,12 @@ export default function ScientistTrainingPage({ trainingMode = 'preparation' }) 
     {group && loadError && <div role="alert" className="sci-state sci-state--error">{loadError} <button type="button" className="sci-training-button sci-training-button--secondary" onClick={reloadWorkflow}><RefreshCw size={15} /> Thử lại</button></div>}
 
     {group && !isLoadingWorkflow && !loadError && <div className="sci-training-content">
-      {isPreparation && <div className="sci-training-flow">
-      <TrainingStep number={1} icon={Database} title="Traffic Flow" description={`Đếm lượt xe qua đường A–B cho các phiên trong ${group.group_name}, mặc định cả hai chiều.`} state={aggregationState} compact headerActions={<div className="sci-training-step__actions">
-        {aggregationState !== 'processing' && <Link className="sci-training-button" to={`/scientist/datasets/groups/${activeGroupId}/train/traffic-flow`} state={{ batchName: group.group_name }}>{aggregation ? 'Xem / đổi đường đếm' : 'Thiết lập Traffic Flow'} <ArrowRight size={16} /></Link>}
-        {aggregation && <button type="button" className="sci-training-button sci-training-button--secondary" disabled={busy} onClick={refreshAggregation}><RefreshCw size={15} /> Cập nhật</button>}
-      </div>}>
-        {!aggregationProgressHidden && <ScientistAggregationProgress aggregation={aggregation} starting={startingAggregation} sessionsById={sessionsById} onDismiss={dismissAggregationProgress} />}
-        {['partial', 'failed'].includes(aggregationState) && <div className="sci-training-alert" role="alert">
-          <strong>{(aggregation.sessions || []).filter((session) => session.status === 'COMPLETED').length}/{aggregation.total_sessions} phiên đã hoàn tất.</strong>
-          <p>Cần xử lý phiên lỗi và tính Traffic Flow đầy đủ trước khi tạo đặc trưng.</p>
-          <ul>{(aggregation.sessions || []).filter((session) => session.status === 'FAILED').map((session) => <li key={session.session_id}>
-            <strong>{sessionsById[session.session_id]?.original_filename || session.session_id}</strong>: {session.error_message || 'Không xử lý được phiên ghi hình.'}
-          </li>)}</ul>
-        </div>}
-        {['complete', 'partial'].includes(aggregationState) && <AggregationTimeTable trafficFlow {...aggregationTable} setSessionId={selectAggregationSession} aggregationId={aggregation.aggregation_id} groupId={activeGroupId} sessions={(aggregation.sessions || []).filter((session) => session.status === 'COMPLETED')} sessionsById={sessionsById} />}
-      </TrainingStep>
+      {isPreparation && groupId && groupDatasetsLoading &&
+        <p role="status">Đang tải dữ liệu xây dựng đặc trưng giao thông…</p>}
+      {isPreparation && groupId && groupDatasetsError && <p role="alert">{groupDatasetsError}</p>}
+      {isPreparation && featureDataset && !groupDatasetsError &&
+        <TrainingTrafficFeatures key={featureDataset.file_id} datasetId={featureDataset.dataset_id} fileId={featureDataset.file_id} />}
 
-      <TrainingStep number={2} icon={Layers3} title="Tạo lag features" description={featuresState === 'complete' ? null : 'Tạo lag 1–5 từ Traffic Flow (xe/phút), dự báo tại +1, +3 và +5 phút.'} state={featuresState} compact headerActions={<div className="sci-training-step__actions">
-        {features && <span className="sci-training-step__metric"><b>{features.sample_count ?? '—'}</b> mẫu</span>}
-        {featuresState !== 'processing' && <button type="button" className={`sci-training-button${features ? ' sci-training-button--secondary' : ''}`} disabled={busy || aggregationState !== 'complete'} onClick={generateFeatures}><Sparkles size={16} /> {features ? 'Tạo lại đặc trưng' : 'Tạo đặc trưng'}</button>}
-        {features && featuresState !== 'complete' && <button type="button" className="sci-training-button sci-training-button--secondary" disabled={busy} onClick={refreshFeatures}><RefreshCw size={15} /> Cập nhật</button>}
-        {aggregationState !== 'complete' && <span className="sci-training-hint">Hoàn tất bước 1 để tiếp tục</span>}
-      </div>}>
-        {featuresState === 'complete' && <FeaturePreviewTable {...featureTable} sessionsById={sessionsById} />}
-      </TrainingStep>
-
-      </div>}
-
-      {isPreparation && <nav className="validation-actions" aria-label="Chọn trang đánh giá">
-        <Link className="sci-training-button" to={`${preparationPath}/validation${sessionQuery}`}>Train / Validation / Test <ArrowRight size={16} /></Link>
-        <Link className="sci-training-button sci-training-button--secondary" to={`${preparationPath}/reference${sessionQuery}`}>Test/train <ArrowRight size={16} /></Link>
-      </nav>}
       {trainingMode === 'validation' && (featuresState === 'complete'
         ? <ValidationStudyPanel key={features.feature_generation_id} featureGenerationId={features.feature_generation_id}
           groupId={activeGroupId} referencePath={`${preparationPath}/reference${sessionQuery}`} />

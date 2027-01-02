@@ -6,7 +6,6 @@ import './FeatureDateSplit.css'
 
 const MODELS = [
   ['RANDOM_FOREST', 'Random Forest (RF)', 'Kết hợp nhiều cây quyết định'],
-  [null, 'SVR', 'Hồi quy vector hỗ trợ'],
   ['XGBOOST', 'XGBoost', 'Kết hợp các cây để cải thiện sai số qua từng vòng'],
   ['LIGHTGBM', 'LightGBM', 'Huấn luyện nhanh, phù hợp dữ liệu dạng bảng'],
 ]
@@ -45,9 +44,9 @@ export default function EdaTrainingSetup({ api, jobId, validationPath, returnTo,
       <div className="eda-training-models">
         {MODELS.map(([model, name, description]) => <article key={name}>
           <h4>{name}</h4><p>{description}</p>
-          {model ? <Link className="sci-training-button" to={model === 'RANDOM_FOREST' ? validationPath : `${validationPath}?model=${model}`} state={{ edaTrainingSplit: split, from: returnTo }}>
+          <Link className="sci-training-button" to={model === 'RANDOM_FOREST' ? validationPath : `${validationPath}?model=${model}`} state={{ edaTrainingSplit: split, from: returnTo }}>
             Đánh giá trên Validation <ArrowRight size={16} />
-          </Link> : <span className="validation-note">Chưa hỗ trợ huấn luyện</span>}
+          </Link>
         </article>)}
       </div>
     </>}

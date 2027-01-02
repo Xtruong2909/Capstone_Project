@@ -592,7 +592,7 @@ export default function ScientistFeaturePanel({ datasetId, fileId, source, text,
           <MousePointer2 size={16} />{text('Open counting line workspace', 'Mở trang đo lưu lượng A–B')}</button>
       </div>}
       {measurement && <button type="button" className="btn-secondary" onClick={() => onMeasurement(false)}>
-        {text('Back to step 6', 'Quay lại bước 6')}</button>}
+        {text('Back to traffic features', 'Quay lại xây dựng đặc trưng')}</button>}
       {measurement && <div className="flow-preview flow-preview-workspace">
         <div className="flow-preview-plot">
           <div className="flow-preview-section-title"><h4>{text('Vehicle trajectories', 'Quỹ đạo phương tiện')}</h4>
