@@ -465,7 +465,8 @@ def saved_pneuma_training_flow(
     db: Session, user: User, dataset_id: UUID, file_id: UUID, job_id: str, *, traffic_workflow: bool = False,
 ) -> tuple[EdaJob, Path, Dataset, list[dict]]:
     """Read the immutable EDA result for training without probing the original CSVs."""
-    dataset, entries, identity, _ = eda._inputs(db, user, dataset_id, file_id, traffic_workflow=traffic_workflow)
+    scope = {"traffic_workflow": True} if traffic_workflow else {}
+    dataset, entries, identity, _ = eda._inputs(db, user, dataset_id, file_id, **scope)
     allowed = TRAFFIC_EXPERIMENT_SOURCES if traffic_workflow else {"pneuma"}
     if select_profile(dataset.source, dataset.drone_id) not in allowed:
         raise HTTPException(422, "This recording-date split is only available for pNEUMA")
