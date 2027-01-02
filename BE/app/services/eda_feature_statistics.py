@@ -269,7 +269,10 @@ def minute_label(bucket: int, absolute: bool) -> str:
     return datetime.fromtimestamp(bucket * SECONDS_PER_MINUTE, UTC).isoformat() if absolute else f"{bucket * 60} s"
 
 
-def crossings(db: sqlite3.Connection, line: FeatureLine, max_gap: float = MAX_CROSSING_GAP_SECONDS) -> dict:
+def crossings(
+    db: sqlite3.Connection, line: FeatureLine, max_gap: float = MAX_CROSSING_GAP_SECONDS,
+    on_crossing: Callable[[str, str, float, float], None] | None = None,
+) -> dict:
     # Same finite-segment, dead-band and continuity model as traffic flow preview;
     # stream points ordered by track on disk rather than loading a dataset DataFrame.
     ax, ay, sx, sy = line.projection()
@@ -314,6 +317,8 @@ def crossings(db: sqlite3.Connection, line: FeatureLine, max_gap: float = MAX_CR
                 if confirmed is not None and side * confirmed < 0 and pending is not None:
                     when, crossing_x, crossing_y, crossing_speed = pending
                     direction = "positive" if side > 0 else "negative"
+                    if on_crossing:
+                        on_crossing(track, direction, when, stamp)
                     # Attribute a crossing to the minute it becomes observable.
                     # Backdating across a minute would leak a future observation.
                     bucket = counts[minute(stamp)]
@@ -397,7 +402,8 @@ OUTPUT_FIELDS = (
 
 
 def aggregate(db: sqlite3.Connection, request: FeatureFlowRequest, session_id: str,
-              line_id: str, absolute: bool) -> Iterator[dict]:
+              line_id: str, absolute: bool,
+              on_crossing: Callable[[str, str, float, float], None] | None = None) -> Iterator[dict]:
     common = {"session_id": session_id, "measurement_line_id": line_id, "absolute": absolute}
     empty = dict.fromkeys(TRAFFIC_FIELDS)
     if request.columns.flow:
@@ -413,7 +419,7 @@ def aggregate(db: sqlite3.Connection, request: FeatureFlowRequest, session_id: s
     has_frames = db.execute("SELECT 1 FROM sqlite_master WHERE name = 'frames'").fetchone() is not None
     frame_seconds = request.frame_seconds or estimate_frame_interval(db, has_frames)
     max_gap = min(MAX_CROSSING_GAP_SECONDS, 1.5 * frame_seconds) if frame_seconds else MAX_CROSSING_GAP_SECONDS
-    counts = crossings(db, request.line, max_gap)
+    counts = crossings(db, request.line, max_gap, on_crossing)
     bounds = db.execute("SELECT min(x),max(x),min(y),max(y) FROM points").fetchone()
     visible = bounds[0] is not None and all(
         bounds[0] <= x <= bounds[1] and bounds[2] <= y <= bounds[3] for x, y in (request.line.a, request.line.b)

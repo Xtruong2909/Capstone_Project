@@ -3,8 +3,8 @@ import apiClient from './apiClient'
 const path = (datasetId, fileId) => `/eda/${encodeURIComponent(datasetId)}/files/${encodeURIComponent(fileId)}`
 
 export const edaService = {
-  async source(datasetId, fileId, signal) {
-    return (await apiClient.get(path(datasetId, fileId), { signal })).data
+  async source(datasetId, fileId, signal, trafficWorkflow = false) {
+    return (await apiClient.get(path(datasetId, fileId), { signal, params: { traffic_workflow: trafficWorkflow || undefined } })).data
   },
   async start(datasetId, fileId, sessionIds, signal, cachedOnly) {
     return (await apiClient.post(`${path(datasetId, fileId)}/analyses`, {

@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { edaService } from '../services/edaService'
 import { getScientistSession } from '../services/scientistSession'
 
-export function useScientistEda(datasetId, fileId) {
+export function useScientistEda(datasetId, fileId, trafficWorkflow = false) {
   const sources = getScientistSession().edaSources
-  const sourceKey = JSON.stringify([datasetId, fileId])
+  const sourceKey = JSON.stringify([datasetId, fileId, trafficWorkflow])
   const [source, setSource] = useState(() => sources.get(sourceKey) ?? null)
   const [job, setJob] = useState(null)
   const [loading, setLoading] = useState(() => !sources.has(sourceKey))
@@ -14,7 +14,7 @@ export function useScientistEda(datasetId, fileId) {
 
   useEffect(() => {
     const controller = new AbortController()
-    edaService.source(datasetId, fileId, controller.signal)
+    edaService.source(datasetId, fileId, controller.signal, trafficWorkflow)
       .then((data) => {
         if (controller.signal.aborted) return
         sources.set(sourceKey, data)
@@ -35,7 +35,7 @@ export function useScientistEda(datasetId, fileId) {
       controller.abort()
       startRequest.current?.abort()
     }
-  }, [datasetId, fileId, sourceKey, sources])
+  }, [datasetId, fileId, sourceKey, sources, trafficWorkflow])
 
   const jobId = job?.id
   const running = job?.status === 'QUEUED' || job?.status === 'RUNNING'

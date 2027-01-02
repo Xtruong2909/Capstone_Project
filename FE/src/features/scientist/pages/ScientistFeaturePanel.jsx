@@ -3,6 +3,7 @@ import { Activity, ChevronLeft, ChevronRight, MousePointer2, Scissors } from 'lu
 import { Link, useLocation } from 'react-router-dom'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { getCompletedFeatureRequest, useFeatureMetadata, useFeatureRows, useFeatureRun, useFeatureTrajectory, useFeatureViewState } from '../../../hooks/useFeatureEda'
+import { useTrafficTemporalAggregation } from '../../../hooks/useTrafficTemporalAggregation'
 import { featureEdaService } from '../../../services/featureEdaService'
 import TrafficCountingMap from '../components/TrafficCountingMap'
 import FlowLineChart from '../components/LineChart'
@@ -10,7 +11,6 @@ import TrafficSpeedChart from '../components/TrafficSpeedChart'
 import TrafficFlowAuditMap from '../components/TrafficFlowAuditMap'
 import './TrafficFlowPreviewPage.css'
 import EdaMethods from '../components/EdaMethods'
-import { FeaturePreviewTable } from '../components/TrainingTimeTables'
 
 const fields = [
   ['timestamp', 'Timestamp', 'Thời điểm'], ['track', 'Track ID', 'Mã quỹ đạo'],
@@ -141,19 +141,15 @@ function CountingStats({ summary, text, number, preview = false }) {
 function MinuteFeatureTable({ rows, timeLabel, text, number }) {
   const eligibleRows = rows.filter((row) => Number.isFinite(row.traffic_flow))
   const optionalValue = (value) => value == null ? null : number(value)
-  const speedInKmh = (value) => Number.isFinite(value) ? number(value * 3.6) : null
   return <section className="flow-preview-table-card sci-feature-minute-table">
     <div className="flow-preview-section-title">
       <h4>{text('Traffic features by minute', 'Đặc trưng giao thông theo phút')}</h4>
     </div>
     {eligibleRows.length > 0 ? <Table headers={[text('Time', 'Thời gian'), text('Vehicles in view', 'Xe trong vùng'),
-      text('Traffic flow', 'Lưu lượng'), text('Mean speed', 'Tốc độ trung bình'), text('Speed std. dev.', 'Độ lệch chuẩn tốc độ'),
-      text('Mean longitudinal acceleration', 'Gia tốc dọc trung bình'), text('Mean absolute lateral acceleration', 'Độ lớn gia tốc ngang TB')]}
-      units={[null, text('vehicles', 'xe'), text('veh/min', 'xe/phút'), 'km/h', 'km/h', 'm/s²', 'm/s²']}
+      text('Traffic flow', 'Lưu lượng')]}
+      units={[null, text('vehicles', 'xe'), text('veh/min', 'xe/phút')]}
       rows={eligibleRows.map((row) => [timeLabel(row.timestamp), optionalValue(row.vehicle_count),
-        optionalValue(row.traffic_flow), speedInKmh(row.avg_speed), speedInKmh(row.speed_std),
-        optionalValue(row.avg_acceleration), optionalValue(row.avg_lateral_acceleration_magnitude),
-      ])} /> : <p>{text('No eligible flow minutes on this page.', 'Trang này không có phút đủ điều kiện tính lưu lượng.')}</p>}
+        optionalValue(row.traffic_flow)])} /> : <p>{text('No eligible flow minutes on this page.', 'Trang này không có phút đủ điều kiện tính lưu lượng.')}</p>}
   </section>
 }
 
@@ -201,41 +197,6 @@ function Series({ api, job, session, previousSession, nextSession, profile, reco
         onClick={() => setPage({ session, offset: offset + pageSize })}>{text('Next', 'Sau')}</button>
     </div>}
   </div>
-}
-
-function FlowLagTable({ api, jobId, sessionCount, filename, profile, recordings, text, number }) {
-  const [page, setPage] = useFeatureViewState(api, `lag-page:${jobId}`, 1)
-  const [revision, setRevision] = useFeatureViewState(api, `lag-revision:${jobId}`, 0)
-  const state = useFeatureRows(api, jobId, (page - 1) * pageSize, pageSize,
-    undefined, undefined, undefined, 'lags', revision)
-  const visible = state.data ? state : state.previous
-  const data = visible?.data
-  const visiblePage = visible ? visible.offset / pageSize + 1 : page
-  const timeZone = featureTimeZone(profile)
-  const dateTime = new Intl.DateTimeFormat(text('en-GB', 'vi-VN'), {
-    timeZone, dateStyle: 'short', timeStyle: 'short',
-  })
-  const starts = new Map(recordings.map((item) => [item.session_id, featureRecordingStart(profile, item)]))
-  const rows = data?.rows.map(({ session_id, timestamp, lags, targets }) => ({
-    session_id, timestamp: featureInstant(timestamp, starts.get(session_id))?.toISOString() ?? timestamp,
-    lag_1: lags[0], lag_2: lags[1], lag_3: lags[2], lag_4: lags[3], lag_5: lags[4],
-    target_h1: targets[0], target_h3: targets[1], target_h5: targets[2],
-  }))
-  const sessionsById = Object.fromEntries((rows ?? []).map(({ session_id }) =>
-    [session_id, { original_filename: filename(session_id) }]))
-  const scope = `${text('Entire batch', 'Toàn bộ batch')} · ${number(sessionCount)} ${text('recordings', 'phiên')}`
-  const total = data ? ` · ${number(data.total)} ${text('valid samples', 'mẫu hợp lệ')}` : ''
-  return <section className="sci-feature-lags">
-    <FeaturePreviewTable result={data && { data: rows, total_pages: Math.ceil(data.total / pageSize) }}
-      sessionsById={sessionsById} page={visiblePage} setPage={setPage} isLoading={state.loading}
-      keepVisibleRows resetScrollOnPage
-      error={state.error ? text('Could not load lag features.', 'Không tải được bảng lag features.') : null}
-      reload={() => setRevision((value) => value + 1)}
-      formatTimestamp={(timestamp) => timestamp.includes('T') ? dateTime.format(new Date(timestamp)) : timestamp}
-      description={scope + total + ' · ' + text('Lag 1 is the observed flow at the origin; +1, +3 and +5 are actual future flows (veh/min).',
-        'Lag 1 là lưu lượng tại mốc đang xét; +1, +3 và +5 là lưu lượng thực tế ở các phút sau (xe/phút).')}
-      emptyMessage={text('No recording has 10 consecutive valid minutes.', 'Không có phiên nào đủ 10 phút hợp lệ liên tiếp.')} />
-  </section>
 }
 
 function PreviewSeries({ api, job, session, profile, trajectory, summary, text, number, rows, timeLabel, recordingStart }) {
@@ -578,6 +539,8 @@ export default function ScientistFeaturePanel({ datasetId, fileId, source, text,
     setName(''); setPoints(blank()); setAnchor(null); setDrawing(true); setConfirmed(false); setSaved('')
   }
   const canSplit = source.profile === 'pneuma' && job && job.session_ids.length === source.sessions.length
+  const supportsExperiment = ['pneuma', 'continuous_timelines', 'swiftraj_yingtian'].includes(source.profile)
+  const canAggregate = supportsExperiment && job?.result.config?.line && !job.result.config.join_continuous_parts
   const coordinateLabel = isContinuousTimelines ? 'UTM 32N (m)' : coordinates === 'geographic' ? 'WGS84' : 'X / Y (m)'
   return <section className="sci-eda__understanding sci-uv sci-traffic-features">
     <h2>{text('Traffic feature engineering', 'Xây dựng đặc trưng giao thông')}</h2>
@@ -668,11 +631,14 @@ export default function ScientistFeaturePanel({ datasetId, fileId, source, text,
           <button type="button" className="flow-preview-outline"
             disabled={!canCalculate || !trajectory?.tracks.length || run.busy}
             onClick={() => { setRequest(previewConfig); setSelected(session) }}>
-            <Activity size={16} />{text('Calculate this recording', 'Tính phiên đang xem')}</button>
+            <Activity size={16} />{supportsExperiment
+              ? text('Calculate this recording · A1–A3', 'Tính phiên đang xem · A1–A3')
+              : text('Calculate this recording', 'Tính phiên đang xem')}</button>
           {source.sessions.length > 1 &&
             <button type="button" className="flow-preview-primary" disabled={!canCalculate || run.busy}
               onClick={() => { setRequest(allConfig); setSelected('') }}>
-              <Activity size={16} />{text('Calculate all ', 'Tính tất cả ')}{number(source.sessions.length)}{text(' recordings', ' phiên')}</button>}
+              <Activity size={16} />{text('Calculate all ', 'Tính tất cả ')}{number(source.sessions.length)}{text(' recordings', ' phiên')}
+              {supportsExperiment && ' · A1–A3'}</button>}
           <button type="button" className="flow-preview-primary" disabled={!canCalculate}
             onClick={() => runAction('line', async () => {
               await api.line({ ...line, road_region: region, road_length_m: length ? Number(length) : null, feature_request: allConfig })
@@ -695,7 +661,8 @@ export default function ScientistFeaturePanel({ datasetId, fileId, source, text,
           {notice('line')}
         </div>
       </div>}
-      {measurement && metadata.data && !isYingtian && <div className="sci-feature-measurement-options">
+      {measurement && metadata.data && !isYingtian &&
+        (source.profile !== 'pneuma' || !timestamp || !track || !x || !y) && <div className="sci-feature-measurement-options">
         {(!presetCoordinates || Object.keys(columns).length > 0 || !timestamp || !track || !x || !y) && <details>
           <summary>{text('Column mapping and units', 'Ánh xạ cột và đơn vị')}</summary>
           <div className="sci-feature-option-fields">
@@ -722,7 +689,7 @@ export default function ScientistFeaturePanel({ datasetId, fileId, source, text,
             </select></label>
           </div>
         </details>}
-        <details>
+        {source.profile !== 'pneuma' && <details>
           <summary>{text('Road segment for density (optional)', 'Đoạn đường để tính mật độ (tùy chọn)')}</summary>
           <div className="sci-feature-option-fields">
             {['X min', 'Y min', 'X max', 'Y max'].map((label, i) => <label key={label}>{label}
@@ -733,7 +700,7 @@ export default function ScientistFeaturePanel({ datasetId, fileId, source, text,
               <input type="number" min="0" step="any" value={length} onChange={change(setLength)} />
             </label>
           </div>
-        </details>
+        </details>}
       </div>}
     </section>
     {run.restoring && <p className="sci-feature-progress" role="status">
@@ -759,8 +726,10 @@ export default function ScientistFeaturePanel({ datasetId, fileId, source, text,
         {text('Incomplete minutes stay blank. Zero requires verified A–B coverage.',
           'Phút thiếu dữ liệu để trống. Chỉ ghi 0 khi đã xác nhận độ phủ tại đường A–B.')}
       </p>
-      <Series key={job.id + resultSession} api={api} job={job} session={resultSession}
-        profile={source.profile} recordings={source.sessions} preview trajectory={trajectory} summary={summary} text={text} number={number} />
+      <TrafficResolutionView key={job.id} enabled={canAggregate} {...{ datasetId, fileId, jobId: job.id, sessionId: resultSession, text, number }}>
+        <Series key={job.id + resultSession} api={api} job={job} session={resultSession}
+          profile={source.profile} recordings={source.sessions} preview trajectory={trajectory} summary={summary} text={text} number={number} />
+      </TrafficResolutionView>
     </section>}
     {!measurement && <section className="sci-eda__section sci-feature-results">
       <div className="sci-feature-session-header">
@@ -781,10 +750,12 @@ export default function ScientistFeaturePanel({ datasetId, fileId, source, text,
       </div>}
       {!job ? !run.missing && !metadata.loading && !metadata.error && !run.busy && !run.error && <p>{text('Confirm the counting line to calculate features for all recordings.',
         'Chốt đường đếm để tự động tính đặc trưng cho tất cả phiên.')}</p> : <>
-        <Series key={job.id} api={api} job={job} session={resultSession}
-          previousSession={resultSessions[resultSessionIndex - 1]?.session_id}
-          nextSession={resultSessions[resultSessionIndex + 1]?.session_id}
-          profile={source.profile} recordings={source.sessions} text={text} number={number} />
+        <TrafficResolutionView key={job.id} enabled={canAggregate} {...{ datasetId, fileId, jobId: job.id, sessionId: resultSession, text, number }}>
+          <Series key={job.id} api={api} job={job} session={resultSession}
+            previousSession={resultSessions[resultSessionIndex - 1]?.session_id}
+            nextSession={resultSessions[resultSessionIndex + 1]?.session_id}
+            profile={source.profile} recordings={source.sessions} text={text} number={number} />
+        </TrafficResolutionView>
         {resultSessions.length > 0 && <nav className="sci-feature-session-nav" aria-label={text('Recording navigation', 'Chuyển phiên ghi')}>
           <span className="sci-feature-session-count" aria-live="polite">
             {text('Session', 'Phiên')} {number(resultSessionIndex + 1)} / {number(resultSessions.length)}
@@ -798,11 +769,65 @@ export default function ScientistFeaturePanel({ datasetId, fileId, source, text,
             {text('Next session', 'Session sau')}<ChevronRight size={16} aria-hidden="true" />
           </button>
         </nav>}
-        {resultSession && <FlowLagTable key={job.id} api={api} jobId={job.id} sessionCount={resultSessions.length}
-          filename={filename} profile={source.profile} recordings={source.sessions} text={text} number={number} />}
         {canSplit && <FeatureSplitLink datasetId={datasetId} fileId={fileId} jobId={job.id} text={text} />}
       </>}
     </section>}
+  </section>
+}
+
+function TrafficResolutionView({ enabled, datasetId, fileId, jobId, sessionId, text, number, children }) {
+  const [resolution, setResolution] = useState('30')
+  if (!enabled) return children
+  return <>
+    <label className="sci-feature-session-picker">
+    <span>{text('View by resolution', 'Xem theo độ phân giải')}</span>
+    <select value={resolution} onChange={(event) => setResolution(event.target.value)}>
+      <option value="30">A1 — 30 {text('seconds', 'giây')}</option>
+      <option value="60">A2 — 1 {text('minute', 'phút')}</option>
+      <option value="120">A3 — 2 {text('minutes', 'phút')}</option>
+    </select>
+    </label>
+    <InlineTemporalResults {...{ datasetId, fileId, jobId, sessionId, resolution, text, number }} />
+  </>
+}
+
+
+function InlineTemporalResults({ datasetId, fileId, jobId, sessionId, resolution, text, number }) {
+  const { pathname, search, hash } = useLocation()
+  const { source, busy, error } = useTrafficTemporalAggregation(datasetId, fileId, jobId)
+  if (busy) return <p role="status">{text('Loading aggregated results…', 'Đang tải kết quả tổng hợp…')}</p>
+  if (error) return <p role="alert">{error}</p>
+  if (!source?.ready) return <div>
+    <p role="status">{text('Recalculate the count to store crossing events.',
+      'Lượt cũ chưa có sự kiện qua đường đếm. Hãy tính lại lưu lượng để xem kết quả.')}</p>
+    <Link className="btn-secondary"
+      to={`/scientist/datasets/${datasetId}/files/${fileId}/traffic-temporal/${jobId}`}
+      state={{ from: pathname + search + hash, sessionId }}>
+      {text('Open temporal aggregation', 'Mở tổng hợp thời gian')}
+    </Link>
+  </div>
+
+  const rows = (source.prepared ?? source.saved)?.sessions.find(row => row.id === sessionId)?.windows[resolution] ?? []
+  const clock = new Intl.DateTimeFormat('vi-VN', { timeZone: source.time_zone ?? 'Europe/Athens', timeStyle: 'medium', hourCycle: 'h23' })
+  const format = value => typeof value === 'number' ? `${number(value)} s` : clock.format(new Date(value))
+  return <section className="flow-preview-table-card sci-feature-temporal-table">
+    <div className="flow-preview-section-title">
+      <h4>{text('Temporal aggregation', 'Kết quả tổng hợp thời gian')}</h4>
+      <span>{number(rows.length)} {text('valid windows', 'cửa sổ hợp lệ')}</span>
+    </div>
+    {rows.length ? <Table headers={['#', text('Window start', 'Bắt đầu'), text('Window end', 'Kết thúc'),
+      text('Volume', 'Lưu lượng đếm'), text('Flow', 'Lưu lượng quy đổi')]}
+      units={[null, null, null, text('vehicles', 'xe'), text('veh/min', 'xe/phút')]}
+      rows={rows.map((row, index) => [index + 1, format(row.start), format(row.end), number(row.volume), number(row.flow)])} />
+      : <p role="status">{text('This recording has no valid windows at this resolution.',
+        'Phiên này không có cửa sổ hợp lệ ở độ phân giải đã chọn.')}</p>}
+    {(source.prepared ?? source.saved)?.summary.length === 3 && <div className="validation-actions">
+      <Link className="sci-training-button"
+        to={`/scientist/datasets/${datasetId}/files/${fileId}/traffic-temporal/${jobId}/input-features`}
+        state={{ from: pathname + search + hash, sessionId }}>
+        {text('Build input features', 'Xây dựng đặc trưng đầu vào')} <ChevronRight size={16} aria-hidden="true" />
+      </Link>
+    </div>}
   </section>
 }
 

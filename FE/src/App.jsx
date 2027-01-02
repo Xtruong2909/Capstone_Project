@@ -50,6 +50,9 @@ import ScientistPredictionPage from './features/scientist/pages/ScientistPredict
 import ScientistForecastDetailPage from './features/scientist/pages/ScientistForecastDetailPage'
 import ScientistExperimentsPage from './features/scientist/pages/ScientistExperimentsPage'
 import ScientistExperimentComparisonPage from './features/scientist/pages/ScientistExperimentComparisonPage'
+import ScientistComparisonsPage from './features/scientist/pages/ScientistComparisonsPage'
+import ScientistTrafficTemporalPage from './features/scientist/pages/ScientistTrafficTemporalPage'
+import ScientistFixedInputStepsPage from './features/scientist/pages/ScientistFixedInputStepsPage'
 import ScientistBestOverallPage from './features/scientist/pages/ScientistBestOverallPage'
 import ScientistExperimentSetupPage from './features/scientist/pages/ScientistExperimentSetupPage'
 import ScientistSharesPage from './features/scientist/pages/ScientistSharesPage'
@@ -123,6 +126,7 @@ export default function App() {
           <Route path="experiments/groups/:groupId" element={<ScientistExperimentsPage />} />
           <Route path="experiments/groups/:groupId/new" element={<ScientistExperimentSetupPage />} />
           <Route path="experiments/groups/:groupId/compare" element={<ScientistExperimentComparisonPage />} />
+          <Route path="comparisons" element={<ScientistComparisonsPage />} />
           <Route path="experiments/groups/:groupId/best-overall" element={<ScientistBestOverallPage />} />
           <Route path="experiments/groups/:groupId/:experimentId" element={<ScientistExperimentsPage />} />
           <Route path="experiments/:datasetId" element={<ScientistExperimentsPage />} />
@@ -131,6 +135,9 @@ export default function App() {
           <Route path="preview" element={<Navigate to="/scientist/datasets" replace />} />
           <Route path="datasets/:datasetId/files/:fileId" element={<ScientistDatasetSessionsPage />} />
           <Route path="datasets/:datasetId/files/:fileId/eda" element={<ScientistEdaPage />} />
+          <Route path="datasets/:datasetId/files/:fileId/traffic-temporal/:jobId" element={<ScientistTrafficTemporalPage />} />
+          <Route path="datasets/:datasetId/files/:fileId/traffic-temporal/:jobId/input-features" element={<ScientistFixedInputStepsPage />} />
+          <Route path="datasets/:datasetId/files/:fileId/traffic-temporal/:jobId/input-features/target" element={<ScientistFixedInputStepsPage target />} />
           <Route path="datasets/:datasetId/files/:fileId/feature-splits/:jobId" element={<ScientistFeatureSplitPage />} />
           <Route path="datasets/:datasetId/files/:fileId/feature-splits/:jobId/training" element={<ScientistFeatureSplitPage training />} />
           <Route path="datasets/:datasetId/files/:fileId/feature-splits/:jobId/training/validation" element={<ScientistFeatureSplitPage training validation />} />

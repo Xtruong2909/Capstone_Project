@@ -4,6 +4,7 @@ import {
   FlaskConical,
   LayoutDashboard,
   FileSpreadsheet,
+  GitCompareArrows,
   LogOut,
   Share2,
 } from 'lucide-react'
@@ -33,6 +34,7 @@ const NAV_ITEMS = [
     label: 'Thí nghiệm',
     icon: FlaskConical,
   },
+  { to: '/scientist/comparisons', label: 'So sánh', icon: GitCompareArrows },
   { to: '/scientist/shares', label: 'Chia sẻ kết quả', icon: Share2 },
 ]
 

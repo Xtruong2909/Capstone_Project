@@ -19,7 +19,10 @@ from app.core.config import DATASET_UPLOAD_DIR
 from app.crud import crud_dataset, crud_eda
 from app.models.user import User
 from app.schemas.eda import EdaJob, EdaRequest, EdaSessionSource, EdaSource
-from app.services.dataset_consumer_service import list_approved_group_datasets, require_approved_file
+from app.services.dataset_consumer_service import (
+    list_approved_group_datasets,
+    require_approved_file,
+)
 from app.services.dataset_file_service import get_file_recording_sessions
 from app.services.eda_profile_service import analyze_session, select_profile
 from app.services.storage_service import StorageUnavailableError, dataset_csv_revision
@@ -62,7 +65,7 @@ def _load(job_id: str, *, folder: Path | None = None) -> EdaJob | None:
         return None
 
 
-def _inputs(db: Session, user: User, dataset_id: UUID, file_id: UUID) -> tuple:
+def _inputs(db: Session, user: User, dataset_id: UUID, file_id: UUID, *, traffic_workflow: bool = False) -> tuple:
     if user.role_id != "data_scientist":
         raise HTTPException(403, "EDA is available to Data Scientists only")
     require_approved_file(db, user, dataset_id, file_id)
@@ -71,13 +74,15 @@ def _inputs(db: Session, user: User, dataset_id: UUID, file_id: UUID) -> tuple:
         raise HTTPException(404, "Dataset not found")
     dataset, file = pair
     profile = select_profile(dataset.source, dataset.drone_id)
-    batch_scope = profile == "pneuma" and dataset.group_id is not None
+    batch_scope = (profile == "pneuma" or traffic_workflow and profile == "swiftraj_yingtian") and dataset.group_id is not None
     sources = [(dataset, file)]
     if batch_scope:
         sources = []
         for item in list_approved_group_datasets(db, user, dataset.group_id).datasets:
             member = crud_eda.get_source(db, item.dataset_id, item.file_id)
-            if member and select_profile(member[0].source, member[0].drone_id) == profile:
+            if member and select_profile(member[0].source, member[0].drone_id) == profile and (
+                profile != "swiftraj_yingtian" or member[0].drone_id == dataset.drone_id
+            ):
                 sources.append(member)
     entries_by_id = {}
     file_versions = []
@@ -115,18 +120,18 @@ def _inputs(db: Session, user: User, dataset_id: UUID, file_id: UUID) -> tuple:
         ]
     key = [dataset.id, file.id, file.updated_at, dataset.source, dataset.drone_id, identity_entries, aliases]
     if batch_scope:
-        key.extend(("pneuma-batch", sorted(file_versions)))
+        key.extend(("pneuma-batch" if profile == "pneuma" else "yingtian-traffic-batch", sorted(file_versions)))
     if profile == "songdo":
         key.append("songdo-schema-v1")
     identity = _digest(key)
     return dataset, entries, identity, aliases
 
 
-def get_source(db: Session, user: User, dataset_id: UUID, file_id: UUID) -> EdaSource:
-    dataset, entries, identity, _ = _inputs(db, user, dataset_id, file_id)
+def get_source(db: Session, user: User, dataset_id: UUID, file_id: UUID, *, traffic_workflow: bool = False) -> EdaSource:
+    dataset, entries, identity, _ = _inputs(db, user, dataset_id, file_id, traffic_workflow=traffic_workflow)
     profile = select_profile(dataset.source, dataset.drone_id)
     batch = dataset.group.name if dataset.group else None
-    batch_scope = profile == "pneuma" and dataset.group_id is not None
+    batch_scope = (profile == "pneuma" or traffic_workflow and profile == "swiftraj_yingtian") and dataset.group_id is not None
     return EdaSource(
         dataset_id=dataset_id, dataset_name=(batch or "pNEUMA") if batch_scope else dataset.name,
         source=dataset.source, batch=batch, batch_scope=batch_scope, format="CSV",

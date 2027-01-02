@@ -317,6 +317,61 @@
 .sci-feature-minute-table tbody tr:hover { background: #f0f6ff; }
 .sci-feature-minute-table thead th:nth-child(3) { background: #e1f2eb; color: #155842; }
 .sci-feature-minute-table tbody td:nth-child(3) { color: #155842; font-weight: 600; }
+
+.sci-feature-temporal-table .flow-preview-section-title span {
+  color: #475569;
+  font-size: 0.85rem;
+}
+
+.sci-feature-temporal-table .flow-preview-table-scroll {
+  overflow: auto;
+  border: 1px solid #dbe5f1;
+  border-radius: 0.65rem;
+}
+
+.sci-feature-temporal-table table {
+  width: 100%;
+  min-width: 34rem;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.sci-feature-temporal-table :is(th, td) {
+  padding: 0.6rem clamp(0.6rem, 1.35vw, 1.15rem);
+  border-bottom: 1px solid #e5edf6;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.sci-feature-temporal-table :is(th, td):first-child {
+  width: 10%;
+  text-align: center;
+}
+
+.sci-feature-temporal-table :is(th, td):nth-last-child(-n+2) {
+  text-align: right;
+}
+
+.sci-feature-temporal-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #eaf2fc;
+  color: #173452;
+}
+
+.sci-feature-temporal-table .sci-feature-column-unit {
+  display: block;
+  margin-top: 0.15rem;
+  color: #475569;
+  font-weight: 450;
+}
+
+.sci-feature-temporal-table tbody tr:nth-child(even) { background: #f5f8fc; }
+.sci-feature-temporal-table tbody tr:hover { background: #edf5ff; }
+.sci-feature-temporal-table thead th:last-child { background: #e1f2eb; }
+.sci-feature-temporal-table :is(th, td):last-child { color: #155842; font-weight: 650; }
 .sci-feature-chart-legend { padding-top: 0; margin: 0 0 12px; }
 .sci-feature-flow-value { color: #1758c1; white-space: nowrap; }
 .sci-feature-series .flow-preview-table-card details,

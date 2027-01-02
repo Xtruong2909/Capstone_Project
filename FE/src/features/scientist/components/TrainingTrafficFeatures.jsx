@@ -9,7 +9,7 @@ export default function TrainingTrafficFeatures({ datasetId, fileId }) {
   const { language } = useLanguage()
   const { hash } = useLocation()
   const [params, setParams] = useSearchParams()
-  const { source, loading, error } = useScientistEda(datasetId, fileId)
+  const { source, loading, error } = useScientistEda(datasetId, fileId, true)
   const section = useRef(null)
   const text = (en, vi) => language === 'vi' ? vi : en
   const formatter = new Intl.NumberFormat(language === 'vi' ? 'vi-VN' : 'en-US', { maximumFractionDigits: 3 })

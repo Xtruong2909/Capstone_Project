@@ -1,10 +1,48 @@
 import math
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, FiniteFloat, model_validator
 
 from app.schemas.eda import EdaRequest
+
+
+class TrafficTuningRequest(BaseModel):
+    groups: list[str] = Field(min_length=1)
+
+
+class TrafficModelConfigurationRequest(BaseModel):
+    models: list[Literal["ha", "per", "rf", "xgb", "lgbm"]] = Field(min_length=1)
+    parameters: dict[str, dict[str, list[bool | int | FiniteFloat | str | None]]]
+    search_method: Literal["grid", "random"] = "random"
+    trials: int = Field(default=30, strict=True, gt=0)
+    seed: int = Field(default=42, strict=True, ge=0, le=2_147_483_647)
+    early_stopping: bool = False
+
+
+class TrafficPreprocessingRequest(BaseModel):
+    method: Literal["none", "minmax", "standard"] = "none"
+
+
+class TrafficExpandingSplitRequest(BaseModel):
+    initial_train_days: int = Field(default=1, strict=True, gt=0)
+    validation_days: int = Field(default=1, strict=True, gt=0)
+    test_days: int = Field(default=1, strict=True, gt=0)
+    expansion_step: int = Field(default=1, strict=True, gt=0)
+
+
+class TrafficTargetRequest(BaseModel):
+    input_steps: int = Field(strict=True, gt=0)
+    window: int = Field(default=60, strict=True, gt=0, le=2_147_483_647)
+    horizons: list[Annotated[int, Field(strict=True, gt=0, le=2_147_483_647)]] = Field(
+        default_factory=lambda: [60, 180, 300], min_length=1,
+    )
+
+    @model_validator(mode="after")
+    def check_horizons(self) -> "TrafficTargetRequest":
+        if min(self.horizons) < self.window or len(set(self.horizons)) != len(self.horizons):
+            raise ValueError("Các Horizon phải khác nhau và không nhỏ hơn Target Window.")
+        return self
 
 
 class FeatureColumns(BaseModel):
@@ -84,6 +122,7 @@ class FeatureFlowRequest(EdaRequest):
     road_length_m: FiniteFloat | None = Field(default=None, gt=0)
     frame_seconds: FiniteFloat | None = Field(default=None, gt=0, le=1)
     confirm_coverage: bool = False
+    capture_crossings: bool = False
 
     @model_validator(mode="after")
     def validate_mode(self) -> "FeatureFlowRequest":
@@ -100,6 +139,15 @@ class FeatureFlowRequest(EdaRequest):
         elif self.line is None:
             raise ValueError("Set a counting line or select an existing flow column")
         return self
+
+
+class TemporalAggregationRequest(BaseModel):
+    resolutions: set[Literal[30, 60, 120]] = Field(min_length=1, max_length=3)
+    confirmed: bool = False
+
+
+class FixedInputStepsRequest(BaseModel):
+    input_steps: int = Field(gt=0, strict=True)
 
 
 class FlowLagSample(BaseModel):

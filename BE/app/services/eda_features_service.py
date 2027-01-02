@@ -64,8 +64,13 @@ from app.services.lag_redundancy_service import analyze_train_redundancy
 from app.services.lag_rq1_summary_service import summarize_rq1
 from app.services.lag_window_service import HORIZONS
 from app.services.raw_recording_service import parse_raw_recording, yingtian_frame_interval
-from app.services.recording_time_service import recording_start_from_filename
+from app.services.recording_time_service import (
+    TRAFFIC_EXPERIMENT_SOURCES,
+    recording_start_from_filename,
+    traffic_recording_start,
+)
 from app.services.storage_service import StorageUnavailableError
+from app.services.traffic_temporal_windows import observed_bins
 from app.services.univariate_statistics import _observation
 
 VERSION = "eda-features-v8"
@@ -124,7 +129,7 @@ def _select(entries: list[dict], selection: list[UUID] | None) -> list[dict]:
 
 
 def metadata(db: Session, user: User, dataset_id: UUID, file_id: UUID, session_id: UUID | None) -> dict:
-    dataset, entries, _, aliases = eda._inputs(db, user, dataset_id, file_id)
+    dataset, entries, _, aliases = eda._inputs(db, user, dataset_id, file_id, traffic_workflow=True)
     entry = _select(entries, [session_id] if session_id else None)[0]
     profile = select_profile(dataset.source, dataset.drone_id)
     directory = _lines_folder(user, file_id)
@@ -172,7 +177,7 @@ def _validate_coordinates(mapping: dict, profile: str, coordinates: str) -> None
 
 
 def preview(db: Session, user: User, dataset_id: UUID, file_id: UUID, request: FeatureTrajectoryRequest) -> dict:
-    dataset, entries, _, aliases = eda._inputs(db, user, dataset_id, file_id)
+    dataset, entries, _, aliases = eda._inputs(db, user, dataset_id, file_id, traffic_workflow=True)
     entry = _select(entries, [request.session_id])[0]
     profile = select_profile(dataset.source, dataset.drone_id)
     mapping = column_mapping(profile, aliases, request.columns.model_dump())
@@ -326,6 +331,8 @@ def _queue(folder: Path, job: EdaJob, worker: Callable, *args: object, aliases: 
 def _flow_cache_keys(request: FeatureFlowRequest, version: str, ids: list[str], mapping: dict,
                      published: list[dict] | None) -> tuple[str, ...]:
     config = request.model_dump(exclude={"session_ids", "cached_only"})
+    if config.pop("capture_crossings"):
+        config["crossing_archive_version"] = 2
     source = eda._digest(published) if published is not None else None
     key_parts = [VERSION, "flow", version, ids]
     # These fields were added after existing v8 results were saved. Unset fields
@@ -348,18 +355,24 @@ def _restore_flow(folder: Path, dataset_id: UUID, file_id: UUID, identity: str, 
         job = eda._load(archive.stem, folder=folder)
         if (job and job.status == "COMPLETED" and (job.result or {}).get("kind") == "flow"
                 and (job.dataset_id, job.file_id, job.source_identity) == (dataset_id, file_id, identity)
-                and list(map(str, job.session_ids)) == ids
-                and job.id in _flow_cache_keys(request, job.version, ids, mapping, published)):
-            return job
+                and list(map(str, job.session_ids)) == ids):
+            keys = _flow_cache_keys(request, job.version, ids, mapping, published)
+            if not request.capture_crossings and job.result.get("crossing_archive"):
+                capture_request = request.model_copy(update={"capture_crossings": True})
+                keys += _flow_cache_keys(capture_request, job.version, ids, mapping, published)
+            if job.id in keys:
+                return job
     raise HTTPException(404, "Feature engineering result not found")
 
 
 def start_flow(db: Session, user: User, dataset_id: UUID, file_id: UUID, request: FeatureFlowRequest) -> EdaJob:
-    dataset, entries, identity, aliases = eda._inputs(db, user, dataset_id, file_id)
+    dataset, entries, identity, aliases = eda._inputs(db, user, dataset_id, file_id, traffic_workflow=True)
     chosen = _select(entries, request.session_ids)
     if request.line and len(chosen) > 1 and not request.confirm_coverage:
         raise HTTPException(422, "Confirm shared site and coordinate compatibility before reusing the line")
     profile = select_profile(dataset.source, dataset.drone_id)
+    if profile in TRAFFIC_EXPERIMENT_SOURCES and request.line and not request.join_continuous_parts and not request.cached_only:
+        request = request.model_copy(update={"capture_crossings": True})
     if profile == "swiftraj_yingtian" and request.join_continuous_parts:
         raise HTTPException(422, "SWIFTraj-Yingtian frame indices restart in each recording")
     if profile == "swiftraj_yingtian" and request.line and request.acceleration_unit is None:
@@ -429,7 +442,7 @@ def _load_job(folder: Path, job_id: str) -> EdaJob:
 
 
 def status(db: Session, user: User, dataset_id: UUID, file_id: UUID, job_id: str) -> EdaJob:
-    _, _, identity, _ = eda._inputs(db, user, dataset_id, file_id)
+    _, _, identity, _ = eda._inputs(db, user, dataset_id, file_id, traffic_workflow=True)
     folder = folder_for(user, file_id)
     with lock:
         job = _load_job(folder, job_id)
@@ -438,7 +451,7 @@ def status(db: Session, user: User, dataset_id: UUID, file_id: UUID, job_id: str
         if job.status in {"QUEUED", "RUNNING"} and folder / job_id not in active:
             job.status, job.error = "FAILED", "Run was interrupted; please start again"
             eda._save(job, folder=folder)
-    if identity != job.source_identity:
+    if identity != job.source_identity and eda._inputs(db, user, dataset_id, file_id)[2] != job.source_identity:
         raise HTTPException(409, "Dataset version changed")
     return job
 
@@ -449,18 +462,21 @@ def _ready(job: EdaJob, kind: str | None = None) -> None:
 
 
 def saved_pneuma_training_flow(
-    db: Session, user: User, dataset_id: UUID, file_id: UUID, job_id: str,
+    db: Session, user: User, dataset_id: UUID, file_id: UUID, job_id: str, *, traffic_workflow: bool = False,
 ) -> tuple[EdaJob, Path, Dataset, list[dict]]:
     """Read the immutable EDA result for training without probing the original CSVs."""
-    dataset, entries, identity, _ = eda._inputs(db, user, dataset_id, file_id)
-    if select_profile(dataset.source, dataset.drone_id) != "pneuma":
+    dataset, entries, identity, _ = eda._inputs(db, user, dataset_id, file_id, traffic_workflow=traffic_workflow)
+    allowed = TRAFFIC_EXPERIMENT_SOURCES if traffic_workflow else {"pneuma"}
+    if select_profile(dataset.source, dataset.drone_id) not in allowed:
         raise HTTPException(422, "This recording-date split is only available for pNEUMA")
     folder = folder_for(user, file_id)
     with lock:
         job = _load_job(folder, job_id)
     if (job.dataset_id, job.file_id) != (dataset_id, file_id):
         raise HTTPException(404, "Feature engineering result not found")
-    if job.source_identity != identity:
+    if job.source_identity != identity and (
+        not traffic_workflow or eda._inputs(db, user, dataset_id, file_id)[2] != job.source_identity
+    ):
         raise HTTPException(409, "Dataset version changed")
     _ready(job, "flow")
     return job, folder, dataset, entries
@@ -477,6 +493,12 @@ def _run(folder: Path, job: EdaJob, worker: Callable, *args: object) -> None:
                 job.result = {**worker(output, folder, job, Path(staging), *args), "algorithm_version": VERSION}
                 output.commit()
             archive.replace(_archive_path(folder, job.id))
+        if job.result.get("crossing_archive"):
+            # Import after the counting archive is committed; this service uses
+            # the same archive reader for previously completed counting jobs.
+            from app.services.traffic_temporal_aggregation import prepare_all
+
+            prepare_all(job, folder)
         job.status = "COMPLETED"
     except ValueError as exc:
         job.status, job.result, job.error = "FAILED", None, str(exc)
@@ -533,6 +555,14 @@ def _calculate_flow(output: sqlite3.Connection, folder: Path, job: EdaJob, stagi
                     batch_id: UUID | None = None) -> dict:
     location_id = eda._digest(request.line.model_dump() if request.line else [request.location, mapping["flow"]])[:16]
     overview = []
+    captures = profile in TRAFFIC_EXPERIMENT_SOURCES and request.capture_crossings and request.line is not None and not request.join_continuous_parts
+    if captures:
+        output.executescript("""
+            CREATE TABLE crossing_events(session TEXT, track TEXT, direction TEXT, crossing REAL, confirmed REAL,
+                                         PRIMARY KEY(session, track, direction, crossing, confirmed));
+            CREATE TABLE observed_bins(session TEXT, start INTEGER, absolute INTEGER,
+                                       PRIMARY KEY(session, start));
+        """)
     groups = [entries] if request.join_continuous_parts else [[entry] for entry in entries]
     for group in groups:
         entry = group[0]
@@ -561,9 +591,21 @@ def _calculate_flow(output: sqlite3.Connection, folder: Path, job: EdaJob, stagi
                 count, absolute, group = _load_continuous_parts(scratch, group, profile, mapping, request, update)
                 entry = group[0]
             scratch.executescript("CREATE INDEX point_tracks ON points(track,t); CREATE INDEX point_frames ON points(t)")
+            def record_crossing(track: str, direction: str, crossing: float, confirmed: float, sid: str = entry["id"]) -> None:
+                output.execute("INSERT OR IGNORE INTO crossing_events VALUES (?,?,?,?,?)",
+                               (sid, track, direction, crossing, confirmed))
+
             summary = _save_recording(output, job, batch_id, entry,
-                                      aggregate(scratch, session_request, entry["id"], location_id, absolute))
+                                      aggregate(scratch, session_request, entry["id"], location_id, absolute,
+                                                record_crossing if captures else None))
+            if captures:
+                output.executemany("INSERT INTO observed_bins VALUES (?,?,?)",
+                                   ((entry["id"], stamp, int(absolute))
+                                    for stamp in observed_bins(scratch, session_request)))
             summary["source_sessions"] = [item["id"] for item in group]
+            if captures and (origin := traffic_recording_start(profile, entry["filename"], entry.get("display_start", entry["start"]))):
+                summary["recording_start"] = origin.isoformat()
+                summary["recording_profile"] = profile
             source_table = "supplied" if request.columns.flow else "points"
             raw_start, raw_end = scratch.execute(f"SELECT min(t),max(t) FROM {source_table}").fetchone()
             if raw_start is not None:
@@ -577,7 +619,8 @@ def _calculate_flow(output: sqlite3.Connection, folder: Path, job: EdaJob, stagi
         job.processed_rows = offset + count
         job.completed_sessions += len(group)
         eda._save(job, folder=folder)
-    return {"kind": "flow", "location_id": location_id, "sessions": overview, "columns_mapping": mapping,
+    return {"kind": "flow", "location_id": location_id, "sessions": overview, "columns_mapping": mapping, "profile": profile,
+            "crossing_archive": captures,
             "config": request.model_dump(mode="json"), "total": sum(session.get("row_count", 0) for session in overview)}
 
 

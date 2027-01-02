@@ -3,6 +3,58 @@ import { getScientistSession } from './scientistSession'
 
 const path = (dataset, file) => `/eda/${dataset}/files/${file}/features`
 
+export async function requestTrafficTarget(dataset, file, jobId, action, body) {
+  return (await apiClient.post(`${path(dataset, file)}/jobs/${jobId}/traffic-target/${action}`, body)).data
+}
+
+export async function requestSampleAlignment(dataset, file, jobId, targetId, action, signal) {
+  const route = `${path(dataset, file)}/jobs/${jobId}/traffic-alignment/${targetId}`
+  return (await (action ? apiClient.post(`${route}/${action}`, null, { signal }) : apiClient.get(route, { signal }))).data
+}
+
+export async function requestExpandingSplit(dataset, file, jobId, targetId, action, body, signal) {
+  const route = `${path(dataset, file)}/jobs/${jobId}/traffic-expanding-split/${targetId}`
+  return (await (action ? apiClient.post(`${route}/${action}`, body, { signal }) : apiClient.get(route, { signal }))).data
+}
+
+export async function requestTrafficPreprocessing(dataset, file, jobId, targetId, splitId, action, method, signal) {
+  const route = `${path(dataset, file)}/jobs/${jobId}/traffic-preprocessing/${targetId}/${splitId}`
+  return (await (action ? apiClient.post(`${route}/${action}`, { method }, { signal }) : apiClient.get(route, { signal }))).data
+}
+
+export async function requestTrafficModelConfiguration(dataset, file, jobId, targetId, splitId, method, action, body, signal) {
+  const route = `${path(dataset, file)}/jobs/${jobId}/traffic-model-config/${targetId}/${splitId}/${method}`
+  return (await (action ? apiClient.post(`${route}/${action}`, body, { signal }) : apiClient.get(route, { signal }))).data
+}
+
+export async function requestTrafficTuning({ datasetId, fileId, jobId, targetId, splitId, method, configId },
+  { runId, group, operation, groups, signal } = {}) {
+  const route = `${path(datasetId, fileId)}/jobs/${jobId}/traffic-tuning/${targetId}/${splitId}/${method}/${configId}`
+  const options = { signal, params: { run_id: runId || undefined, group: group || undefined } }
+  return (await (operation ? apiClient.post(`${route}/${operation}`, groups ? { groups } : null, options)
+    : apiClient.get(route, options))).data
+}
+
+export async function requestTrafficFinalTraining({ datasetId, fileId, jobId, targetId, splitId, method, configId, runId },
+  { operation, groups, signal } = {}) {
+  const route = `${path(datasetId, fileId)}/jobs/${jobId}/traffic-final/${targetId}/${splitId}/${method}/${configId}/${runId}`
+  return (await (operation ? apiClient.post(`${route}/${operation}`, groups?.length ? { groups } : null, { signal })
+    : apiClient.get(route, { signal }))).data
+}
+
+export async function requestTrafficTestPrediction({ datasetId, fileId, jobId, targetId, splitId, method, configId, runId, finalId },
+  { choice, run, signal } = {}) {
+  const route = `${path(datasetId, fileId)}/jobs/${jobId}/traffic-test/${targetId}/${splitId}/${method}/${configId}/${runId}/${finalId}`
+  const options = { signal, params: { choice: choice || undefined } }
+  return (await (run ? apiClient.post(route, null, options) : apiClient.get(route, options))).data
+}
+
+export async function requestTrafficEvaluation({ datasetId, fileId, jobId, targetId, splitId, method, configId, runId, finalId },
+  { action, signal } = {}) {
+  const route = `${path(datasetId, fileId)}/jobs/${jobId}/traffic-evaluation/${targetId}/${splitId}/${method}/${configId}/${runId}/${finalId}`
+  return (await (action ? apiClient.post(`${route}/${action}`, null, { signal }) : apiClient.get(route, { signal }))).data
+}
+
 function downloadBlob(data, filename) {
   const url = URL.createObjectURL(data)
   const link = document.createElement('a')
@@ -37,6 +89,16 @@ export function featureEdaService(dataset, file, version) {
     async removeLine(name) { await apiClient.delete(`${base}/lines`, { params: { name } }) },
     async flow(body, signal) { return (await apiClient.post(`${base}/flow`, body, { signal })).data },
     async status(id, signal) { return (await apiClient.get(`${base}/jobs/${id}`, { signal })).data },
+    async temporalOverview(id, signal) { return (await apiClient.get(`${base}/jobs/${id}/temporal`, { signal })).data },
+    async fixedInputStepsSource(id, signal) {
+      return (await apiClient.get(`${base}/jobs/${id}/fixed-input-steps`, { signal })).data
+    },
+    async fixedInputSteps(id, action, steps, signal) {
+      return (await apiClient.post(`${base}/jobs/${id}/fixed-input-steps/${action}`, { input_steps: steps }, { signal })).data
+    },
+    async temporalAction(id, action, body, signal) {
+      return (await apiClient.post(`${base}/jobs/${id}/temporal/${action}`, body, { signal })).data
+    },
     async rows(id, offset, limit, sessionId, signal) {
       return (await apiClient.get(`${base}/jobs/${id}/rows`, { params: { offset, limit, session_id: sessionId }, signal })).data
     },

@@ -4,8 +4,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Path, Query
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_current_user
 from app.api.v1.endpoints.eda_features import features_router
+from app.core.deps import get_current_user
 from app.database.database import get_db
 from app.models.user import User
 from app.schemas.eda import (
@@ -124,9 +124,9 @@ def univariate_status(
 @router.get("/{dataset_id}/files/{file_id}", response_model=EdaSource)
 def source(
     dataset_id: UUID, file_id: UUID, db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user), traffic_workflow: bool = False,
 ) -> EdaSource:
-    return eda_service.get_source(db, user, dataset_id, file_id)
+    return eda_service.get_source(db, user, dataset_id, file_id, traffic_workflow=traffic_workflow)
 
 
 @router.post("/{dataset_id}/files/{file_id}/analyses", response_model=EdaJob)

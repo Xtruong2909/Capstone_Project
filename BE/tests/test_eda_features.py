@@ -47,7 +47,7 @@ def test_flow_cache_preserves_saved_ids_when_unused_velocity_columns_are_added()
     request = FeatureFlowRequest(line=LINE)
     ids = [str(uuid4())]
     mapping = {"x": "x", "y": "y"}
-    previous = request.model_dump(exclude={"session_ids", "cached_only", "columns"})
+    previous = request.model_dump(exclude={"session_ids", "cached_only", "columns", "capture_crossings"})
     previous["columns"] = request.columns.model_dump(exclude={"velocity_x", "velocity_y"})
     legacy = features.eda._digest([features.VERSION, "flow", "source-revision", ids, previous, mapping, None])
     keys = features._flow_cache_keys(request, "source-revision", ids, mapping, None)
@@ -66,7 +66,7 @@ def test_restore_flow_never_queues_a_missing_or_interrupted_result(tmp_path: Pat
         line=LINE, columns=FeatureColumns(x="x", y="y"), session_ids=[session_id], cached_only=True,
     )
     monkeypatch.setattr(features, "folder_for", lambda *_: tmp_path)
-    monkeypatch.setattr(features.eda, "_inputs", lambda *_: (
+    monkeypatch.setattr(features.eda, "_inputs", lambda *_, **__: (
         SimpleNamespace(source="generic", drone_id=None),
         [{"id": str(session_id), "path": "recording.csv"}], "identity", {},
     ))
@@ -184,7 +184,7 @@ def test_metadata_restores_last_confirmed_line_and_configuration(tmp_path: Path,
     user = SimpleNamespace(id=uuid4())
     monkeypatch.setattr(features.eda, "DATASET_UPLOAD_DIR", tmp_path)
     monkeypatch.setattr(features, "_lines_folder", lambda *_: tmp_path / "lines")
-    monkeypatch.setattr(features.eda, "_inputs", lambda *_: (
+    monkeypatch.setattr(features.eda, "_inputs", lambda *_, **__: (
         SimpleNamespace(source="pneuma", drone_id=None), [{"id": str(session_id), "path": source.name}], "source", {},
     ))
     monkeypatch.setattr(features.crud_eda_features, "published_sources", lambda *_: [])
