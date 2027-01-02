@@ -130,6 +130,30 @@ class DeploymentScriptTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(any("prune" in call for call in self.calls()))
 
+    def test_reuses_unchanged_mayfly_data_and_discards_only_known_failed_checkout(self) -> None:
+        deploy_root = self.home / "capstone-deploy"
+        releases = deploy_root / "releases"
+        old_release = releases / "live"
+        asset = Path("FE/public/mayfly-train-test/example.parquet")
+        for directory in (old_release, self.source):
+            (directory / asset).parent.mkdir(parents=True)
+            (directory / asset).write_bytes(b"same immutable data")
+        (deploy_root / "current").symlink_to(old_release, target_is_directory=True)
+        failed = releases / "93f87dd761fc-20270102-133535-123"
+        failed.mkdir()
+        (deploy_root / "backups" / failed.name).mkdir(parents=True)
+        kept = releases / "93f87dd761fc-20270102-133535-456"
+        kept.mkdir()
+        backup = deploy_root / "backups" / kept.name / "database.dump"
+        backup.parent.mkdir()
+        backup.write_bytes(b"keep this backup")
+        result = self.deploy()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(failed.exists())
+        self.assertTrue(kept.exists())
+        self.assertTrue(backup.exists())
+        self.assertTrue((deploy_root / "current" / asset).samefile(old_release / asset))
+
     def test_all_migrations_run_when_compose_exec_consumes_stdin(self) -> None:
         migrations = ["20261205_browser_sessions.sql", "20261206_share_recipients.sql"]
         (self.source / "deploy/ec2/ci-migrations.txt").write_text(

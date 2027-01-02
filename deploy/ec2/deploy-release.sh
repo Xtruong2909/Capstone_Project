@@ -32,6 +32,20 @@ elif [[ -e $deploy_root/current ]]; then
   echo 'The current release path must be a symlink.' >&2
   exit 1
 fi
+
+# Recover the checkout left by run 53304323808, which failed before backup or
+# container replacement. Never remove a live release or any database backup.
+for failed in "$deploy_root"/releases/93f87dd761fc-*; do
+  failed_name=${failed##*/}
+  failed_backup="$deploy_root/backups/$failed_name"
+  if [[ $failed_name =~ ^93f87dd761fc-[0-9]{8}-[0-9]{6}-[0-9]+$ &&
+        -d $failed && ! -L $failed && $failed != "$previous_dir" &&
+        -d $failed_backup && ! -L $failed_backup &&
+        -z $(find "$failed_backup" -mindepth 1 -print -quit) ]]; then
+    echo "Removing failed pre-build checkout: $failed_name"
+    rm -rf -- "$failed"
+  fi
+done
 mkdir -p "$backup_dir"
 if [[ $source_dir =~ ^$deploy_root/incoming/$sha-[0-9]+/source$ && ! -e $source_dir/.git ]]; then
   # SSM already extracted a private checkout on the same disk.
@@ -44,6 +58,20 @@ else
   tar -C "$source_dir" -cf - . | tar -x -C "$release_dir"
 fi
 test -f "$release_dir/deploy/ec2/compose.yml"
+
+# The six versioned Mayfly trees are mounted read-only and excluded from the
+# EC2 web build. Reuse byte-identical files from the live checkout without
+# modifying that checkout; the new release still owns its own directory entries.
+for assets in "$release_dir"/FE/public/mayfly-*; do
+  [[ -d $assets && ! -L $assets ]] || continue
+  while IFS= read -r -d '' candidate; do
+    old="$previous_dir/${candidate#"$release_dir/"}"
+    if [[ -f $old && ! -L $old ]] && cmp -s -- "$candidate" "$old" &&
+       ln -- "$old" "$candidate.reuse"; then
+      mv -Tf -- "$candidate.reuse" "$candidate"
+    fi
+  done < <(find "$assets" -type f -print0)
+done
 
 # All releases use one private env and the same Compose project/volumes.
 # The env is never copied into the checkout or uploaded to GitHub.
@@ -97,6 +125,9 @@ rollback() {
     if ! compose_at "$previous_dir" up -d --no-build --wait backend web; then
       echo "Automatic application rollback failed. Backup: $backup_dir" >&2
     fi
+  elif [[ ! -e $backup_dir/database.dump ]]; then
+    # This checkout was never started and does not own a backup.
+    rm -rf -- "$release_dir"
   fi
   exit "$result"
 }
@@ -117,7 +148,8 @@ if [[ $previous_dir != "$original_dir" ]] && diff -qr -- "$previous_dir/BE" "$re
   sudo -n docker tag "$backend_image" capstone-backend-ec2:local
   compose build web
 else
-  compose build backend web
+  compose build backend
+  compose build web
 fi
 
 # Back up before schema changes. Never automatically restore over live user data.
